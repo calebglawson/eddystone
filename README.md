@@ -4,8 +4,6 @@
 
 A self-hosted reflection app: talk through whatever you want to reflect on with Claude, including what comes up in your own therapy. It knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a small library of widely taught skills (NVC, DBT, ACT), suggests small commitments, and follows up on them later. Frontend: [`eddystone-ui`](https://github.com/calebglawson/eddystone-ui).
 
-This is a personal, source-available project. It's free for personal and non-commercial use under the [PolyForm Noncommercial License](LICENSE).
-
 ## Quick start
 
 You need Docker, Go 1.27+, Node 20+, and an [Anthropic API key](https://console.anthropic.com/).
@@ -138,4 +136,4 @@ Backups: the timer runs `pg_dump -Fc` nightly and keeps 30 dumps. Test a restore
 
 ## License
 
-Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): free to use, change and share for personal and other non-commercial purposes. Commercial use, including selling it or offering it as a service, needs a separate license; ask through GitHub. Bundled questionnaires keep their own terms ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Pull requests aren't accepted for now; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): free to use, change and share for personal and other non-commercial purposes. Commercial use, including selling it or offering it as a service, needs a separate license; ask through GitHub. Bundled questionnaires keep their own terms, several of which allow only non-commercial use ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Pull requests aren't accepted for now; see [CONTRIBUTING.md](CONTRIBUTING.md).
