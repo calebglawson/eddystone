@@ -1,0 +1,110 @@
+{
+ "code": "aaq-ii",
+ "name": "AAQ-II (psychological inflexibility)",
+ "citation": "Bond FW, Hayes SC, Baer RA, et al. Preliminary psychometric properties of the Acceptance and Action Questionnaire-II: a revised measure of psychological inflexibility and experiential avoidance. Behavior Therapy. 2011;42:676-688.",
+ "source_url": "https://contextualscience.org/acceptance_action_questionnaire_aaq_aaqii",
+ "noncommercial": true,
+ "license_note": "Permission is given to use the AAQ-II for research and with clients without further author permission; money-making uses need permission (F. Bond).",
+ "instructions": "Below you will find a list of statements. Please rate how true each statement is for you.",
+ "timeframe": "",
+ "cadence_days": 30,
+ "note": "Higher scores mean greater psychological inflexibility.",
+ "scales": [
+  {
+   "code": "truth",
+   "options": [
+    {
+     "value": 1,
+     "label": "Never true"
+    },
+    {
+     "value": 2,
+     "label": "Very seldom true"
+    },
+    {
+     "value": 3,
+     "label": "Seldom true"
+    },
+    {
+     "value": 4,
+     "label": "Sometimes true"
+    },
+    {
+     "value": 5,
+     "label": "Frequently true"
+    },
+    {
+     "value": 6,
+     "label": "Almost always true"
+    },
+    {
+     "value": 7,
+     "label": "Always true"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "My painful experiences and memories make it difficult for me to live a life that I would value.",
+   "scale": "truth"
+  },
+  {
+   "id": 2,
+   "text": "I’m afraid of my feelings.",
+   "scale": "truth"
+  },
+  {
+   "id": 3,
+   "text": "I worry about not being able to control my worries and feelings.",
+   "scale": "truth"
+  },
+  {
+   "id": 4,
+   "text": "My painful memories prevent me from having a fulfilling life.",
+   "scale": "truth"
+  },
+  {
+   "id": 5,
+   "text": "Emotions cause problems in my life.",
+   "scale": "truth"
+  },
+  {
+   "id": 6,
+   "text": "It seems like most people are handling their lives better than I am.",
+   "scale": "truth"
+  },
+  {
+   "id": 7,
+   "text": "Worries get in the way of my success.",
+   "scale": "truth"
+  }
+ ],
+ "scores": [
+  {
+   "code": "total",
+   "name": "Psychological inflexibility",
+   "method": "sum",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "description": "How much difficult inner experiences push you around: avoiding them, struggling with them, or letting them stop you from doing what matters.",
+   "high_means": "Painful feelings and memories often run the show; avoiding or fighting them takes up a lot of room.",
+   "low_means": "You can usually have difficult feelings and still act on what matters to you.",
+   "reference": {
+    "cutoff": 24,
+    "cutoff_label": "One of the scale's authors writes that scores around 24-28 line up with the cutoffs on symptom measures like those for depression and anxiety. Treat it as a rough anchor; change over time in your own scores matters more.",
+    "citation": "Hayes SC. The Acceptance and Action Questionnaire (AAQ-2): My Flexibility Scores. Scoring guide referencing Bond FW et al., Behavior Therapy 2011;42:676-688.",
+    "source_url": "https://stevenchayes.com/wp-content/uploads/2023/01/The-Acceptance-and-Action-Questionnaire.pdf"
+   }
+  }
+ ],
+ "about": "The AAQ-II measures psychological inflexibility: how much painful thoughts, feelings and memories get in the way of living the way you want. It is the classic measure of the process acceptance and commitment therapy (ACT) aims to change."
+}

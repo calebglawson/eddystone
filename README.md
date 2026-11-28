@@ -1,0 +1,141 @@
+# eddy
+
+> **Not medical care.** eddy is a personal self-reflection journal with an AI companion. It is not therapy, counseling, medical or mental-health care, and not for emergencies. It doesn't diagnose or treat anything. If you might be in danger, call or text 988 in the US, or your local emergency number. See [DISCLAIMER.md](DISCLAIMER.md).
+
+A self-hosted reflection app: talk through whatever you want to reflect on with Claude, including what comes up in your own therapy. It knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a small library of widely taught skills (NVC, DBT, ACT), suggests small commitments, and follows up on them later. Frontend: [`eddy-ui`](https://github.com/calebglawson/eddy-ui).
+
+This is a personal, source-available project. It's free for personal and non-commercial use under the [PolyForm Noncommercial License](LICENSE).
+
+## Quick start
+
+You need Docker, Go 1.27+, Node 20+, and an [Anthropic API key](https://console.anthropic.com/).
+
+```sh
+git clone https://github.com/calebglawson/eddy.git
+cd eddy
+scripts/setup.sh            # writes .eddy_config.json, starts Postgres, clones and installs eddy-ui next to this repo
+# put your key in .eddy_config.json ("anthropic_api_key"), or export ANTHROPIC_API_KEY
+make dev                    # runs the API on 127.0.0.1:8090
+cd ../eddy-ui && npm run dev   # in a second terminal; open http://localhost:5173
+```
+
+`scripts/setup.sh --voice` also sets up dictation and spoken replies (see [Voice](#voice)). Re-running setup is safe: it keeps what's already there.
+
+**With Claude Code or Cursor:** open this repo and ask the agent to set it up. [AGENTS.md](AGENTS.md) has the steps it follows.
+
+**Try it in containers only:** `docker compose --profile full up --build` serves the whole app at https://localhost:8443 (accept the local certificate). Put your key in `ANTHROPIC_API_KEY` first.
+
+## Run by hand
+
+```sh
+docker compose up -d                      # Postgres on :5434
+cp config.example.json .eddy_config.json  # set api_token (openssl rand -hex 32) and anthropic_api_key
+go run ./cmd/eddy-api -config .eddy_config.json
+```
+
+`anthropic_api_key` may be left empty if `ANTHROPIC_API_KEY` is set in the environment. Migrations run at startup. The API binds `127.0.0.1` only.
+
+In `../eddy-ui`, put `EDDY_DEV_API_TOKEN=<same api_token>` in `.env.local`, then `npm run dev`. The Vite proxy adds the bearer token.
+
+## Tests
+
+```sh
+docker exec eddy-db psql -U postgres -c 'CREATE DATABASE eddy_test'   # once
+EDDY_TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5434/eddy_test?sslmode=disable" make test
+```
+
+Tests that need Postgres skip when `EDDY_TEST_DATABASE_URL` is unset.
+
+## Schema changes
+
+Add a goose migration under `migrations/`, apply it (`go run ./cmd/eddy-api -migrate-only`), then regenerate `.gen/` (never edit it by hand):
+
+```sh
+$(go env GOPATH)/bin/jet -dsn="postgresql://postgres:postgres@localhost:5434/eddy?sslmode=disable" -schema=public -path=.gen -ignore-tables=goose_db_version
+```
+
+## Skill library
+
+One Markdown file per skill in `library/skills/<slug>.md`, with front-matter (`slug`, `title`, `framework`, `tags`, `when_to_use`, `sources`) and a body of Purpose / When to use / Steps / Pitfalls / Example. The library loads at startup; an invalid file stops startup with its name. Restart after editing. The whole library goes into every request's system prompt, behind a prompt-cache breakpoint.
+
+The bundled skills are short descriptions, in our own words, of techniques that are widely taught, each citing where it comes from; see [library/README.md](library/README.md). To add your own skill files without changing the repo, list their folders in `extra_library_dirs`.
+
+## Recording sessions, notes and search
+
+**Consent.** Before every recording and every transcript upload, eddy asks you to confirm that everyone in the conversation agreed to be recorded and transcribed, and stores when you confirmed. Many US states and many countries require everyone's consent. Ask each time.
+
+**Recording.** History → Record a session captures both sides of a call that runs in another browser tab (desktop Chrome or Edge, which can share tab audio; the page needs HTTPS or localhost). Click Start, allow the microphone, then pick the call's tab and tick "Share tab audio". Wear headphones so the mic hears only you. The mic is labelled You and the tab audio gets the name you enter. Each side's speech is cut into utterances in the browser (Silero VAD), sent to local Whisper one at a time, and stored as text as it arrives; audio is never stored. Stop & save (or ending the share) waits for the last utterances, then the transcript is saved as Vibe-format JSON and summarized. If the page closes mid-call, the text so far is kept and History offers Finish.
+
+**Transcript upload.** For other browsers, or calls you didn't record in eddy: History → Upload a transcript takes Zoom, Teams or Google Meet captions (`.vtt`), a Vibe export (`.json` or text), or "Name: text" lines. eddy lists the speakers, you pick which one is you, confirm consent, and it's summarized like a recording.
+
+**Notes.** History → Import notes takes Markdown or text files.
+
+Filler, stutters and Whisper artifacts are stripped, then each document is chunked for Postgres full-text search and summarized once by Claude. Sessions see only a one-line index, and Claude pulls details with the `search_history` and `read_import` tools (results capped at about 2k tokens). The original text is kept, so "Summarize again" reprocesses it.
+
+## Skills from books
+
+On the Library page, upload a PDF you own, choose a page range (the whole book by default), check the token estimate, and draft. Ranges over 60 pages are drafted in 60-page batches; each batch is told what earlier batches drafted, and drafts and progress are saved per batch, so retrying a failed run resumes where it stopped. Claude proposes skills citing printed page numbers (PDF page minus the offset you enter). Drafts are reviewed and edited in the app; approved skills are stored in the database and join the library immediately, no restart. A Download .md button exports one in the seed file format. The server needs poppler (`pdftotext`, `pdfinfo`); without it book uploads are off and everything else works. PDFs are stored under `data_dir`.
+
+## Goals and profile suggestions
+
+The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal. In a session Claude can call `propose_goal` when you state a goal, and `suggest_profile_update` when you share a lasting fact your About me or timeline lacks. Both appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me or adds a timeline event. Import digests' About-me suggestions use the same cards, on the import's page and at the top of Profile.
+
+## Memory, greeting and safety
+
+**Client memory.** After a session ends, a second Claude call rewrites one Markdown memory: recurring patterns, active topics, insights and shifts, open threads, and an Attention section for risk signals. It holds the working state of the reflection work only. Lasting facts stay in About me and the timeline, and goals and commitments stay in their own tables. Sessions see the memory plus the last 3 session notes. It shows on Profile, where you can edit it. To build it from existing notes: `go run ./cmd/eddy-api -config <cfg> -backfill-memory`.
+
+**Greeting.** A new session opens with eddy inviting you to bring whatever you want. It may offer one open thread as an option, and follows whatever you bring instead. A session with only a greeting can't be ended and gets no note.
+
+**Safety.** On by default. The system prompt tells Claude to respond to risk signals with care and to share crisis resources, and memory keeps an Attention section. A PHQ-9 answer above "not at all" on its self-harm question shows crisis resources on the result and flags it to Claude. The resources default to the US (988, 911); outside the US set `crisis_resources` in the config to your local lines. The app also shows a "Not medical care · Crisis help" link on every page and asks you to accept the notice in [DISCLAIMER.md](DISCLAIMER.md) before first use. Setting `EDDY_SAFETY_PROMPT=off` in the service environment removes the prompt text and the Attention section; startup logs a warning when it is off.
+
+## Measures and progress
+
+Validated questionnaires live in `internal/instruments/defs/*.json`: exact published items, keying, scoring method and published cutoffs, each with its citation, source URL and terms of use. They are validated at startup. Included: PHQ-9, GAD-7, WHO-5, Copenhagen Burnout Inventory, AAQ-II, CompACT, ECR-R, DBT Ways of Coping Checklist, Self-Compassion Scale short form, Adult Rejection Sensitivity Questionnaire, ACE (once, on the Profile page) and the IPIP-NEO-120 Big Five. Each one's own terms apply, not this repo's license; several allow only non-commercial use and are marked `"noncommercial": true`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which also lists questionnaires left out because their terms of use couldn't be confirmed. To use your own definitions, put them in a folder and set `extra_instruments_dir`.
+
+Scores are for reflection. The bands and cutoffs are published reference points, not a diagnosis.
+
+Each definition also carries interpretation text shown with results: what the instrument measures, what each score and band means, and, where a published source exists, a cited `reference` (a cutoff and/or sample norms, used for an approximate percentile). Sourced references: PHQ-9 and GAD-7 cutoff of 10, AAQ-II around 24-28, CBI 50+ with Danish norms, ECR-R online-sample norms, ACE 4+. CompACT, DBT-WCCL and IPIP-NEO-120 have no references and say so. `Parse` rejects a reference without a citation. "Explain my results" on a result page has Claude write a plain-language reading from that text, your score history and your profile; it is stored with the response.
+
+The Progress page shows what's due and the results over time, plus patterns: your own ratings of skills you tried, recurring themes, and feelings from session notes. Claude reads scores only through the `get_measures` tool, and only when you ask about them.
+
+## Models and effort
+
+Every call uses `model` (default `claude-opus-5-5`). Effort depends on the kind of call: high for chat, the session note, memory and skill drafting/merging; medium for the greeting, Explain my results, reshaping About me and import digests; low for finding people, identity and person suggestions, and skill overlap/retagging. The note and memory keep chat's effort because they replay the conversation, and a different effort would miss its cache. Override per kind in `calls`, e.g. `"calls": {"skill_retag": {"model": "claude-haiku-5-5"}, "chat": {"effort": "xhigh"}}`. The skill index is cached for an hour, so pauses in a session don't pay to write it again.
+
+## Deleting and exporting
+
+A session's Delete removes its messages, note, commitments and pending cards for good (after a few seconds in which it can be undone). If it had a note, the client memory is rebuilt from the remaining notes. Profile → Export all my data downloads a zip: `export.json` with everything (conversations as visible text only, no model thinking), `memory.md`, and one Markdown file per session. Config, keys, usage logs and book PDFs are left out; books are listed by title.
+
+## Reminders
+
+With `ntfy_url` and `ntfy_topic` set, eddy-api posts one ntfy notification a day at `reminder_time` (local, default 09:00) when check-ins or commitments are due, using the same rules as Progress and Trying. Nothing is sent on days with nothing due. `ntfy_token` is sent as a bearer token. `app_url` is the link the notification opens. To send one now and exit: `go run ./cmd/eddy-api -config <cfg> -remind-now`.
+
+## Voice
+
+Dictation (local Whisper) and spoken replies (local Kokoro) run in containers. Optional; set up either way:
+
+- **On your computer:** `scripts/setup.sh --voice` uses CUDA images when Docker can reach an NVIDIA GPU and CPU images otherwise (slower, but fine for trying it), downloads the models once into `data/voice/`, starts them with `docker compose --profile voice`, sets `whisper_url` and `tts_url`, and checks that both answer. Restart the API afterwards.
+- **On a server:** `sudo deploy/voice/install.sh` installs them as on-demand systemd services that start on the first request and stop after 10 idle minutes; see `deploy/voice/README.md`.
+
+The browser only allows the microphone over HTTPS or on localhost. With `whisper_url` and `tts_url` unset, the UI hides voice entirely. In a session: click Dictate or press Space (not while typing); recording stops by itself after about 2 s of silence, Esc cancels. Hands-free keeps the mic open and starts recording when you speak, optionally sending automatically. Read replies aloud speaks each reply; starting to talk interrupts it. Audio is never stored and transcripts are never logged.
+
+## Claude usage
+
+`internal/assistant` calls `claude-opus-5-5` (config `model`) at `high` effort, with server-side refusal fallbacks enabled (`fallbacks: "default"`). Each stored turn keeps the exact API content blocks, so thinking blocks are replayed unchanged. Session notes use structured outputs. Message content is never logged.
+
+## Your own files: `extra_library_dirs` and `extra_instruments_dir`
+
+Both are optional and unset by default. `extra_library_dirs` is a list of folders of skill files (same format as `library/skills`); `extra_instruments_dir` is a folder of questionnaire definitions (same format as `internal/instruments/defs`). They load at startup next to the bundled ones, with the same validation, and a duplicate slug or code stops startup. What you put there is your responsibility, including permission to use it.
+
+## Deploy (self-hosted, over VPN)
+
+1. Build: `go build -o /usr/local/bin/eddy-api ./cmd/eddy-api`; copy `library/` to `/opt/eddy/library` (the unit's working directory); run `npm run build` in `eddy-ui`.
+2. Put the config at `/etc/eddy/eddy_config.json`, with `"data_dir": "/var/lib/eddy"` (the unit's `StateDirectory`). Install poppler for book uploads.
+3. Install `deploy/eddy-api.service` and `deploy/eddy-backup.{service,timer}`, filling in `REPLACE_WITH_SERVICE_USER`.
+4. Use `deploy/Caddyfile`: Caddy asks for your login (basic auth) and injects the bearer token on `/api/*`.
+
+Backups: the timer runs `pg_dump -Fc` nightly and keeps 30 dumps. Test a restore with `createdb eddy_restore && pg_restore -d eddy_restore <dump>`.
+
+## License
+
+Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): free to use, change and share for personal and other non-commercial purposes. Commercial use, including selling it or offering it as a service, needs a separate license; ask through GitHub. Bundled questionnaires keep their own terms ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Pull requests aren't accepted for now; see [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1,0 +1,940 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"eddy/internal/assistant"
+	"eddy/internal/authoring"
+	"eddy/internal/database"
+	"eddy/internal/instruments"
+	"eddy/internal/library"
+	"eddy/internal/worker"
+
+	"github.com/gin-gonic/gin"
+)
+
+type Handler struct {
+	Store        *database.Store
+	Library      *library.Store
+	Assistant    *assistant.Service
+	ImportWorker *worker.Worker
+	DraftWorker  *worker.Worker
+	Drafter      *authoring.Drafter
+	BooksEnabled bool
+	Instruments  *instruments.Registry
+	Voice        Voice
+	// UsageLog is set when debug_usage is on.
+	UsageLog *assistant.UsageLog
+	// Crisis is the crisis-resources text the app shows; SafetyPrompt says whether chat uses it too.
+	Crisis       string
+	SafetyPrompt bool
+
+	runs  runs
+	notes noteJobs
+}
+
+func (h *Handler) Register(r gin.IRouter) {
+	r.GET("/debug/usage", h.debugUsage)
+	r.GET("/app", h.getApp)
+	r.POST("/app/acknowledge", h.acknowledge)
+	r.GET("/profile", h.getProfile)
+	r.PUT("/profile", h.putProfile)
+	r.GET("/export", h.exportData)
+	r.GET("/memory", h.getMemory)
+	r.PUT("/memory", h.putMemory)
+	r.GET("/timeline", h.listTimeline)
+	r.POST("/timeline", h.createTimeline)
+	r.PUT("/timeline/:id", h.updateTimeline)
+	r.DELETE("/timeline/:id", h.deleteTimeline)
+	r.GET("/instruments", h.listInstruments)
+	r.GET("/instruments/:code", h.getInstrument)
+	r.PUT("/instruments/:code/active", h.setInstrumentActive)
+	r.POST("/instruments/:code/responses", h.submitResponse)
+	r.GET("/instruments/:code/responses", h.listResponses)
+	r.POST("/instruments/:code/responses/:id/explain", h.explainResponse)
+	r.GET("/progress/patterns", h.patterns)
+	r.GET("/voice/status", h.voiceStatus)
+	r.POST("/voice/warm", h.warmVoice)
+	r.POST("/transcribe", h.transcribe)
+	r.POST("/speak", h.speak)
+	r.GET("/voices", h.voices)
+	r.GET("/library", h.listLibrary)
+	r.GET("/library/overlaps", h.listOverlaps)
+	r.POST("/library/overlaps", h.findOverlaps)
+	r.POST("/library/overlaps/:id/dismiss", h.dismissOverlap)
+	r.POST("/library/merge", h.mergeSkills)
+	r.GET("/library/:slug", h.getSkill)
+	r.PUT("/library/:slug", h.editSkill)
+	r.DELETE("/library/:slug", h.retireSkill)
+	r.DELETE("/library/:slug/edit", h.restoreSkill)
+	r.GET("/sessions", h.listSessions)
+	r.GET("/sessions/search", h.searchSessions)
+	r.POST("/sessions", h.createSession)
+	r.GET("/sessions/:id", h.getSession)
+	r.POST("/sessions/:id/messages", h.sendMessage)
+	r.POST("/sessions/:id/greet", h.greet)
+	r.GET("/sessions/:id/stream", h.resumeStream)
+	r.POST("/sessions/:id/stop", h.stopReply)
+	r.POST("/sessions/:id/discard-reply", h.discardReply)
+	r.POST("/sessions/:id/end", h.endSession)
+	r.DELETE("/sessions/:id", h.deleteSession)
+	r.GET("/commitments", h.listCommitments)
+	r.POST("/commitments", h.createCommitment)
+	r.PATCH("/commitments/:id", h.patchCommitment)
+	r.GET("/goals", h.listGoals)
+	r.POST("/goals", h.createGoal)
+	r.PATCH("/goals/:id", h.patchGoal)
+	r.DELETE("/goals/:id", h.deleteGoal)
+	r.PUT("/profile/identity", h.putIdentity)
+	r.POST("/profile/reshape", h.reshapeAbout)
+	r.POST("/people/find", h.findPeople)
+	r.GET("/people", h.listPeople)
+	r.POST("/people", h.createPerson)
+	r.PUT("/people/:id", h.updatePerson)
+	r.DELETE("/people/:id", h.deletePerson)
+	r.GET("/profile/suggestions", h.listSuggestions)
+	r.PATCH("/profile/suggestions/:id", h.patchSuggestion)
+	r.POST("/documents", h.createDocuments)
+	r.POST("/documents/speakers", h.transcriptSpeakers)
+	r.GET("/documents", h.listDocuments)
+	r.GET("/documents/:id", h.getDocument)
+	r.POST("/documents/:id/digest", h.redigestDocument)
+	r.DELETE("/documents/:id", h.deleteDocument)
+	r.POST("/recordings", h.createRecording)
+	r.POST("/recordings/:id/segments", h.addSegment)
+	r.POST("/recordings/:id/finish", h.finishRecording)
+	r.GET("/books", h.listBooks)
+	r.POST("/books", h.createBook)
+	r.POST("/books/:id/estimate", h.estimateBook)
+	r.POST("/books/:id/jobs", h.createDraftJob)
+	r.POST("/skill-jobs/:id/retry", h.retryDraftJob)
+	r.GET("/skill-drafts", h.listDrafts)
+	r.PUT("/skill-drafts/:slug", h.saveDraft)
+	r.POST("/skill-drafts/:slug/approve", h.approveDraft)
+	r.DELETE("/skill-drafts/:slug", h.deleteDraft)
+	r.GET("/library/:slug/markdown", h.skillMarkdown)
+}
+
+// fail maps domain errors to statuses; message content is never logged.
+func fail(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, database.ErrNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+	case errors.Is(err, assistant.ErrSessionEnded):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	case errors.Is(err, assistant.ErrEmptySession):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	default:
+		slog.Error("request failed", "path", c.FullPath(), "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
+	}
+}
+
+func badRequest(c *gin.Context, msg string) {
+	c.JSON(http.StatusBadRequest, gin.H{"error": msg})
+}
+
+func idParam(c *gin.Context) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		badRequest(c, "invalid id")
+		return 0, false
+	}
+	return id, true
+}
+
+// date is a YYYY-MM-DD JSON string, or null.
+type date struct{ t *time.Time }
+
+func (d *date) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" || string(b) == `""` {
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return fmt.Errorf("dates must be YYYY-MM-DD")
+	}
+	d.t = &t
+	return nil
+}
+
+// --- profile & timeline
+
+func (h *Handler) getMemory(c *gin.Context) {
+	m, err := h.Store.Memory(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, m)
+}
+
+func (h *Handler) putMemory(c *gin.Context) {
+	var in struct {
+		BodyMd string `json:"body_md"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	m, err := h.Store.SaveMemory(c, in.BodyMd, nil)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, m)
+}
+
+func (h *Handler) getProfile(c *gin.Context) {
+	p, err := h.Store.Profile(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
+func (h *Handler) putProfile(c *gin.Context) {
+	var in struct {
+		AboutMd string `json:"about_md"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	p, err := h.Store.UpdateProfile(c, in.AboutMd)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
+func (h *Handler) listTimeline(c *gin.Context) {
+	ev, err := h.Store.Timeline(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, ev)
+}
+
+type timelineInput struct {
+	OccurredOn  date   `json:"occurred_on"`
+	PeriodLabel string `json:"period_label"`
+	Title       string `json:"title"`
+	BodyMd      string `json:"body_md"`
+	Category    string `json:"category"`
+}
+
+func (in timelineInput) event(id int64) (database.TimelineEvent, error) {
+	if strings.TrimSpace(in.Title) == "" {
+		return database.TimelineEvent{}, errors.New("title is required")
+	}
+	return database.TimelineEvent{ID: id, OccurredOn: in.OccurredOn.t, PeriodLabel: in.PeriodLabel, Title: in.Title, BodyMd: in.BodyMd, Category: in.Category}, nil
+}
+
+func (h *Handler) createTimeline(c *gin.Context) {
+	var in timelineInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	e, err := in.event(0)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	out, err := h.Store.CreateTimelineEvent(c, e)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, out)
+}
+
+func (h *Handler) updateTimeline(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var in timelineInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	e, err := in.event(id)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	out, err := h.Store.UpdateTimelineEvent(c, e)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (h *Handler) deleteTimeline(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	if err := h.Store.DeleteTimelineEvent(c, id); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// --- instruments
+
+type instrumentSummary struct {
+	Code          string     `json:"code"`
+	Name          string     `json:"name"`
+	CadenceDays   int        `json:"cadence_days"`
+	LastCompleted *time.Time `json:"last_completed"`
+	// Active is whether the user does this questionnaire; one that is off is never due.
+	Active bool `json:"active"`
+	Due    bool `json:"due"`
+	// History is each past result's top-level scores, oldest first, for the Progress charts.
+	History []scorePoint `json:"history"`
+}
+
+type scorePoint struct {
+	Date   time.Time            `json:"date"`
+	Scores []instruments.Scored `json:"scores"`
+}
+
+func (h *Handler) listInstruments(c *gin.Context) {
+	history, err := h.Store.ScoreHistory(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	choices, err := h.Store.MeasureChoices(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := []instrumentSummary{}
+	for _, d := range h.Instruments.All() {
+		s := instrumentSummary{Code: d.Code, Name: d.Name, CadenceDays: d.CadenceDays, History: []scorePoint{}}
+		for _, p := range history[d.Code] {
+			var r instruments.Result
+			if err := json.Unmarshal(p.Scores, &r); err != nil {
+				fail(c, err)
+				return
+			}
+			top := []instruments.Scored{}
+			for _, sc := range r.Scores {
+				if sc.Parent == "" {
+					top = append(top, sc)
+				}
+			}
+			s.History = append(s.History, scorePoint{Date: p.Date, Scores: top})
+			s.LastCompleted = &p.Date
+		}
+		s.Active = instruments.Active(d.Code, choices)
+		s.Due = s.Active && d.Due(s.LastCompleted, time.Now())
+		out = append(out, s)
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (h *Handler) setInstrumentActive(c *gin.Context) {
+	d, ok := h.instrument(c)
+	if !ok {
+		return
+	}
+	if instruments.Background[d.Code] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": d.Name + " is a background questionnaire and is always on"})
+		return
+	}
+	var in struct {
+		Active *bool `json:"active"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || in.Active == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "active is required"})
+		return
+	}
+	if err := h.Store.SetMeasureActive(c, d.Code, *in.Active); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) instrument(c *gin.Context) (*instruments.Definition, bool) {
+	d, ok := h.Instruments.Get(c.Param("code"))
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "unknown instrument"})
+	}
+	return d, ok
+}
+
+func (h *Handler) getInstrument(c *gin.Context) {
+	if d, ok := h.instrument(c); ok {
+		c.JSON(http.StatusOK, d.Public())
+	}
+}
+
+func (h *Handler) submitResponse(c *gin.Context) {
+	d, ok := h.instrument(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Answers map[int]int `json:"answers"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	res, err := d.Score(in.Answers)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	out, err := h.Store.SaveInstrumentResponse(c, d.Code, in.Answers, res)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, out)
+}
+
+func (h *Handler) listResponses(c *gin.Context) {
+	d, ok := h.instrument(c)
+	if !ok {
+		return
+	}
+	rs, err := h.Store.Responses(c, d.Code)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, rs)
+}
+
+// explainResponse has Claude write (or rewrite) a plain-language reading of one result.
+func (h *Handler) explainResponse(c *gin.Context) {
+	d, ok := h.instrument(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	md, err := h.Assistant.Explain(c, d, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"explanation_md": md})
+}
+
+func (h *Handler) patterns(c *gin.Context) {
+	skills, err := h.Store.SkillHelpfulness(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	themes, err := h.Store.ThemeCounts(c, 10)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	feelings, err := h.Store.Feelings(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"skills": skills, "themes": themes, "feelings": feelings})
+}
+
+// --- library
+
+func (h *Handler) listLibrary(c *gin.Context) {
+	c.JSON(http.StatusOK, h.Library.Get().All())
+}
+
+func (h *Handler) getSkill(c *gin.Context) {
+	s, ok := h.Library.Get().Get(c.Param("slug"))
+	if !ok {
+		if into, retired := h.Library.Get().Retired(c.Param("slug")); retired {
+			c.JSON(http.StatusNotFound, gin.H{"error": "removed from the library", "retired": true, "merged_into": into})
+			return
+		}
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	c.JSON(http.StatusOK, s)
+}
+
+// --- sessions
+
+func (h *Handler) listSessions(c *gin.Context) {
+	ss, err := h.Store.Sessions(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, ss)
+}
+
+// createSession starts a session. It is a setup session when asked for, or when
+// the user is new: no ended sessions and nothing in their profile yet.
+func (h *Handler) createSession(c *gin.Context) {
+	var in struct {
+		Setup bool `json:"setup"`
+	}
+	_ = c.ShouldBindJSON(&in)
+	kind := "regular"
+	if in.Setup {
+		kind = "setup"
+	} else {
+		ended, err := h.Store.HasEndedSession(c)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		p, err := h.Store.Profile(c)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		if !ended && strings.TrimSpace(p.AboutMd) == "" && p.Name == "" {
+			kind = "setup"
+		}
+	}
+	s, err := h.Store.CreateSessionOfKind(c, kind)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, s)
+}
+
+func (h *Handler) getSession(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	s, err := h.Store.Session(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	msgs, err := h.Store.Messages(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	visible := []database.Message{}
+	for _, m := range msgs {
+		if m.Text != "" {
+			visible = append(visible, m)
+		}
+	}
+	note, err := h.Store.Note(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	commitments, err := h.Store.Commitments(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	goals, err := h.Store.Goals(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	suggestions, err := h.Store.Suggestions(c, database.SuggestionFilter{SessionID: id})
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	offers, err := h.Store.Offers(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	notePending, noteError := h.notes.status(id)
+	out := gin.H{"note_pending": notePending, "note_error": noteError, "session": s, "messages": visible, "note": note, "commitments": commitments, "goals": goals, "suggestions": suggestions, "offers": offers, "context": nil}
+	if h.Assistant != nil {
+		if use, ok := h.Assistant.Context(id); ok {
+			out["context"] = use
+		}
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// debugUsage lists recent model calls with what filled their context, newest first.
+func (h *Handler) debugUsage(c *gin.Context) {
+	if h.UsageLog == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "debug_usage is off; set it in the config and restart"})
+		return
+	}
+	c.JSON(http.StatusOK, h.UsageLog.Recent())
+}
+
+// sendMessage streams the reply as server-sent events.
+func (h *Handler) sendMessage(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Text string `json:"text"`
+		// Voice means the reply will be read aloud.
+		Voice bool `json:"voice"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || strings.TrimSpace(in.Text) == "" {
+		badRequest(c, "text is required")
+		return
+	}
+	h.stream(c, id, "Something went wrong getting a reply. Your message was saved; try again.", func(ctx context.Context, emit func(assistant.Event)) error {
+		return h.Assistant.Send(ctx, id, in.Text, in.Voice, emit)
+	})
+}
+
+// greet streams the opening message of a session that has no messages yet.
+func (h *Handler) greet(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Voice bool `json:"voice"`
+	}
+	_ = c.ShouldBindJSON(&in)
+	h.stream(c, id, "eddy couldn't open the session. Start wherever you like.", func(ctx context.Context, emit func(assistant.Event)) error {
+		return h.Assistant.Greet(ctx, id, in.Voice, emit)
+	})
+}
+
+// stream starts fn as the session's run (see runs.go) and follows it as server-sent events.
+// The client going away doesn't stop the reply; stop and discard-reply do.
+func (h *Handler) stream(c *gin.Context, id int64, failMsg string, fn func(context.Context, func(assistant.Event)) error) {
+	if _, err := h.Store.Session(c, id); err != nil {
+		fail(c, err)
+		return
+	}
+	r := h.runs.start(id, func(ctx context.Context, emit func(assistant.Event)) {
+		if err := fn(ctx, emit); err != nil {
+			if ctx.Err() == context.Canceled {
+				return // stopped on purpose
+			}
+			slog.Error("stream failed", "session", id, "error", err)
+			msg := failMsg
+			if errors.Is(err, assistant.ErrSessionEnded) {
+				msg = err.Error()
+			}
+			emit(assistant.Event{Type: "error", Text: msg})
+		}
+		emit(assistant.Event{Type: "done"})
+	})
+	h.follow(c, r)
+}
+
+func (h *Handler) follow(c *gin.Context, r *run) {
+	c.Header("Content-Type", "text/event-stream")
+	c.Header("Cache-Control", "no-cache")
+	c.Header("X-Accel-Buffering", "no")
+	c.Status(http.StatusOK)
+	c.Writer.Flush()
+	r.follow(c.Request.Context(), func(ev assistant.Event) {
+		b, _ := json.Marshal(ev)
+		fmt.Fprintf(c.Writer, "data: %s\n\n", b)
+		c.Writer.Flush()
+	})
+}
+
+// resumeStream replays the session's current reply from the start and follows it;
+// 204 when there is none, so a client that lost its connection can pick up where it was.
+func (h *Handler) resumeStream(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	r := h.runs.current(id)
+	if r == nil {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	h.follow(c, r)
+}
+
+// stopReply stops the reply being written, keeping whatever was already stored.
+func (h *Handler) stopReply(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	h.runs.stop(id)
+	c.Status(http.StatusNoContent)
+}
+
+// discardReply drops the reply to the user's latest message, which must be text.
+func (h *Handler) discardReply(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Text string `json:"text"`
+		// Undo also removes the user's message, as if it was never sent.
+		Undo bool `json:"undo"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || strings.TrimSpace(in.Text) == "" {
+		badRequest(c, "text is required")
+		return
+	}
+	h.runs.stop(id)
+	n, err := h.Assistant.Discard(c, id, in.Text, in.Undo)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"removed": n})
+}
+
+// endSession writes the session note in the background and answers 202 at once, so
+// leaving the page can't lose it; the session's note_pending and note_error report progress.
+func (h *Handler) endSession(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	msgs, err := h.Store.Messages(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if !slices.ContainsFunc(msgs, func(m database.Message) bool { return m.Role == "user" && m.Text != "" }) {
+		fail(c, assistant.ErrEmptySession)
+		return
+	}
+	h.runs.stop(id)
+	if h.notes.begin(id) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			defer cancel()
+			if _, err := h.Assistant.End(ctx, id); err != nil {
+				slog.Error("session note failed", "session", id, "error", err)
+				h.notes.finish(id, "eddy couldn't write the session note. Try ending the session again.")
+				return
+			}
+			h.notes.finish(id, "")
+			// Memory is a second model call; the note shouldn't wait for it.
+			if err := h.Assistant.UpdateMemory(ctx, id); err != nil {
+				slog.Error("memory update failed", "session", id, "error", err)
+			}
+		}()
+	}
+	c.JSON(http.StatusAccepted, gin.H{"note_pending": true})
+}
+
+// deleteSession removes a session for good. If it had a note, the client memory
+// is rebuilt from the remaining notes in the background, since it may quote it.
+func (h *Handler) deleteSession(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	if pending, _ := h.notes.status(id); pending {
+		c.JSON(http.StatusConflict, gin.H{"error": "the session note is still being written"})
+		return
+	}
+	h.runs.stop(id)
+	hadNote, err := h.Store.DeleteSession(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	h.notes.finish(id, "")
+	if hadNote {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			defer cancel()
+			if err := h.Assistant.BackfillMemory(ctx); err != nil {
+				slog.Error("memory rebuild after delete failed", "session", id, "error", err)
+			}
+		}()
+	}
+	c.JSON(http.StatusOK, gin.H{"memory_rebuilding": hadNote})
+}
+
+// --- commitments
+
+func (h *Handler) listCommitments(c *gin.Context) {
+	var statuses []string
+	if s := c.Query("status"); s != "" {
+		statuses = strings.Split(s, ",")
+	}
+	cs, err := h.Store.Commitments(c, 0, statuses...)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, cs)
+}
+
+// commitmentTransitions is the commitment lifecycle; any other status change is rejected.
+var commitmentTransitions = map[string][]string{
+	"proposed": {"proposed", "active", "dropped"},
+	"active":   {"active", "done", "dropped"},
+	"done":     {"done"},
+	"dropped":  {"dropped", "active"},
+}
+
+// createCommitment adds one the user typed in; it starts active.
+func (h *Handler) createCommitment(c *gin.Context) {
+	var in struct {
+		Description string  `json:"description"`
+		DueOn       *date   `json:"due_on"`
+		GoalID      *int64  `json:"goal_id"`
+		SkillSlug   *string `json:"skill_slug"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	desc := strings.TrimSpace(in.Description)
+	if desc == "" {
+		badRequest(c, "description is required")
+		return
+	}
+	var due *time.Time
+	if in.DueOn != nil {
+		due = in.DueOn.t
+	}
+	if in.GoalID != nil && *in.GoalID == 0 {
+		in.GoalID = nil
+	}
+	if in.GoalID != nil {
+		if _, err := h.Store.Goal(c, *in.GoalID); err != nil {
+			badRequest(c, "unknown goal")
+			return
+		}
+	}
+	if in.SkillSlug != nil && *in.SkillSlug == "" {
+		in.SkillSlug = nil
+	}
+	if in.SkillSlug != nil {
+		if _, known := h.Library.Get().Get(*in.SkillSlug); !known {
+			badRequest(c, "unknown skill")
+			return
+		}
+	}
+	out, err := h.Store.AddCommitment(c, in.SkillSlug, desc, due, in.GoalID)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, out)
+}
+
+// searchSessions finds sessions by what was said in them or their note; q of 3+ characters.
+func (h *Handler) searchSessions(c *gin.Context) {
+	q := strings.TrimSpace(c.Query("q"))
+	if len([]rune(q)) < 3 {
+		c.JSON(http.StatusOK, []database.SessionMatch{})
+		return
+	}
+	out, err := h.Store.SearchSessions(c, q, 50)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (h *Handler) patchCommitment(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Description *string `json:"description"`
+		DueOn       *date   `json:"due_on"`
+		Status      *string `json:"status"`
+		OutcomeMd   *string `json:"outcome_md"`
+		Helpfulness *int16  `json:"helpfulness"`
+		GoalID      *int64  `json:"goal_id"` // 0 unlinks
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	cur, err := h.Store.Commitment(c, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if in.Description != nil {
+		if strings.TrimSpace(*in.Description) == "" {
+			badRequest(c, "description cannot be empty")
+			return
+		}
+		cur.Description = *in.Description
+	}
+	if in.DueOn != nil {
+		cur.DueOn = in.DueOn.t
+	}
+	if in.GoalID != nil {
+		if *in.GoalID == 0 {
+			cur.GoalID = nil
+		} else if _, err := h.Store.Goal(c, *in.GoalID); err != nil {
+			badRequest(c, "unknown goal")
+			return
+		} else {
+			cur.GoalID = in.GoalID
+		}
+	}
+	if in.Status != nil {
+		allowed := false
+		for _, s := range commitmentTransitions[cur.Status] {
+			allowed = allowed || s == *in.Status
+		}
+		if !allowed {
+			badRequest(c, fmt.Sprintf("cannot change status from %s to %s", cur.Status, *in.Status))
+			return
+		}
+		cur.Status = *in.Status
+	}
+	if in.OutcomeMd != nil {
+		cur.OutcomeMd = in.OutcomeMd
+	}
+	if in.Helpfulness != nil {
+		if *in.Helpfulness < 1 || *in.Helpfulness > 5 {
+			badRequest(c, "helpfulness must be 1-5")
+			return
+		}
+		cur.Helpfulness = in.Helpfulness
+	}
+	out, err := h.Store.UpdateCommitment(c, cur)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}

@@ -1,0 +1,108 @@
+{
+ "code": "ace",
+ "name": "Adverse Childhood Experiences (ACE)",
+ "citation": "Felitti VJ, Anda RF, Nordenberg D, et al. Relationship of childhood abuse and household dysfunction to many of the leading causes of death in adults: the Adverse Childhood Experiences (ACE) Study. Am J Prev Med. 1998;14(4):245-258.",
+ "source_url": "https://www.sos.wa.gov/sites/default/files/2025-04/ACEs_questionnaire_English-Spanish.pdf",
+ "license_note": "CDC: the ACE Study questionnaires are not copyrighted and there are no fees for their use.",
+ "instructions": "While you were growing up, during your first 18 years of life:",
+ "timeframe": "first 18 years",
+ "cadence_days": 0,
+ "allow_skip": true,
+ "note": "The ACE score counts how many of these ten categories of adversity you experienced. It is a count of exposures, not a diagnosis or a measure of their effect on you; many people with high scores do well, especially with support.",
+ "scales": [
+  {
+   "code": "yn",
+   "options": [
+    {
+     "value": 1,
+     "label": "Yes"
+    },
+    {
+     "value": 0,
+     "label": "No"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "Did a parent or other adult in the household often or very often…\nSwear at you, insult you, put you down, or humiliate you?\nor\nAct in a way that made you afraid that you might be physically hurt?",
+   "scale": "yn"
+  },
+  {
+   "id": 2,
+   "text": "Did a parent or other adult in the household often or very often…\nPush, grab, slap, or throw something at you?\nor\nEver hit you so hard that you had marks or were injured?",
+   "scale": "yn"
+  },
+  {
+   "id": 3,
+   "text": "Did an adult or person at least 5 years older than you ever…\nTouch or fondle you or have you touch their body in a sexual way?\nor\nAttempt or actually have oral, anal, or vaginal intercourse with you?",
+   "scale": "yn"
+  },
+  {
+   "id": 4,
+   "text": "Did you often or very often feel that …\nNo one in your family loved you or thought you were important or special?\nor\nYour family didn’t look out for each other, feel close to each other, or support each other?",
+   "scale": "yn"
+  },
+  {
+   "id": 5,
+   "text": "Did you often or very often feel that …\nYou didn’t have enough to eat, had to wear dirty clothes, and had no one to protect you?\nor\nYour parents were too drunk or high to take care of you or take you to the doctor if you needed it?",
+   "scale": "yn"
+  },
+  {
+   "id": 6,
+   "text": "Were your parents ever separated or divorced?",
+   "scale": "yn"
+  },
+  {
+   "id": 7,
+   "text": "Was your mother or stepmother:\nOften or very often pushed, grabbed, slapped, or had something thrown at her?\nor\nSometimes, often, or very often kicked, bitten, hit with a fist, or hit with something hard?\nor\nEver repeatedly hit at least a few minutes or threatened with a gun or knife?",
+   "scale": "yn"
+  },
+  {
+   "id": 8,
+   "text": "Did you live with anyone who was a problem drinker or alcoholic or who used street drugs?",
+   "scale": "yn"
+  },
+  {
+   "id": 9,
+   "text": "Was a household member depressed or mentally ill, or did a household member attempt suicide?",
+   "scale": "yn"
+  },
+  {
+   "id": 10,
+   "text": "Did a household member go to prison?",
+   "scale": "yn"
+  }
+ ],
+ "scores": [
+  {
+   "code": "total",
+   "name": "ACE score",
+   "method": "sum",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "description": "The number of the ten categories you experienced (0-10).",
+   "high_means": "Several kinds of early adversity. In large studies, higher counts are linked to more health and mental-health risks on average, which says nothing certain about any one person.",
+   "low_means": "Few or none of these specific adversities, though other hard experiences may not be counted here.",
+   "reference": {
+    "cutoff": 4,
+    "cutoff_label": "In the original ACE study, people with four or more categories had 4- to 12-fold higher risks of alcoholism, drug abuse, depression and suicide attempt than people with none. These are group risks, not predictions.",
+    "citation": "Felitti VJ, Anda RF, Nordenberg D, et al. Relationship of childhood abuse and household dysfunction to many of the leading causes of death in adults: the Adverse Childhood Experiences (ACE) Study. Am J Prev Med. 1998;14(4):245-258.",
+    "source_url": "https://pubmed.ncbi.nlm.nih.gov/9635069/"
+   }
+  }
+ ],
+ "about": "The ACE questionnaire counts how many of ten kinds of adversity you experienced before age 18: abuse, neglect, and household challenges such as violence, substance use, mental illness, separation or incarceration. It describes exposure, not damage, and it doesn't capture how severe, how long, or what support you had."
+}

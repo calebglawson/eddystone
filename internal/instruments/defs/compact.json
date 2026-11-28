@@ -1,0 +1,276 @@
+{
+ "code": "compact",
+ "name": "CompACT (psychological flexibility)",
+ "citation": "Francis AW, Dawson DL, Golijani-Moghaddam N. The development and validation of the Comprehensive assessment of Acceptance and Commitment Therapy processes (CompACT). Journal of Contextual Behavioral Science. 2016;5(3):134-145.",
+ "source_url": "https://contextualscience.org/sites/default/files/CompACT%20manuscript%20%28for%20archiving%29.pdf",
+ "noncommercial": true,
+ "license_note": "Free for clinical and research use (Association for Contextual Behavioral Science).",
+ "instructions": "Rate how much you agree or disagree with each statement.",
+ "timeframe": "",
+ "cadence_days": 30,
+ "note": "Scored so that higher means greater psychological flexibility, as the authors describe for general use. Items are the 23 retained in the published validation, in that paper's order.",
+ "scales": [
+  {
+   "code": "agree",
+   "options": [
+    {
+     "value": 0,
+     "label": "Strongly disagree"
+    },
+    {
+     "value": 1,
+     "label": ""
+    },
+    {
+     "value": 2,
+     "label": ""
+    },
+    {
+     "value": 3,
+     "label": ""
+    },
+    {
+     "value": 4,
+     "label": ""
+    },
+    {
+     "value": 5,
+     "label": ""
+    },
+    {
+     "value": 6,
+     "label": "Strongly agree"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "I tell myself that I shouldn’t have certain thoughts",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 2,
+   "text": "I try to stay busy to keep thoughts or feelings from coming",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 3,
+   "text": "One of my big goals is to be free from painful emotions",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 4,
+   "text": "I go out of my way to avoid situations that might bring difficult thoughts, feelings, or sensations",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 5,
+   "text": "Even when something is important to me, I’ll rarely do it if there is a chance it will upset me",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 6,
+   "text": "I work hard to keep out upsetting feelings",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 7,
+   "text": "I can take thoughts and feelings as they come, without attempting to control or avoid them",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 8,
+   "text": "I am willing to fully experience whatever thoughts, feelings and sensations come up for me, without trying to change or defend against them",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 9,
+   "text": "I get so caught up in my thoughts that I am unable to do the things that I most want to do",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 10,
+   "text": "Thoughts are just thoughts – they don’t control what I do",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 11,
+   "text": "It seems I am \"running on automatic\" without much awareness of what I'm doing",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 12,
+   "text": "Even when doing the things that matter to me, I find myself doing them without paying attention",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 13,
+   "text": "I rush through meaningful activities without being really attentive to them",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 14,
+   "text": "I do jobs or tasks automatically, without being aware of what I'm doing",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 15,
+   "text": "I find it difficult to stay focused on what’s happening in the present",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 16,
+   "text": "I make choices based on what is important to me, even if it is stressful",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 17,
+   "text": "My values are really reflected in my behavior",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 18,
+   "text": "I am able to follow my long terms plans including times when progress is slow",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 19,
+   "text": "I can keep going with something when it’s important to me",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 20,
+   "text": "I behave in line with my personal values",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 21,
+   "text": "I undertake things that are meaningful to me, even when I find it hard to do so",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 22,
+   "text": "I act in ways that are consistent with how I wish to live my life",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 23,
+   "text": "I can identify the things that really matter to me in life and pursue them",
+   "scale": "agree",
+   "reverse": false
+  }
+ ],
+ "scores": [
+  {
+   "code": "total",
+   "name": "Total flexibility",
+   "method": "sum",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "description": "Overall psychological flexibility: the three processes combined.",
+   "high_means": "You can generally stay open to hard feelings, notice what you're doing, and keep moving toward what matters.",
+   "low_means": "Hard feelings, autopilot, or drifting from your values are getting in the way more often."
+  },
+  {
+   "code": "oe",
+   "name": "Openness to experience",
+   "method": "sum",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "description": "Openness to experience: letting thoughts and feelings be there without fighting or avoiding them.",
+   "high_means": "You can feel uncomfortable things without needing to get rid of them.",
+   "low_means": "You tend to avoid, suppress or wrestle with unwanted thoughts and feelings."
+  },
+  {
+   "code": "ba",
+   "name": "Behavioral awareness",
+   "method": "sum",
+   "items": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "description": "Behavioral awareness: paying attention to what you're doing rather than running on autopilot.",
+   "high_means": "You usually notice what you're doing as you do it.",
+   "low_means": "You often act on autopilot or find yourself distracted from the moment."
+  },
+  {
+   "code": "va",
+   "name": "Valued action",
+   "method": "sum",
+   "items": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "description": "Valued action: knowing what matters to you and acting on it, even when it's hard.",
+   "high_means": "Your actions mostly line up with what you care about.",
+   "low_means": "What you do day to day has drifted from what matters to you."
+  }
+ ],
+ "about": "The CompACT measures psychological flexibility, the goal of acceptance and commitment therapy, across three processes: openness to feelings, awareness of what you're doing, and acting on your values. Higher means more flexible. Published population norms aren't included here, so read your scores against the scale's range and against your own earlier results."
+}

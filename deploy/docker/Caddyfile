@@ -1,0 +1,15 @@
+# Local try-out only: no login, so it listens on localhost (see docker-compose.yml).
+localhost:8443 {
+	tls internal
+	handle /api/* {
+		reverse_proxy api:8090 {
+			flush_interval -1
+			header_up Authorization "Bearer {$EDDY_API_TOKEN}"
+		}
+	}
+	handle {
+		root * /srv/ui
+		try_files {path} /index.html
+		file_server
+	}
+}

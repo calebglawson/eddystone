@@ -1,0 +1,1294 @@
+{
+ "code": "ipip-neo-120",
+ "name": "IPIP-NEO-120 (Big Five, 30 facets)",
+ "citation": "Johnson JA. Measuring thirty facets of the Five Factor Model with a 120-item public domain inventory: development of the IPIP-NEO-120. Journal of Research in Personality. 2014;51:78-89.",
+ "source_url": "https://ipip.ori.org/30FacetNEO-PI-RItems.htm",
+ "license_note": "IPIP items are in the public domain.",
+ "instructions": "Describe yourself as you generally are now, not as you wish to be in the future.",
+ "timeframe": "",
+ "cadence_days": 365,
+ "range_thirds": true,
+ "note": "Low, middle and high are thirds of each scale's possible range, not comparisons with other people.",
+ "scales": [
+  {
+   "code": "accuracy",
+   "options": [
+    {
+     "value": 1,
+     "label": "Very inaccurate"
+    },
+    {
+     "value": 2,
+     "label": "Moderately inaccurate"
+    },
+    {
+     "value": 3,
+     "label": "Neither accurate nor inaccurate"
+    },
+    {
+     "value": 4,
+     "label": "Moderately accurate"
+    },
+    {
+     "value": 5,
+     "label": "Very accurate"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "Worry about things",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 2,
+   "text": "Make friends easily",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 3,
+   "text": "Have a vivid imagination",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 4,
+   "text": "Trust others",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 5,
+   "text": "Complete tasks successfully",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 6,
+   "text": "Get angry easily",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 7,
+   "text": "Love large parties",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 8,
+   "text": "Believe in the importance of art",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 9,
+   "text": "Use others for my own ends",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 10,
+   "text": "Like to tidy up",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 11,
+   "text": "Often feel blue",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 12,
+   "text": "Take charge",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 13,
+   "text": "Experience my emotions intensely",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 14,
+   "text": "Love to help others",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 15,
+   "text": "Keep my promises",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 16,
+   "text": "Find it difficult to approach others",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 17,
+   "text": "Am always busy",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 18,
+   "text": "Prefer variety to routine",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 19,
+   "text": "Love a good fight",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 20,
+   "text": "Work hard",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 21,
+   "text": "Go on binges",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 22,
+   "text": "Love excitement",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 23,
+   "text": "Love to read challenging material",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 24,
+   "text": "Believe that I am better than others",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 25,
+   "text": "Am always prepared",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 26,
+   "text": "Panic easily",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 27,
+   "text": "Radiate joy",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 28,
+   "text": "Tend to vote for liberal political candidates",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 29,
+   "text": "Sympathize with the homeless",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 30,
+   "text": "Jump into things without thinking",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 31,
+   "text": "Fear for the worst",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 32,
+   "text": "Feel comfortable around people",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 33,
+   "text": "Enjoy wild flights of fantasy",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 34,
+   "text": "Believe that others have good intentions",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 35,
+   "text": "Excel in what I do",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 36,
+   "text": "Get irritated easily",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 37,
+   "text": "Talk to a lot of different people at parties",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 38,
+   "text": "See beauty in things that others might not notice",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 39,
+   "text": "Cheat to get ahead",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 40,
+   "text": "Often forget to put things back in their proper place",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 41,
+   "text": "Dislike myself",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 42,
+   "text": "Try to lead others",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 43,
+   "text": "Feel others' emotions",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 44,
+   "text": "Am concerned about others",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 45,
+   "text": "Tell the truth",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 46,
+   "text": "Am afraid to draw attention to myself",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 47,
+   "text": "Am always on the go",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 48,
+   "text": "Prefer to stick with things that I know",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 49,
+   "text": "Yell at people",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 50,
+   "text": "Do more than what's expected of me",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 51,
+   "text": "Rarely overindulge",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 52,
+   "text": "Seek adventure",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 53,
+   "text": "Avoid philosophical discussions",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 54,
+   "text": "Think highly of myself",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 55,
+   "text": "Carry out my plans",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 56,
+   "text": "Become overwhelmed by events",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 57,
+   "text": "Have a lot of fun",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 58,
+   "text": "Believe that there is no absolute right or wrong",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 59,
+   "text": "Feel sympathy for those who are worse off than myself",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 60,
+   "text": "Make rash decisions",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 61,
+   "text": "Am afraid of many things",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 62,
+   "text": "Avoid contacts with others",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 63,
+   "text": "Love to daydream",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 64,
+   "text": "Trust what people say",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 65,
+   "text": "Handle tasks smoothly",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 66,
+   "text": "Lose my temper",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 67,
+   "text": "Prefer to be alone",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 68,
+   "text": "Do not like poetry",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 69,
+   "text": "Take advantage of others",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 70,
+   "text": "Leave a mess in my room",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 71,
+   "text": "Am often down in the dumps",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 72,
+   "text": "Take control of things",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 73,
+   "text": "Rarely notice my emotional reactions",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 74,
+   "text": "Am indifferent to the feelings of others",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 75,
+   "text": "Break rules",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 76,
+   "text": "Only feel comfortable with friends",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 77,
+   "text": "Do a lot in my spare time",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 78,
+   "text": "Dislike changes",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 79,
+   "text": "Insult people",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 80,
+   "text": "Do just enough work to get by",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 81,
+   "text": "Easily resist temptations",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 82,
+   "text": "Enjoy being reckless",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 83,
+   "text": "Have difficulty understanding abstract ideas",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 84,
+   "text": "Have a high opinion of myself",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 85,
+   "text": "Waste my time",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 86,
+   "text": "Feel that I'm unable to deal with things",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 87,
+   "text": "Love life",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 88,
+   "text": "Tend to vote for conservative political candidates",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 89,
+   "text": "Am not interested in other people's problems",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 90,
+   "text": "Rush into things",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 91,
+   "text": "Get stressed out easily",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 92,
+   "text": "Keep others at a distance",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 93,
+   "text": "Like to get lost in thought",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 94,
+   "text": "Distrust people",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 95,
+   "text": "Know how to get things done",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 96,
+   "text": "Am not easily annoyed",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 97,
+   "text": "Avoid crowds",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 98,
+   "text": "Do not enjoy going to art museums",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 99,
+   "text": "Obstruct others' plans",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 100,
+   "text": "Leave my belongings around",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 101,
+   "text": "Feel comfortable with myself",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 102,
+   "text": "Wait for others to lead the way",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 103,
+   "text": "Don't understand people who get emotional",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 104,
+   "text": "Take no time for others",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 105,
+   "text": "Break my promises",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 106,
+   "text": "Am not bothered by difficult social situations",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 107,
+   "text": "Like to take it easy",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 108,
+   "text": "Am attached to conventional ways",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 109,
+   "text": "Get back at others",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 110,
+   "text": "Put little time and effort into my work",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 111,
+   "text": "Am able to control my cravings",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 112,
+   "text": "Act wild and crazy",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 113,
+   "text": "Am not interested in theoretical discussions",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 114,
+   "text": "Boast about my virtues",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 115,
+   "text": "Have difficulty starting tasks",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 116,
+   "text": "Remain calm under pressure",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 117,
+   "text": "Look at the bright side of life",
+   "scale": "accuracy",
+   "reverse": false
+  },
+  {
+   "id": 118,
+   "text": "Believe that we should be tough on crime",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 119,
+   "text": "Try not to think about the needy",
+   "scale": "accuracy",
+   "reverse": true
+  },
+  {
+   "id": 120,
+   "text": "Act without thinking",
+   "scale": "accuracy",
+   "reverse": true
+  }
+ ],
+ "scores": [
+  {
+   "code": "N",
+   "name": "Neuroticism",
+   "method": "sum",
+   "items": [
+    1,
+    6,
+    11,
+    16,
+    21,
+    26,
+    31,
+    36,
+    41,
+    46,
+    51,
+    56,
+    61,
+    66,
+    71,
+    76,
+    81,
+    86,
+    91,
+    96,
+    101,
+    106,
+    111,
+    116
+   ],
+   "description": "Neuroticism: how strongly and often you feel negative emotions such as anxiety, anger, sadness and self-consciousness.",
+   "high_means": "You feel stress and difficult emotions intensely and often; also often a sign of sensitivity and caution.",
+   "low_means": "You tend to stay calm and recover quickly from upsets."
+  },
+  {
+   "code": "N1",
+   "name": "Anxiety",
+   "method": "sum",
+   "parent": "N",
+   "items": [
+    1,
+    31,
+    61,
+    91
+   ]
+  },
+  {
+   "code": "N2",
+   "name": "Anger",
+   "method": "sum",
+   "parent": "N",
+   "items": [
+    6,
+    36,
+    66,
+    96
+   ]
+  },
+  {
+   "code": "N3",
+   "name": "Depression",
+   "method": "sum",
+   "parent": "N",
+   "items": [
+    11,
+    41,
+    71,
+    101
+   ]
+  },
+  {
+   "code": "N4",
+   "name": "Self-Consciousness",
+   "method": "sum",
+   "parent": "N",
+   "items": [
+    16,
+    46,
+    76,
+    106
+   ]
+  },
+  {
+   "code": "N5",
+   "name": "Immoderation",
+   "method": "sum",
+   "parent": "N",
+   "items": [
+    21,
+    51,
+    81,
+    111
+   ]
+  },
+  {
+   "code": "N6",
+   "name": "Vulnerability",
+   "method": "sum",
+   "parent": "N",
+   "items": [
+    26,
+    56,
+    86,
+    116
+   ]
+  },
+  {
+   "code": "E",
+   "name": "Extraversion",
+   "method": "sum",
+   "items": [
+    2,
+    7,
+    12,
+    17,
+    22,
+    27,
+    32,
+    37,
+    42,
+    47,
+    52,
+    57,
+    62,
+    67,
+    72,
+    77,
+    82,
+    87,
+    92,
+    97,
+    102,
+    107,
+    112,
+    117
+   ],
+   "description": "Extraversion: how much you seek out people, activity and excitement, and how often you feel upbeat.",
+   "high_means": "Energized by people and activity, talkative and assertive.",
+   "low_means": "Prefer quiet and smaller doses of socializing; not the same as shy or unfriendly."
+  },
+  {
+   "code": "E1",
+   "name": "Friendliness",
+   "method": "sum",
+   "parent": "E",
+   "items": [
+    2,
+    32,
+    62,
+    92
+   ]
+  },
+  {
+   "code": "E2",
+   "name": "Gregariousness",
+   "method": "sum",
+   "parent": "E",
+   "items": [
+    7,
+    37,
+    67,
+    97
+   ]
+  },
+  {
+   "code": "E3",
+   "name": "Assertiveness",
+   "method": "sum",
+   "parent": "E",
+   "items": [
+    12,
+    42,
+    72,
+    102
+   ]
+  },
+  {
+   "code": "E4",
+   "name": "Activity Level",
+   "method": "sum",
+   "parent": "E",
+   "items": [
+    17,
+    47,
+    77,
+    107
+   ]
+  },
+  {
+   "code": "E5",
+   "name": "Excitement-Seeking",
+   "method": "sum",
+   "parent": "E",
+   "items": [
+    22,
+    52,
+    82,
+    112
+   ]
+  },
+  {
+   "code": "E6",
+   "name": "Cheerfulness",
+   "method": "sum",
+   "parent": "E",
+   "items": [
+    27,
+    57,
+    87,
+    117
+   ]
+  },
+  {
+   "code": "O",
+   "name": "Openness to Experience",
+   "method": "sum",
+   "items": [
+    3,
+    8,
+    13,
+    18,
+    23,
+    28,
+    33,
+    38,
+    43,
+    48,
+    53,
+    58,
+    63,
+    68,
+    73,
+    78,
+    83,
+    88,
+    93,
+    98,
+    103,
+    108,
+    113,
+    118
+   ],
+   "description": "Openness to Experience: curiosity, imagination, and interest in ideas, art, feelings and new things.",
+   "high_means": "Curious, imaginative and drawn to novelty and complexity.",
+   "low_means": "Prefer the familiar, practical and concrete."
+  },
+  {
+   "code": "O1",
+   "name": "Imagination",
+   "method": "sum",
+   "parent": "O",
+   "items": [
+    3,
+    33,
+    63,
+    93
+   ]
+  },
+  {
+   "code": "O2",
+   "name": "Artistic Interests",
+   "method": "sum",
+   "parent": "O",
+   "items": [
+    8,
+    38,
+    68,
+    98
+   ]
+  },
+  {
+   "code": "O3",
+   "name": "Emotionality",
+   "method": "sum",
+   "parent": "O",
+   "items": [
+    13,
+    43,
+    73,
+    103
+   ]
+  },
+  {
+   "code": "O4",
+   "name": "Adventurousness",
+   "method": "sum",
+   "parent": "O",
+   "items": [
+    18,
+    48,
+    78,
+    108
+   ]
+  },
+  {
+   "code": "O5",
+   "name": "Intellect",
+   "method": "sum",
+   "parent": "O",
+   "items": [
+    23,
+    53,
+    83,
+    113
+   ]
+  },
+  {
+   "code": "O6",
+   "name": "Liberalism",
+   "method": "sum",
+   "parent": "O",
+   "items": [
+    28,
+    58,
+    88,
+    118
+   ]
+  },
+  {
+   "code": "A",
+   "name": "Agreeableness",
+   "method": "sum",
+   "items": [
+    4,
+    9,
+    14,
+    19,
+    24,
+    29,
+    34,
+    39,
+    44,
+    49,
+    54,
+    59,
+    64,
+    69,
+    74,
+    79,
+    84,
+    89,
+    94,
+    99,
+    104,
+    109,
+    114,
+    119
+   ],
+   "description": "Agreeableness: trust, warmth, cooperativeness and concern for others.",
+   "high_means": "Trusting, cooperative and considerate; can mean putting others' needs ahead of your own.",
+   "low_means": "More skeptical, competitive and direct; comfortable with conflict."
+  },
+  {
+   "code": "A1",
+   "name": "Trust",
+   "method": "sum",
+   "parent": "A",
+   "items": [
+    4,
+    34,
+    64,
+    94
+   ]
+  },
+  {
+   "code": "A2",
+   "name": "Morality",
+   "method": "sum",
+   "parent": "A",
+   "items": [
+    9,
+    39,
+    69,
+    99
+   ]
+  },
+  {
+   "code": "A3",
+   "name": "Altruism",
+   "method": "sum",
+   "parent": "A",
+   "items": [
+    14,
+    44,
+    74,
+    104
+   ]
+  },
+  {
+   "code": "A4",
+   "name": "Cooperation",
+   "method": "sum",
+   "parent": "A",
+   "items": [
+    19,
+    49,
+    79,
+    109
+   ]
+  },
+  {
+   "code": "A5",
+   "name": "Modesty",
+   "method": "sum",
+   "parent": "A",
+   "items": [
+    24,
+    54,
+    84,
+    114
+   ]
+  },
+  {
+   "code": "A6",
+   "name": "Sympathy",
+   "method": "sum",
+   "parent": "A",
+   "items": [
+    29,
+    59,
+    89,
+    119
+   ]
+  },
+  {
+   "code": "C",
+   "name": "Conscientiousness",
+   "method": "sum",
+   "items": [
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65,
+    70,
+    75,
+    80,
+    85,
+    90,
+    95,
+    100,
+    105,
+    110,
+    115,
+    120
+   ],
+   "description": "Conscientiousness: organization, dependability, self-discipline and drive to achieve.",
+   "high_means": "Organized, reliable and goal-driven; can tip into perfectionism.",
+   "low_means": "More spontaneous and flexible; may find structure and follow-through harder."
+  },
+  {
+   "code": "C1",
+   "name": "Self-Efficacy",
+   "method": "sum",
+   "parent": "C",
+   "items": [
+    5,
+    35,
+    65,
+    95
+   ]
+  },
+  {
+   "code": "C2",
+   "name": "Orderliness",
+   "method": "sum",
+   "parent": "C",
+   "items": [
+    10,
+    40,
+    70,
+    100
+   ]
+  },
+  {
+   "code": "C3",
+   "name": "Dutifulness",
+   "method": "sum",
+   "parent": "C",
+   "items": [
+    15,
+    45,
+    75,
+    105
+   ]
+  },
+  {
+   "code": "C4",
+   "name": "Achievement-Striving",
+   "method": "sum",
+   "parent": "C",
+   "items": [
+    20,
+    50,
+    80,
+    110
+   ]
+  },
+  {
+   "code": "C5",
+   "name": "Self-Discipline",
+   "method": "sum",
+   "parent": "C",
+   "items": [
+    25,
+    55,
+    85,
+    115
+   ]
+  },
+  {
+   "code": "C6",
+   "name": "Cautiousness",
+   "method": "sum",
+   "parent": "C",
+   "items": [
+    30,
+    60,
+    90,
+    120
+   ]
+  }
+ ],
+ "about": "The IPIP-NEO-120 measures the Big Five personality traits and six facets of each. Traits are neither good nor bad: each end has strengths and costs. Low, middle and high here are thirds of the scale's possible range, not comparisons with other people, because published norms for this version aren't included."
+}

@@ -1,0 +1,155 @@
+{
+ "code": "scs-sf",
+ "name": "Self-Compassion Scale – Short Form",
+ "citation": "Raes F, Pommier E, Neff KD, Van Gucht D. Construction and factorial validation of a short form of the Self-Compassion Scale. Clinical Psychology & Psychotherapy. 2011;18:250-255.",
+ "source_url": "https://self-compassion.org/wp-content/uploads/2021/03/SCS-SF-information.pdf",
+ "license_note": "Dr. Kristin Neff grants permission to use the SCS-SF for any purpose whatsoever, including research, clinical work and teaching, with citation (SCS-SF information sheet).",
+ "instructions": "How I typically act towards myself in difficult times. Please read each statement carefully before answering. Indicate how often you behave in the stated manner.",
+ "timeframe": "in difficult times, generally",
+ "cadence_days": 30,
+ "about": "The SCS-SF measures self-compassion: how kindly you treat yourself when things go wrong, versus judging yourself, feeling alone in it, or getting swept up in it. Scores run 1-5; higher means more self-compassion.",
+ "note": "The authors advise against reading the two-item subscales on their own in this short form, so only the total is shown.",
+ "scales": [
+  {
+   "code": "often",
+   "options": [
+    {
+     "value": 1,
+     "label": "Almost never"
+    },
+    {
+     "value": 2,
+     "label": ""
+    },
+    {
+     "value": 3,
+     "label": ""
+    },
+    {
+     "value": 4,
+     "label": ""
+    },
+    {
+     "value": 5,
+     "label": "Almost always"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "When I fail at something important to me I become consumed by feelings of inadequacy.",
+   "scale": "often",
+   "reverse": true
+  },
+  {
+   "id": 2,
+   "text": "I try to be understanding and patient towards those aspects of my personality I don’t like.",
+   "scale": "often",
+   "reverse": false
+  },
+  {
+   "id": 3,
+   "text": "When something painful happens I try to take a balanced view of the situation.",
+   "scale": "often",
+   "reverse": false
+  },
+  {
+   "id": 4,
+   "text": "When I’m feeling down, I tend to feel like most other people are probably happier than I am.",
+   "scale": "often",
+   "reverse": true
+  },
+  {
+   "id": 5,
+   "text": "I try to see my failings as part of the human condition.",
+   "scale": "often",
+   "reverse": false
+  },
+  {
+   "id": 6,
+   "text": "When I’m going through a very hard time, I give myself the caring and tenderness I need.",
+   "scale": "often",
+   "reverse": false
+  },
+  {
+   "id": 7,
+   "text": "When something upsets me I try to keep my emotions in balance.",
+   "scale": "often",
+   "reverse": false
+  },
+  {
+   "id": 8,
+   "text": "When I fail at something that’s important to me, I tend to feel alone in my failure.",
+   "scale": "often",
+   "reverse": true
+  },
+  {
+   "id": 9,
+   "text": "When I’m feeling down I tend to obsess and fixate on everything that’s wrong.",
+   "scale": "often",
+   "reverse": true
+  },
+  {
+   "id": 10,
+   "text": "When I feel inadequate in some way, I try to remind myself that feelings of inadequacy are shared by most people.",
+   "scale": "often",
+   "reverse": false
+  },
+  {
+   "id": 11,
+   "text": "I’m disapproving and judgmental about my own flaws and inadequacies.",
+   "scale": "often",
+   "reverse": true
+  },
+  {
+   "id": 12,
+   "text": "I’m intolerant and impatient towards those aspects of my personality I don’t like.",
+   "scale": "often",
+   "reverse": true
+  }
+ ],
+ "scores": [
+  {
+   "code": "total",
+   "name": "Self-compassion",
+   "method": "mean",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "band_source": "Neff's ad hoc rubric from the SCS-SF information sheet; she notes there are no clinical norms.",
+   "bands": [
+    {
+     "min": 1,
+     "max": 2.49,
+     "label": "Low"
+    },
+    {
+     "min": 2.5,
+     "max": 3.5,
+     "label": "Moderate"
+    },
+    {
+     "min": 3.51,
+     "max": 5,
+     "label": "High"
+    }
+   ],
+   "description": "The average of the six parts of self-compassion (each subscale has two items, so this equals the mean of all items after the negative ones are reversed).",
+   "high_means": "You tend to meet your own struggles with kindness, perspective and a sense that others go through it too.",
+   "low_means": "In hard times you tend to judge yourself, feel isolated, or get consumed by what's wrong."
+  }
+ ]
+}

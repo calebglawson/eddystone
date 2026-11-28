@@ -1,0 +1,450 @@
+package handlers
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"eddy/internal/authoring"
+	"eddy/internal/database"
+	"eddy/internal/library"
+
+	"github.com/gin-gonic/gin"
+)
+
+const maxBookBytes = 200 << 20
+
+func (h *Handler) booksEnabled(c *gin.Context) bool {
+	if !h.BooksEnabled {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": authoring.InstallHint})
+		return false
+	}
+	return true
+}
+
+func (h *Handler) listBooks(c *gin.Context) {
+	books, err := h.Store.Books(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	jobs, err := h.Store.DraftJobs(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	resp := gin.H{"enabled": h.BooksEnabled, "batch_pages": authoring.BatchPages, "books": books, "jobs": jobs}
+	if !h.BooksEnabled {
+		resp["hint"] = authoring.InstallHint
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
+func (h *Handler) createBook(c *gin.Context) {
+	if !h.booksEnabled(c) {
+		return
+	}
+	title, author := strings.TrimSpace(c.PostForm("title")), strings.TrimSpace(c.PostForm("author"))
+	if title == "" || author == "" {
+		badRequest(c, "title and author are required")
+		return
+	}
+	fh, err := c.FormFile("file")
+	if err != nil {
+		badRequest(c, "a PDF file is required")
+		return
+	}
+	if fh.Size > maxBookBytes {
+		badRequest(c, "PDF is larger than 200 MB")
+		return
+	}
+	if err := os.MkdirAll(h.Drafter.BookDir, 0o750); err != nil {
+		fail(c, err)
+		return
+	}
+	tmp := filepath.Join(h.Drafter.BookDir, "upload-"+filepath.Base(fh.Filename)+".tmp")
+	if err := c.SaveUploadedFile(fh, tmp); err != nil {
+		fail(c, err)
+		return
+	}
+	defer os.Remove(tmp) //nolint:errcheck
+	pages, err := authoring.PageCount(c, tmp)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	book, err := h.Store.CreateBook(c, title, author, fh.Filename, pages)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if err := os.Rename(tmp, h.Drafter.BookPath(book.ID)); err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, book)
+}
+
+type pageRange struct {
+	First  int    `json:"first_page"`
+	Last   int    `json:"last_page"`
+	Offset int    `json:"page_offset"`
+	Focus  string `json:"focus"`
+}
+
+func (h *Handler) bookRange(c *gin.Context) (database.Book, pageRange, bool) {
+	id, ok := idParam(c)
+	if !ok {
+		return database.Book{}, pageRange{}, false
+	}
+	var r pageRange
+	if err := c.ShouldBindJSON(&r); err != nil {
+		badRequest(c, err.Error())
+		return database.Book{}, r, false
+	}
+	book, err := h.Store.Book(c, id)
+	if err != nil {
+		fail(c, err)
+		return book, r, false
+	}
+	switch {
+	case r.First < 1 || r.Last < r.First || r.Last > int(book.PageCount):
+		badRequest(c, fmt.Sprintf("pages must be within 1-%d", book.PageCount))
+		return book, r, false
+	}
+	return book, r, true
+}
+
+func (h *Handler) estimateBook(c *gin.Context) {
+	if !h.booksEnabled(c) {
+		return
+	}
+	book, r, ok := h.bookRange(c)
+	if !ok {
+		return
+	}
+	pages, err := authoring.ExtractPages(c, h.Drafter.BookPath(book.ID), r.First, r.Last)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	text := authoring.TagPages(pages, r.First, r.Offset)
+	// Preview the first page with text: page 1 is often a blank or image-only cover.
+	preview, previewPage := "", 0
+	for i, p := range pages {
+		if p != "" {
+			preview, previewPage = p, r.First+i
+			if rs := []rune(preview); len(rs) > 400 {
+				preview = string(rs[:400]) + "…"
+			}
+			break
+		}
+	}
+	batches := len(authoring.Batches(r.First, r.Last, authoring.BatchPages))
+	c.JSON(http.StatusOK, gin.H{"pages": len(pages), "estimated_tokens": authoring.EstimateTokens(text), "batches": batches, "batch_pages": authoring.BatchPages, "first_page_preview": preview, "preview_page": previewPage})
+}
+
+func (h *Handler) createDraftJob(c *gin.Context) {
+	if !h.booksEnabled(c) {
+		return
+	}
+	book, r, ok := h.bookRange(c)
+	if !ok {
+		return
+	}
+	job, err := h.Store.CreateDraftJob(c, book.ID, r.First, r.Last, r.Offset, strings.TrimSpace(r.Focus))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	h.DraftWorker.Wake()
+	c.JSON(http.StatusCreated, job)
+}
+
+func (h *Handler) retryDraftJob(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	if _, err := h.Store.DraftJob(c, id); err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Store.SetDraftJobStatus(c, id, "pending", nil); err != nil {
+		fail(c, err)
+		return
+	}
+	h.DraftWorker.Wake()
+	c.Status(http.StatusAccepted)
+}
+
+func (h *Handler) listDrafts(c *gin.Context) {
+	rows, err := h.Store.Skills(c, "draft")
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, rows)
+}
+
+// saveDraft validates edited Markdown; the slug may change if it stays unique.
+func (h *Handler) saveDraft(c *gin.Context) {
+	var in struct {
+		Markdown string `json:"markdown"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	row, err := h.Store.Skill(c, c.Param("slug"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if row.Status != "draft" {
+		badRequest(c, "only drafts can be edited here")
+		return
+	}
+	sk, err := library.Validate(in.Markdown)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if sk.Slug != row.Slug {
+		if _, clash := h.Library.Get().Get(sk.Slug); clash {
+			badRequest(c, fmt.Sprintf("slug %q is already in the library", sk.Slug))
+			return
+		}
+		if _, err := h.Store.Skill(c, sk.Slug); err == nil {
+			badRequest(c, fmt.Sprintf("slug %q is already used by another draft", sk.Slug))
+			return
+		}
+	}
+	if err := h.Store.UpdateSkill(c, row.Slug, sk.Slug, in.Markdown, "draft"); err != nil {
+		fail(c, err)
+		return
+	}
+	updated, err := h.Store.Skill(c, sk.Slug)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, updated)
+}
+
+func (h *Handler) approveDraft(c *gin.Context) {
+	row, err := h.Store.Skill(c, c.Param("slug"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if len(row.Replaces) > 0 {
+		h.approveMerge(c, row)
+		return
+	}
+	if h.Library.IsSeed(row.Slug) {
+		badRequest(c, fmt.Sprintf("slug %q belongs to a built-in skill; rename the draft first", row.Slug))
+		return
+	}
+	if err := h.Store.UpdateSkill(c, row.Slug, row.Slug, row.Markdown, "approved"); err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Library.Reload(c); err != nil {
+		_ = h.Store.UpdateSkill(c, row.Slug, row.Slug, row.Markdown, "draft")
+		badRequest(c, "could not add to library: "+err.Error())
+		return
+	}
+	sk, _ := h.Library.Get().Get(row.Slug)
+	c.JSON(http.StatusOK, sk)
+}
+
+func (h *Handler) deleteDraft(c *gin.Context) {
+	row, err := h.Store.Skill(c, c.Param("slug"))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Store.DeleteSkill(c, row.Slug); err != nil {
+		fail(c, err)
+		return
+	}
+	if row.Status == "approved" {
+		if err := h.Library.Reload(c); err != nil {
+			fail(c, err)
+			return
+		}
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// skillMarkdown is a skill's source text, for downloading or editing.
+func (h *Handler) skillMarkdown(c *gin.Context) {
+	sk, ok := h.Library.Get().Get(c.Param("slug"))
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	if c.Query("download") != "" {
+		c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.md"`, sk.Slug))
+	}
+	c.Data(http.StatusOK, "text/markdown; charset=utf-8", []byte(sk.Markdown))
+}
+
+// approveMerge approves a merged draft: the skills it replaces are retired as merged
+// into it and their commitments move to it.
+func (h *Handler) approveMerge(c *gin.Context, row database.SkillRow) {
+	lib := h.Library.Get()
+	replaced := database.RetiredText{}
+	for _, slug := range row.Replaces {
+		if sk, ok := lib.Get(slug); ok {
+			replaced[slug] = sk.Markdown
+		}
+	}
+	if err := h.Store.ApproveMerge(c, row.Slug, replaced); err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Library.Reload(c); err != nil {
+		fail(c, err)
+		return
+	}
+	sk, _ := h.Library.Get().Get(row.Slug)
+	c.JSON(http.StatusOK, sk)
+}
+
+// editSkill saves new text for any skill in the library; for a built-in it is kept as an
+// edit over the file, which restoreSkill undoes. The slug cannot change.
+func (h *Handler) editSkill(c *gin.Context) {
+	slug := c.Param("slug")
+	if _, ok := h.Library.Get().Get(slug); !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var in struct {
+		Markdown string `json:"markdown"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	sk, err := library.Validate(in.Markdown)
+	if err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if sk.Slug != slug {
+		badRequest(c, "the slug can't change when editing")
+		return
+	}
+	h.putSkill(c, slug, in.Markdown, "approved", nil)
+}
+
+// retireSkill removes a skill from the library but keeps its row, so commitments and
+// notes that name it still resolve to a "removed" page.
+func (h *Handler) retireSkill(c *gin.Context) {
+	sk, ok := h.Library.Get().Get(c.Param("slug"))
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	h.putSkill(c, sk.Slug, sk.Markdown, "retired", nil)
+}
+
+// restoreSkill drops the edit over a built-in skill, back to the shipped file.
+func (h *Handler) restoreSkill(c *gin.Context) {
+	slug := c.Param("slug")
+	if !h.Library.IsSeed(slug) {
+		badRequest(c, "only built-in skills can be restored")
+		return
+	}
+	if err := h.Store.DeleteSkill(c, slug); err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Library.Reload(c); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) putSkill(c *gin.Context, slug, markdown, status string, mergedInto *string) {
+	if err := h.Store.PutSkill(c, slug, markdown, status, mergedInto); err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Library.Reload(c); err != nil {
+		fail(c, err)
+		return
+	}
+	if sk, ok := h.Library.Get().Get(slug); ok {
+		c.JSON(http.StatusOK, sk)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) listOverlaps(c *gin.Context) {
+	out, err := h.Store.MergeSuggestions(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// findOverlaps asks Claude for skills that overlap, replacing the open suggestions.
+func (h *Handler) findOverlaps(c *gin.Context) {
+	groups, err := h.Drafter.Overlaps(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Store.AddMergeSuggestions(c, groups); err != nil {
+		fail(c, err)
+		return
+	}
+	h.listOverlaps(c)
+}
+
+func (h *Handler) dismissOverlap(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	if err := h.Store.SetMergeSuggestionStatus(c, id, "dismissed"); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// mergeSkills writes a combined draft for review; nothing changes in the library until it's approved.
+func (h *Handler) mergeSkills(c *gin.Context) {
+	var in struct {
+		Slugs []string `json:"slugs"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if len(in.Slugs) < 2 {
+		badRequest(c, "merge needs at least two skills")
+		return
+	}
+	for _, s := range in.Slugs {
+		if _, ok := h.Library.Get().Get(s); !ok {
+			badRequest(c, fmt.Sprintf("unknown skill %q", s))
+			return
+		}
+	}
+	res, err := h.Drafter.Merge(c, in.Slugs)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, res)
+}

@@ -1,0 +1,10 @@
+# Forwards the socket to the container and exits after 10 idle minutes;
+# the container (StopWhenUnneeded) then stops and frees the GPU.
+
+[Unit]
+Description=eddy Whisper speech-to-text proxy
+Requires=eddy-whisper.socket eddy-whisper.service
+After=eddy-whisper.service
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:18178

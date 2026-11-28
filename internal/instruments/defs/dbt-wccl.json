@@ -1,0 +1,424 @@
+{
+ "code": "dbt-wccl",
+ "name": "DBT Ways of Coping Checklist",
+ "citation": "Neacsiu AD, Rizvi SL, Vitaliano PP, Lynch TR, Linehan MM. The Dialectical Behavior Therapy Ways of Coping Checklist (DBT-WCCL): development and psychometric properties. J Clin Psychol. 2010;66(6):563-582.",
+ "source_url": "https://depts.washington.edu/uwbrtc/resources/assessment-instruments",
+ "noncommercial": true,
+ "license_note": "Available for research, clinical and educational uses only, free of charge; no commercial use (UW Behavioral Research & Therapy Clinics).",
+ "instructions": "The items below represent ways that you may have coped with stressful events in your life. Think back on the LAST ONE MONTH. Rate each item by whether you have used the thought or behavior, not whether it worked.",
+ "timeframe": "last month",
+ "cadence_days": 30,
+ "note": "Each subscale is the average of its items (0-3). Item stems complete the phrase \"I have:\".",
+ "scales": [
+  {
+   "code": "use",
+   "options": [
+    {
+     "value": 0,
+     "label": "Never used"
+    },
+    {
+     "value": 1,
+     "label": "Rarely used"
+    },
+    {
+     "value": 2,
+     "label": "Sometimes used"
+    },
+    {
+     "value": 3,
+     "label": "Regularly used"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "Bargained or compromised to get something positive from the situation.",
+   "scale": "use"
+  },
+  {
+   "id": 2,
+   "text": "Counted my blessings.",
+   "scale": "use"
+  },
+  {
+   "id": 3,
+   "text": "Blamed myself.",
+   "scale": "use"
+  },
+  {
+   "id": 4,
+   "text": "Concentrated on something good that could come out of the whole thing.",
+   "scale": "use"
+  },
+  {
+   "id": 5,
+   "text": "Kept feelings to myself",
+   "scale": "use"
+  },
+  {
+   "id": 6,
+   "text": "Made sure I'm responding in a way that doesn’t alienate others.",
+   "scale": "use"
+  },
+  {
+   "id": 7,
+   "text": "Figured out who to blame.",
+   "scale": "use"
+  },
+  {
+   "id": 8,
+   "text": "Hoped a miracle would happen.",
+   "scale": "use"
+  },
+  {
+   "id": 9,
+   "text": "Tried to get centered before taking any action.",
+   "scale": "use"
+  },
+  {
+   "id": 10,
+   "text": "Talked to someone about how I’ve been feeling.",
+   "scale": "use"
+  },
+  {
+   "id": 11,
+   "text": "Stood my ground and fought for what I wanted.",
+   "scale": "use"
+  },
+  {
+   "id": 12,
+   "text": "Refused to believe that it had happened.",
+   "scale": "use"
+  },
+  {
+   "id": 13,
+   "text": "Treated myself to something really tasty.",
+   "scale": "use"
+  },
+  {
+   "id": 14,
+   "text": "Criticized or lectured myself.",
+   "scale": "use"
+  },
+  {
+   "id": 15,
+   "text": "Took it out on others.",
+   "scale": "use"
+  },
+  {
+   "id": 16,
+   "text": "Came up with a couple of different solutions to my problem.",
+   "scale": "use"
+  },
+  {
+   "id": 17,
+   "text": "Wished I were a stronger person — more optimistic and forceful.",
+   "scale": "use"
+  },
+  {
+   "id": 18,
+   "text": "Accepted my strong feelings, but not let them interfere with other things too much.",
+   "scale": "use"
+  },
+  {
+   "id": 19,
+   "text": "Focused on the good things in my life.",
+   "scale": "use"
+  },
+  {
+   "id": 20,
+   "text": "Wished that I could change the way that I felt.",
+   "scale": "use"
+  },
+  {
+   "id": 21,
+   "text": "Found something beautiful to look at to make me feel better.",
+   "scale": "use"
+  },
+  {
+   "id": 22,
+   "text": "Changed something about myself so that I could deal with the situation better.",
+   "scale": "use"
+  },
+  {
+   "id": 23,
+   "text": "Focused on the good aspects of my life and gave less attention to negative thoughts or feelings.",
+   "scale": "use"
+  },
+  {
+   "id": 24,
+   "text": "Got mad at the people or things that caused the problem",
+   "scale": "use"
+  },
+  {
+   "id": 25,
+   "text": "Felt bad that I couldn't avoid the problem.",
+   "scale": "use"
+  },
+  {
+   "id": 26,
+   "text": "Tried to distract myself by getting active.",
+   "scale": "use"
+  },
+  {
+   "id": 27,
+   "text": "Been aware of what has to be done, so I've been doubling my efforts and trying harder to make things work.",
+   "scale": "use"
+  },
+  {
+   "id": 28,
+   "text": "Thought that others were unfair to me.",
+   "scale": "use"
+  },
+  {
+   "id": 29,
+   "text": "Soothed myself by surrounding myself with a nice fragrance of some kind.",
+   "scale": "use"
+  },
+  {
+   "id": 30,
+   "text": "Blamed others.",
+   "scale": "use"
+  },
+  {
+   "id": 31,
+   "text": "Listened to or played music that I found relaxing.",
+   "scale": "use"
+  },
+  {
+   "id": 32,
+   "text": "Gone on as if nothing had happened",
+   "scale": "use"
+  },
+  {
+   "id": 33,
+   "text": "Accepted the next best thing to what I wanted.",
+   "scale": "use"
+  },
+  {
+   "id": 34,
+   "text": "Told myself things could be worse.",
+   "scale": "use"
+  },
+  {
+   "id": 35,
+   "text": "Occupied my mind with something else.",
+   "scale": "use"
+  },
+  {
+   "id": 36,
+   "text": "Talked to someone who could do something concrete about the problem",
+   "scale": "use"
+  },
+  {
+   "id": 37,
+   "text": "Tried to make myself feel better by eating, drinking, smoking, taking medications, etc.",
+   "scale": "use"
+  },
+  {
+   "id": 38,
+   "text": "Tried not to act too hastily or follow my own hunch.",
+   "scale": "use"
+  },
+  {
+   "id": 39,
+   "text": "Changed something so things would turn out right.",
+   "scale": "use"
+  },
+  {
+   "id": 40,
+   "text": "Pampered myself with something that felt good to the touch (e.g., a bubble bath or a hug)",
+   "scale": "use"
+  },
+  {
+   "id": 41,
+   "text": "Avoided people",
+   "scale": "use"
+  },
+  {
+   "id": 42,
+   "text": "Thought how much better off I was than others.",
+   "scale": "use"
+  },
+  {
+   "id": 43,
+   "text": "Just took things one step at a time.",
+   "scale": "use"
+  },
+  {
+   "id": 44,
+   "text": "Did something to feel a totally different emotion (like gone to a funny movie).",
+   "scale": "use"
+  },
+  {
+   "id": 45,
+   "text": "Wished the situation would go away or somehow be finished.",
+   "scale": "use"
+  },
+  {
+   "id": 46,
+   "text": "Kept others from knowing how bad things were.",
+   "scale": "use"
+  },
+  {
+   "id": 47,
+   "text": "Focused my energy on helping others.",
+   "scale": "use"
+  },
+  {
+   "id": 48,
+   "text": "Found out what other person was responsible.",
+   "scale": "use"
+  },
+  {
+   "id": 49,
+   "text": "Made sure to take care of my body and stay healthy so that I was less emotionally sensitive.",
+   "scale": "use"
+  },
+  {
+   "id": 50,
+   "text": "Told myself how much I had already accomplished.",
+   "scale": "use"
+  },
+  {
+   "id": 51,
+   "text": "Made sure I respond in a way so that I could still respect myself afterwards.",
+   "scale": "use"
+  },
+  {
+   "id": 52,
+   "text": "Wished that I could change what had happened.",
+   "scale": "use"
+  },
+  {
+   "id": 53,
+   "text": "Made a plan of action and followed it.",
+   "scale": "use"
+  },
+  {
+   "id": 54,
+   "text": "Talked to someone to find out about the situation",
+   "scale": "use"
+  },
+  {
+   "id": 55,
+   "text": "Avoided my problem",
+   "scale": "use"
+  },
+  {
+   "id": 56,
+   "text": "Stepped back and tried to see things as they really are",
+   "scale": "use"
+  },
+  {
+   "id": 57,
+   "text": "Compared myself to others who are less fortunate.",
+   "scale": "use"
+  },
+  {
+   "id": 58,
+   "text": "Increased the number of pleasant things in my life so that I had a more positive outlook.",
+   "scale": "use"
+  },
+  {
+   "id": 59,
+   "text": "Tried not to burn my bridges behind me, but leave things open somewhat.",
+   "scale": "use"
+  }
+ ],
+ "scores": [
+  {
+   "code": "skills",
+   "name": "DBT skills use",
+   "method": "mean",
+   "items": [
+    1,
+    2,
+    4,
+    6,
+    9,
+    10,
+    11,
+    13,
+    16,
+    18,
+    19,
+    21,
+    22,
+    23,
+    26,
+    27,
+    29,
+    31,
+    33,
+    34,
+    35,
+    36,
+    38,
+    39,
+    40,
+    42,
+    43,
+    44,
+    47,
+    49,
+    50,
+    51,
+    53,
+    54,
+    56,
+    57,
+    58,
+    59
+   ],
+   "description": "How often you used DBT skills: mindfulness, distress tolerance, emotion regulation and interpersonal effectiveness (0 never to 3 regularly).",
+   "high_means": "You regularly reach for skills when things get hard.",
+   "low_means": "Skills rarely came into play this month."
+  },
+  {
+   "code": "dysfunctional",
+   "name": "General dysfunctional coping",
+   "method": "mean",
+   "items": [
+    3,
+    5,
+    8,
+    12,
+    14,
+    17,
+    20,
+    25,
+    32,
+    37,
+    41,
+    45,
+    46,
+    52,
+    55
+   ],
+   "description": "How often you coped in ways that tend to backfire: avoiding the problem or people, wishful thinking, blaming or criticizing yourself, hiding how you feel, or numbing with food, drink or substances.",
+   "high_means": "Less helpful coping showed up often.",
+   "low_means": "Less helpful coping was rare."
+  },
+  {
+   "code": "blaming",
+   "name": "Blaming others",
+   "method": "mean",
+   "items": [
+    7,
+    15,
+    24,
+    28,
+    30,
+    48
+   ],
+   "description": "How often you coped by blaming others for the situation.",
+   "high_means": "You often focused on others' fault.",
+   "low_means": "You seldom coped by blaming others."
+  }
+ ],
+ "about": "The DBT Ways of Coping Checklist asks how often, in the past month, you used DBT skills and how often you used less helpful ways of coping. It tracks whether skills practice is taking hold. Published norms aren't included here, so compare with your own earlier results."
+}

@@ -1,0 +1,254 @@
+{
+ "code": "cbi",
+ "name": "Copenhagen Burnout Inventory",
+ "citation": "Kristensen TS, Borritz M, Villadsen E, Christensen KB. The Copenhagen Burnout Inventory: a new tool for the assessment of burnout. Work & Stress. 2005;19(3):192-207.",
+ "source_url": "https://nfa.dk/media/a4wheblj/cbi-scales.pdf",
+ "license_note": "Distributed openly by the Danish National Research Centre for the Working Environment (NFA); listed as public domain (INRS FRPS 38, citing Kristensen et al. 2005).",
+ "instructions": "Choose the answer that fits you best.",
+ "timeframe": "",
+ "cadence_days": 30,
+ "shuffle": true,
+ "optional_prompt": "The last part asks about work with clients (patients, customers, students, people you care for). Skip it if your work doesn't involve clients.",
+ "note": "Each item is scored 0-100 and each subscale is the average of its items. Items are shown mixed rather than grouped, as the authors recommend. Clients means patients, social service recipients, elderly citizens, inmates or similar.",
+ "scales": [
+  {
+   "code": "frequency",
+   "options": [
+    {
+     "value": 100,
+     "label": "Always"
+    },
+    {
+     "value": 75,
+     "label": "Often"
+    },
+    {
+     "value": 50,
+     "label": "Sometimes"
+    },
+    {
+     "value": 25,
+     "label": "Seldom"
+    },
+    {
+     "value": 0,
+     "label": "Never/almost never"
+    }
+   ]
+  },
+  {
+   "code": "degree",
+   "options": [
+    {
+     "value": 100,
+     "label": "To a very high degree"
+    },
+    {
+     "value": 75,
+     "label": "To a high degree"
+    },
+    {
+     "value": 50,
+     "label": "Somewhat"
+    },
+    {
+     "value": 25,
+     "label": "To a low degree"
+    },
+    {
+     "value": 0,
+     "label": "To a very low degree"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "How often do you feel tired?",
+   "scale": "frequency"
+  },
+  {
+   "id": 2,
+   "text": "How often are you physically exhausted?",
+   "scale": "frequency"
+  },
+  {
+   "id": 3,
+   "text": "How often are you emotionally exhausted?",
+   "scale": "frequency"
+  },
+  {
+   "id": 4,
+   "text": "How often do you think: ”I can’t take it anymore”?",
+   "scale": "frequency"
+  },
+  {
+   "id": 5,
+   "text": "How often do you feel worn out?",
+   "scale": "frequency"
+  },
+  {
+   "id": 6,
+   "text": "How often do you feel weak and susceptible to illness?",
+   "scale": "frequency"
+  },
+  {
+   "id": 7,
+   "text": "Is your work emotionally exhausting?",
+   "scale": "degree",
+   "reverse": false
+  },
+  {
+   "id": 8,
+   "text": "Do you feel burnt out because of your work?",
+   "scale": "degree",
+   "reverse": false
+  },
+  {
+   "id": 9,
+   "text": "Does your work frustrate you?",
+   "scale": "degree",
+   "reverse": false
+  },
+  {
+   "id": 10,
+   "text": "Do you feel worn out at the end of the working day?",
+   "scale": "frequency",
+   "reverse": false
+  },
+  {
+   "id": 11,
+   "text": "Are you exhausted in the morning at the thought of another day at work?",
+   "scale": "frequency",
+   "reverse": false
+  },
+  {
+   "id": 12,
+   "text": "Do you feel that every working hour is tiring for you?",
+   "scale": "frequency",
+   "reverse": false
+  },
+  {
+   "id": 13,
+   "text": "Do you have enough energy for family and friends during leisure time?",
+   "scale": "frequency",
+   "reverse": true
+  },
+  {
+   "id": 14,
+   "text": "Do you find it hard to work with clients?",
+   "scale": "degree",
+   "optional": true
+  },
+  {
+   "id": 15,
+   "text": "Do you find it frustrating to work with clients?",
+   "scale": "degree",
+   "optional": true
+  },
+  {
+   "id": 16,
+   "text": "Does it drain your energy to work with clients?",
+   "scale": "degree",
+   "optional": true
+  },
+  {
+   "id": 17,
+   "text": "Do you feel that you give more than you get back when you work with clients?",
+   "scale": "degree",
+   "optional": true
+  },
+  {
+   "id": 18,
+   "text": "Are you tired of working with clients?",
+   "scale": "frequency",
+   "optional": true
+  },
+  {
+   "id": 19,
+   "text": "Do you sometimes wonder how long you will be able to continue working with clients?",
+   "scale": "frequency",
+   "optional": true
+  }
+ ],
+ "scores": [
+  {
+   "code": "personal",
+   "name": "Personal burnout",
+   "method": "mean",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "description": "How physically and psychologically tired and worn out you feel, whatever the cause.",
+   "high_means": "Frequent exhaustion and feeling drained.",
+   "low_means": "Rarely feeling worn out.",
+   "reference": {
+    "cutoff": 50,
+    "cutoff_label": "A high degree of burnout, as the authors define it (50 points or more).",
+    "mean": 32.7,
+    "sd": 15.7,
+    "sample": "a representative sample of 1,498 Danish adults aged 20-59",
+    "citation": "Borritz M, Kristensen TS. Copenhagen Burnout Inventory: normative data from a representative Danish population on Personal Burnout and results from the PUMA study. National Research Centre for the Working Environment, Copenhagen; 2004.",
+    "source_url": "https://nfa.dk/media/hl5nbers/cbi-first-edition.pdf"
+   }
+  },
+  {
+   "code": "work",
+   "name": "Work-related burnout",
+   "method": "mean",
+   "items": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "description": "How much of that tiredness you put down to your work.",
+   "high_means": "Work leaves you frequently exhausted.",
+   "low_means": "Work rarely wears you out.",
+   "reference": {
+    "cutoff": 50,
+    "cutoff_label": "A high degree of burnout, as the authors define it (50 points or more).",
+    "mean": 33.0,
+    "sd": 17.7,
+    "sample": "1,910 Danish human-service workers (PUMA study)",
+    "citation": "Borritz M, Kristensen TS. Copenhagen Burnout Inventory: normative data from a representative Danish population on Personal Burnout and results from the PUMA study. National Research Centre for the Working Environment, Copenhagen; 2004.",
+    "source_url": "https://nfa.dk/media/hl5nbers/cbi-first-edition.pdf"
+   }
+  },
+  {
+   "code": "client",
+   "name": "Client-related burnout",
+   "method": "mean",
+   "items": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "description": "How much tiredness you put down to working with clients, patients or other people you serve.",
+   "high_means": "Working with people you serve frequently drains you.",
+   "low_means": "Working with clients rarely wears you out.",
+   "reference": {
+    "cutoff": 50,
+    "cutoff_label": "A high degree of burnout, as the authors define it (50 points or more).",
+    "mean": 30.9,
+    "sd": 17.6,
+    "sample": "1,752 Danish human-service workers (PUMA study)",
+    "citation": "Borritz M, Kristensen TS. Copenhagen Burnout Inventory: normative data from a representative Danish population on Personal Burnout and results from the PUMA study. National Research Centre for the Working Environment, Copenhagen; 2004.",
+    "source_url": "https://nfa.dk/media/hl5nbers/cbi-first-edition.pdf"
+   }
+  }
+ ],
+ "about": "The Copenhagen Burnout Inventory measures exhaustion in three areas: in general (personal), linked to work, and linked to working with clients. Each score runs 0-100. The authors treat 50 or more as a high degree of burnout."
+}

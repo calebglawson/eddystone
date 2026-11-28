@@ -1,0 +1,343 @@
+package assistant
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+
+	"eddy/internal/database"
+	"eddy/internal/instruments"
+	"eddy/internal/library"
+)
+
+var (
+	ErrSessionEnded = errors.New("session has ended")
+	ErrEmptySession = errors.New("session has no messages to summarize")
+)
+
+// maxToolRounds bounds one user message's tool loop.
+const maxToolRounds = 4
+
+type Event struct {
+	Type       string                      `json:"type"` // text | commitment | goal | suggestion | tool | error | done
+	Text       string                      `json:"text,omitempty"`
+	Commitment *database.Commitment        `json:"commitment,omitempty"`
+	Goal       *database.Goal              `json:"goal,omitempty"`
+	Suggestion *database.ProfileSuggestion `json:"suggestion,omitempty"`
+	Offer      *database.Offer             `json:"offer,omitempty"`
+	// Context and Window (type usage) are the reply's context size and the model's limit, in tokens.
+	Context int64 `json:"context,omitempty"`
+	Window  int64 `json:"window,omitempty"`
+}
+
+// ContextUse is a session's latest context size against the model's window.
+type ContextUse struct {
+	Tokens int64 `json:"tokens"`
+	Window int64 `json:"window"`
+}
+
+// noteContext remembers a session's latest context size (in memory only) and tells the page.
+func (s *Service) noteContext(sessionID, tokens int64, emit func(Event)) {
+	if tokens <= 0 {
+		return
+	}
+	w := s.Window
+	if w <= 0 {
+		w = DefaultWindow
+	}
+	s.ctxMu.Lock()
+	if s.contexts == nil {
+		s.contexts = map[int64]ContextUse{}
+	}
+	s.contexts[sessionID] = ContextUse{Tokens: tokens, Window: w}
+	s.ctxMu.Unlock()
+	emit(Event{Type: "usage", Context: tokens, Window: w})
+}
+
+// Context returns a session's latest context size, if a reply since the API started measured it.
+func (s *Service) Context(sessionID int64) (ContextUse, bool) {
+	s.ctxMu.Lock()
+	defer s.ctxMu.Unlock()
+	c, ok := s.contexts[sessionID]
+	return c, ok
+}
+
+type Service struct {
+	store *database.Store
+	lib   *library.Store
+	instr *instruments.Registry
+	model Model
+	now   func() time.Time
+	locks sync.Map // session id -> *sync.Mutex
+	memMu sync.Mutex
+	// Crisis is the crisis-resources text for the safety prompt; empty turns safety prompting off.
+	Crisis string
+	// Window is the model's context window in tokens (DefaultWindow when unset).
+	Window   int64
+	ctxMu    sync.Mutex
+	contexts map[int64]ContextUse
+}
+
+func NewService(store *database.Store, lib *library.Store, instr *instruments.Registry, model Model) *Service {
+	return &Service{store: store, lib: lib, instr: instr, model: model, now: time.Now}
+}
+
+func (s *Service) lock(id int64) func() {
+	m, _ := s.locks.LoadOrStore(id, &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Request, error) {
+	var c Context
+	sess, err := s.store.Session(ctx, sessionID)
+	if err != nil {
+		return Request{}, err
+	}
+	c.Setup = sess.Kind == "setup"
+	c.SessionID = sessionID
+	if c.Profile, err = s.store.Profile(ctx); err != nil {
+		return Request{}, err
+	}
+	if c.Timeline, err = s.store.Timeline(ctx); err != nil {
+		return Request{}, err
+	}
+	if c.BigFive, err = s.store.LatestInstrumentResponse(ctx, instruments.IPIPNEO120); err != nil {
+		return Request{}, err
+	}
+	if c.ACE, err = s.store.LatestInstrumentResponse(ctx, instruments.ACE); err != nil {
+		return Request{}, err
+	}
+	if c.RecentNotes, err = s.store.RecentNotes(ctx, sessionID, 3); err != nil {
+		return Request{}, err
+	}
+	if c.People, err = s.store.People(ctx); err != nil {
+		return Request{}, err
+	}
+	mem, err := s.store.Memory(ctx)
+	if err != nil {
+		return Request{}, err
+	}
+	c.Memory = mem.BodyMd
+	c.Voice = voice
+	if c.OpenCommitments, err = s.store.OpenCommitments(ctx, sessionID); err != nil {
+		return Request{}, err
+	}
+	if c.Goals, err = s.store.Goals(ctx, 0, "active"); err != nil {
+		return Request{}, err
+	}
+	if c.PendingSuggestions, err = s.store.Suggestions(ctx, database.SuggestionFilter{Status: "proposed"}); err != nil {
+		return Request{}, err
+	}
+	if c.Imports, err = s.store.DocumentIndex(ctx); err != nil {
+		return Request{}, err
+	}
+	c.Today = s.now()
+
+	msgs, err := s.store.Messages(ctx, sessionID)
+	if err != nil {
+		return Request{}, err
+	}
+	turns := mergeTurns(msgs, cue(c.Setup))
+	return Request{Kind: "chat", SessionID: sessionID, System: BuildSystem(s.lib.Get().RenderIndex(), c, s.Crisis), Turns: turns, Tools: s.tools()}, nil
+}
+
+// mergeTurns joins consecutive same-role messages into one turn. A discarded
+// reply leaves two user messages in a row, and the API needs roles to alternate.
+// A session that opened with a greeting starts with the assistant, so the cue
+// that asked for it goes first.
+func mergeTurns(msgs []database.Message, opening string) []Turn {
+	turns := []Turn{}
+	if len(msgs) > 0 && msgs[0].Role == "assistant" {
+		turns = append(turns, userText(opening))
+	}
+	for _, m := range msgs {
+		if n := len(turns); n > 0 && turns[n-1].Role == m.Role {
+			var a, b []json.RawMessage
+			if json.Unmarshal(turns[n-1].Blocks, &a) == nil && json.Unmarshal(m.Blocks, &b) == nil {
+				joined, _ := json.Marshal(append(a, b...))
+				turns[n-1].Blocks = joined
+				continue
+			}
+		}
+		turns = append(turns, Turn{Role: m.Role, Blocks: m.Blocks})
+	}
+	return turns
+}
+
+// Discard removes the reply to the user's latest message (userText), after any
+// reply still being written has stopped. withUser removes the message itself too (undo send).
+func (s *Service) Discard(ctx context.Context, sessionID int64, userText string, withUser bool) (int64, error) {
+	defer s.lock(sessionID)()
+	sess, err := s.store.Session(ctx, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	if sess.EndedAt != nil {
+		return 0, ErrSessionEnded
+	}
+	return s.store.DiscardReply(ctx, sessionID, userText, withUser)
+}
+
+// Send adds the user's message and streams the assistant's reply through emit,
+// running propose_commitment calls until the model stops asking for tools.
+// voice means replies are read aloud.
+func (s *Service) Send(ctx context.Context, sessionID int64, text string, voice bool, emit func(Event)) error {
+	defer s.lock(sessionID)()
+	sess, err := s.store.Session(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if sess.EndedAt != nil {
+		return ErrSessionEnded
+	}
+	user := userText(text)
+	if _, err := s.store.AddMessages(ctx, sessionID, database.NewMessage{Role: "user", Text: text, Blocks: user.Blocks}); err != nil {
+		return err
+	}
+
+	wroteText := false
+	for range maxToolRounds {
+		req, err := s.request(ctx, sessionID, voice)
+		if err != nil {
+			return err
+		}
+		separated := !wroteText
+		reply, err := s.model.Chat(ctx, req, func(t string) {
+			if !separated {
+				// Separates text written before a tool call from text written after it.
+				emit(Event{Type: "text", Text: "\n\n"})
+				separated = true
+			}
+			wroteText = true
+			emit(Event{Type: "text", Text: t})
+		})
+		if err != nil {
+			return err
+		}
+		s.noteContext(sessionID, reply.ContextTokens, emit)
+		if reply.StopReason == "refusal" {
+			emit(Event{Type: "error", Text: "The model declined to continue this reply."})
+		}
+
+		turns := []database.NewMessage{{Role: "assistant", Text: reply.Text, Blocks: reply.Blocks}}
+		var results []toolResult
+		for _, call := range reply.ToolCalls {
+			res := s.runTool(ctx, sessionID, req.Tools, call, emit)
+			results = append(results, res)
+		}
+		if len(results) > 0 {
+			turns = append(turns, database.NewMessage{Role: "user", Blocks: toolResults(results).Blocks})
+		}
+		// The assistant turn and its tool results land together: a stored tool_use
+		// without its result would make every later request invalid.
+		if _, err := s.store.AddMessages(ctx, sessionID, turns...); err != nil {
+			return err
+		}
+		if reply.StopReason != "tool_use" {
+			return nil
+		}
+	}
+	return nil
+}
+
+// Greet streams the assistant's opening message into a session that has none
+// yet; on a session with messages it does nothing. The greeting is stored as
+// text only, without thinking blocks, since the cue it answered isn't stored.
+func (s *Service) Greet(ctx context.Context, sessionID int64, voice bool, emit func(Event)) error {
+	defer s.lock(sessionID)()
+	sess, err := s.store.Session(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if sess.EndedAt != nil {
+		return ErrSessionEnded
+	}
+	req, err := s.request(ctx, sessionID, voice)
+	if err != nil {
+		return err
+	}
+	if len(req.Turns) > 0 {
+		return nil
+	}
+	req.Kind = "greeting"
+	req.Turns = []Turn{userText(cue(sess.Kind == "setup"))}
+	req.Tools = nil
+	reply, err := s.model.Chat(ctx, req, func(t string) { emit(Event{Type: "text", Text: t}) })
+	if err != nil {
+		return err
+	}
+	s.noteContext(sessionID, reply.ContextTokens, emit)
+	if reply.Text == "" {
+		return nil
+	}
+	_, err = s.store.AddMessages(ctx, sessionID, database.NewMessage{Role: "assistant", Text: reply.Text, Blocks: assistantText(reply.Text).Blocks})
+	return err
+}
+
+func (s *Service) runTool(ctx context.Context, sessionID int64, tools []Tool, call ToolCall, emit func(Event)) toolResult {
+	for _, t := range tools {
+		if t.Name == call.Name {
+			out, err := t.Run(ctx, sessionID, call.Input, emit)
+			if err != nil {
+				return toolResult{Type: "tool_result", ToolUseID: call.ID, Content: err.Error(), IsError: true}
+			}
+			return toolResult{Type: "tool_result", ToolUseID: call.ID, Content: out}
+		}
+	}
+	return toolResult{Type: "tool_result", ToolUseID: call.ID, Content: "unknown tool " + call.Name, IsError: true}
+}
+
+// End writes the session note and closes the session. Calling it again on an
+// ended session regenerates the note.
+func (s *Service) End(ctx context.Context, sessionID int64) (*database.Note, error) {
+	defer s.lock(sessionID)()
+	req, err := s.request(ctx, sessionID, false)
+	if err != nil {
+		return nil, err
+	}
+	msgs, err := s.store.Messages(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	// A greeting the user never answered is not a session.
+	if !slices.ContainsFunc(msgs, func(m database.Message) bool { return m.Role == "user" && m.Text != "" }) {
+		return nil, ErrEmptySession
+	}
+	req.Kind = "note"
+	raw, err := s.model.Structured(ctx, req, "[Session ended] Write the session note for this conversation now. Use only what was actually said.", noteSchema)
+	if err != nil {
+		return nil, err
+	}
+	var draft NoteDraft
+	if err := json.Unmarshal(raw, &draft); err != nil {
+		return nil, fmt.Errorf("parse note: %w", err)
+	}
+	for i := range draft.Feelings {
+		draft.Feelings[i].Intensity = min(max(draft.Feelings[i].Intensity, 0), 10)
+	}
+	feelings, err := json.Marshal(nonNil(draft.Feelings))
+	if err != nil {
+		return nil, err
+	}
+	n := database.Note{
+		SessionID: sessionID, SummaryMd: draft.SummaryMd, Themes: nonNil(draft.Themes),
+		Feelings: feelings, SkillsDiscussed: nonNil(draft.SkillsDiscussed),
+	}
+	if err := s.store.EndSession(ctx, sessionID, draft.Title, n); err != nil {
+		return nil, err
+	}
+	return s.store.Note(ctx, sessionID)
+}
+
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}

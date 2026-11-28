@@ -1,0 +1,235 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"eddy/internal/assistant"
+	"eddy/internal/authoring"
+	"eddy/internal/config"
+	"eddy/internal/database"
+	"eddy/internal/handlers"
+	"eddy/internal/imports"
+	"eddy/internal/instruments"
+	"eddy/internal/library"
+	"eddy/internal/reminders"
+	"eddy/internal/speech"
+	"eddy/internal/transcribe"
+	"eddy/internal/worker"
+
+	"github.com/gin-gonic/gin"
+
+	_ "github.com/lib/pq"
+)
+
+func main() {
+	configPath := flag.String("config", config.DefaultPath, "path to eddy config file")
+	migrateOnly := flag.Bool("migrate-only", false, "apply migrations and exit")
+	backfillMemory := flag.Bool("backfill-memory", false, "rebuild the client memory from all session notes and exit")
+	retagSkills := flag.Bool("retag-skills", false, "ask Claude to consolidate skill frameworks and tags; print the rename map as JSON and a preview, change nothing, and exit")
+	retagApply := flag.String("retag-apply", "", "apply a rename map file from -retag-skills to skill rows and library files, and exit")
+	remindNow := flag.Bool("remind-now", false, "send the daily reminder now if anything is due, and exit")
+	flag.Parse()
+
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		fatal("failed to load config", err)
+	}
+	db, err := sql.Open("postgres", cfg.DatabaseURL)
+	if err != nil {
+		fatal("failed to open database", err)
+	}
+	defer db.Close() //nolint:errcheck
+	if err := database.Migrate(context.Background(), db); err != nil {
+		fatal("failed to migrate database", err)
+	}
+	if *migrateOnly {
+		return
+	}
+
+	ctx := context.Background()
+	store := database.NewStore(db)
+	seed, err := library.Load(cfg.LibraryDir)
+	if err != nil {
+		fatal("failed to load skill library", err)
+	}
+	for _, dir := range cfg.ExtraLibraryDirs {
+		extra, err := library.Load(dir)
+		if err != nil {
+			fatal("failed to load extra skill library", err)
+		}
+		seed = append(seed, extra...)
+	}
+	lib, err := library.NewStore(ctx, seed, store.LibrarySource)
+	if err != nil {
+		fatal("failed to load authored skills", err)
+	}
+	slog.Info("loaded skill library", "skills", len(lib.Get().All()))
+
+	reg, err := instruments.Load(cfg.ExtraInstrumentsDir)
+	if err != nil {
+		fatal("failed to load instruments", err)
+	}
+	if n, err := store.RescoreStale(ctx, func(code string, answers map[int]int) (any, error) {
+		d, ok := reg.Get(code)
+		if !ok {
+			return nil, nil // its definition was removed; leave the stored answers as they are
+		}
+		return d.Score(answers)
+	}); err != nil {
+		fatal("failed to rescore stored responses", err)
+	} else if n > 0 {
+		slog.Info("rescored stored responses", "count", n)
+	}
+
+	calls := map[string]assistant.CallSettings{}
+	for kind, call := range cfg.Calls {
+		calls[kind] = assistant.CallSettings{Model: call.Model, Effort: call.Effort}
+	}
+	claude := assistant.NewClaude(cfg.AnthropicAPIKey, cfg.Model, calls)
+	windowCtx, cancelWindow := context.WithTimeout(ctx, 5*time.Second)
+	claude.LoadWindow(windowCtx)
+	cancelWindow()
+	if cfg.DebugUsage {
+		claude.Debug = assistant.NewUsageLog(200)
+		slog.Info("debug_usage on: recent model calls are kept in memory at /api/debug/usage")
+	}
+	sessions := assistant.NewService(store, lib, reg, claude)
+	sessions.Window = claude.Window()
+	if cfg.SafetyPrompt {
+		sessions.Crisis = cfg.CrisisResources
+	} else {
+		slog.Warn("safety prompting disabled", "env", "EDDY_SAFETY_PROMPT=off")
+	}
+	if *backfillMemory {
+		if err := sessions.BackfillMemory(ctx); err != nil {
+			fatal("memory backfill failed", err)
+		}
+		slog.Info("memory rebuilt from session notes")
+		return
+	}
+	if *retagSkills || *retagApply != "" {
+		if err := retag(ctx, store, claude, cfg.LibraryDir, *retagApply); err != nil {
+			fatal("retag failed", err)
+		}
+		return
+	}
+	importer := &imports.Processor{Store: store, Model: claude}
+	drafter := &authoring.Drafter{Store: store, Model: claude, Library: lib, BookDir: filepath.Join(cfg.DataDir, "books")}
+	importWorker := worker.New("imports", store.PendingDocumentIDs, importer.Process)
+	draftWorker := worker.New("skill-drafts", store.PendingDraftJobIDs, drafter.Process)
+	go importWorker.Run(ctx)
+	go draftWorker.Run(ctx)
+
+	booksEnabled := authoring.Available()
+	if !booksEnabled {
+		slog.Warn("book uploads disabled", "hint", authoring.InstallHint)
+	}
+	voice := handlers.Voice{DefaultVoice: cfg.TTSVoice}
+	if cfg.WhisperURL != "" {
+		voice.Whisper = transcribe.NewWhisper(cfg.WhisperURL)
+		if addr, err := handlers.HostPort(cfg.WhisperURL); err == nil {
+			voice.WarmAddrs = append(voice.WarmAddrs, addr)
+		}
+	}
+	if cfg.TTSURL != "" {
+		voice.Kokoro = speech.NewKokoro(cfg.TTSURL)
+		if addr, err := handlers.HostPort(cfg.TTSURL); err == nil {
+			voice.WarmAddrs = append(voice.WarmAddrs, addr)
+		}
+	}
+	h := &handlers.Handler{
+		Store:        store,
+		Library:      lib,
+		Assistant:    sessions,
+		ImportWorker: importWorker,
+		DraftWorker:  draftWorker,
+		Drafter:      drafter,
+		BooksEnabled: booksEnabled,
+		Instruments:  reg,
+		Voice:        voice,
+		UsageLog:     claude.Debug,
+		Crisis:       cfg.CrisisResources,
+		SafetyPrompt: cfg.SafetyPrompt,
+	}
+
+	if cfg.NtfyURL != "" && cfg.NtfyTopic != "" {
+		daily := &reminders.Daily{
+			Store: store, Instruments: reg, AppURL: cfg.AppURL, At: cfg.ReminderTime,
+			Ntfy: reminders.Ntfy{URL: cfg.NtfyURL, Topic: cfg.NtfyTopic, Token: cfg.NtfyToken},
+		}
+		if *remindNow {
+			sent, err := daily.SendNow(context.Background())
+			if err != nil {
+				fatal("reminder failed", err)
+			}
+			slog.Info("reminder", "sent", sent)
+			return
+		}
+		go daily.Run(context.Background())
+		slog.Info("daily reminders on", "at", cfg.ReminderTime)
+	} else if *remindNow {
+		fatal("reminder failed", errors.New("set ntfy_url and ntfy_topic in the config"))
+	}
+
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.New()
+	r.Use(gin.Recovery())
+	api := r.Group("/api", handlers.AuthMiddleware(cfg.APIToken))
+	h.Register(api)
+
+	// Loopback by default: Caddy terminates TLS and authenticates the browser.
+	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
+	slog.Info("listening", "addr", addr)
+	if err := r.Run(addr); err != nil {
+		fatal("server stopped", err)
+	}
+}
+
+func fatal(msg string, err error) {
+	slog.Error(msg, "error", err)
+	os.Exit(1)
+}
+
+// retag proposes a rename map (mapPath empty) or applies one. The two steps are
+// separate so the map can be reviewed and applied the same way to every copy of the library.
+func retag(ctx context.Context, store *database.Store, model imports.Structurer, libDir, mapPath string) error {
+	targets, err := authoring.RetagTargets(ctx, store, libDir)
+	if err != nil {
+		return err
+	}
+	var m authoring.TagMap
+	if mapPath == "" {
+		skills := make([]library.Skill, len(targets))
+		for i, t := range targets {
+			skills[i] = t.Skill
+		}
+		if m, err = authoring.ProposeTagMap(ctx, model, skills); err != nil {
+			return err
+		}
+		out, _ := json.MarshalIndent(m, "", "  ")
+		fmt.Println(string(out))
+	} else {
+		data, err := os.ReadFile(mapPath)
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(data, &m); err != nil {
+			return fmt.Errorf("%s: %w", mapPath, err)
+		}
+	}
+	n, err := authoring.Retag(ctx, store, targets, m, mapPath != "", os.Stderr)
+	verb := map[bool]string{true: "changed", false: "would change"}[mapPath != ""]
+	fmt.Fprintf(os.Stderr, "%s %d skills\n", verb, n)
+	return err
+}

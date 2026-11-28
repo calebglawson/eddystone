@@ -1,0 +1,22 @@
+# Install to /etc/systemd/system/eddy-api.service, then:
+#   systemctl daemon-reload && systemctl enable --now eddy-api
+#
+# eddy-api binds 127.0.0.1 unconditionally, so this unit is never reachable
+# from the network on its own; Caddy (see deploy/Caddyfile) is the listener that
+# fronts it and terminates TLS.
+
+[Unit]
+Description=eddy API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=REPLACE_WITH_SERVICE_USER
+StateDirectory=eddy
+WorkingDirectory=/opt/eddy
+ExecStart=/usr/local/bin/eddy-api -config /etc/eddy/eddy_config.json
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

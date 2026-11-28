@@ -1,0 +1,47 @@
+# eddy: Caddy site config for a host reached over VPN.
+#
+# Fill in these environment variables before starting Caddy (e.g. in the
+# systemd unit's Environment= lines, or an EnvironmentFile):
+#
+#   EDDY_SITE_ADDRESS       host Caddy listens on, e.g. eddy.home or 192.168.1.20
+#   EDDY_PORT               port eddy-api listens on (matches "port" in the config file)
+#   EDDY_UI_DIST            absolute path to eddy-ui's built dist/ directory
+#   EDDY_API_TOKEN          the same value as "api_token" in .eddy_config.json
+#                              generate with: openssl rand -hex 32
+#   EDDY_UI_USER            username for the browser login prompt
+#   EDDY_UI_PASSWORD_HASH   bcrypt hash for that user
+#                              generate with: caddy hash-password
+
+{$EDDY_SITE_ADDRESS} {
+	# Caddy's local CA. Each device on the LAN must trust Caddy's root cert once
+	# (see `caddy trust`, or install the root from /var/lib/caddy on the server).
+	# `tls internal` has to be explicit for a bare IP or a .local/.home name;
+	# for a real public domain, delete this line and Caddy gets a public cert
+	# automatically. To serve plain HTTP instead, delete this line and prefix the
+	# site address above with `http://`.
+	tls internal
+
+	# A client that already presents the API token skips the browser login prompt,
+	# so scripts can call /api/* directly without basic-auth credentials.
+	@needs_auth not header Authorization "Bearer {$EDDY_API_TOKEN}"
+	basic_auth @needs_auth {
+		{$EDDY_UI_USER} {$EDDY_UI_PASSWORD_HASH}
+	}
+
+
+	handle /api/* {
+		# Replies stream as server-sent events; flush each event immediately.
+		# Set unconditionally so browser sessions authenticated by basic_auth still
+		# satisfy the Go app's own bearer-token middleware.
+		reverse_proxy 127.0.0.1:{$EDDY_PORT} {
+			flush_interval -1
+			header_up Authorization "Bearer {$EDDY_API_TOKEN}"
+		}
+	}
+
+	handle {
+		root * {$EDDY_UI_DIST}
+		try_files {path} /index.html
+		file_server
+	}
+}

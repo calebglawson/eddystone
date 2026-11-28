@@ -1,0 +1,16 @@
+# The Whisper speech-to-text container. Started only by eddy-whisper-proxy.service.
+
+[Unit]
+Description=eddy Whisper speech-to-text container
+Requires=docker.service
+After=docker.service
+StopWhenUnneeded=yes
+
+[Service]
+ExecStartPre=-/usr/bin/docker rm -f eddy-whisper
+# The image entrypoint is `bash -c`, so the server command must be one argument.
+ExecStart=/usr/bin/docker run --rm --name eddy-whisper --gpus all -p 127.0.0.1:18178:8080 -v /var/lib/eddy-voice/whisper:/models:ro ghcr.io/ggml-org/whisper.cpp:main-cuda "whisper-server --host 0.0.0.0 --port 8080 -m /models/ggml-large-v3-turbo.bin -l en --vad -vm /models/ggml-silero-v6.2.0.bin"
+# Report "started" only once the model has loaded, so the proxy never forwards too early.
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 240); do curl -s -o /dev/null http://127.0.0.1:18178/ && exit 0; sleep 0.5; done; exit 1'
+ExecStop=/usr/bin/docker stop eddy-whisper
+TimeoutStartSec=180

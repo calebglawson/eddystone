@@ -1,0 +1,248 @@
+{
+ "code": "a-rsq",
+ "name": "Rejection Sensitivity Questionnaire, adult version (A-RSQ)",
+ "citation": "Berenson KR, Gyurak A, Ayduk O, Downey G, Garner MJ, Mogg K, Bradley BP, Pine DS. Rejection sensitivity and disruption of attention by social threat cues. Journal of Research in Personality. 2009;43:1064-1072.",
+ "source_url": "http://www.columbia.edu/cu/psychology/socialrelations/downloads/ARSQ.pdf",
+ "noncommercial": true,
+ "license_note": "\"This measure is available to the public. You are welcome to use, reprint, translate, and modify the measure in whatever ways best suit your research, and you do not need to ask permission.\" (A-RSQ scoring sheet)",
+ "instructions": "The items below describe situations in which people sometimes ask things of others. For each item, imagine that you are in the situation, and then answer the questions that follow it.",
+ "timeframe": "generally",
+ "cadence_days": 90,
+ "about": "The A-RSQ measures rejection sensitivity: how anxiously you expect rejection when you ask something of someone who matters to you. Each situation multiplies how concerned you'd be by how much you'd expect rejection; the total is their average, 1-36. Higher means more rejection sensitivity.",
+ "scales": [
+  {
+   "code": "concern",
+   "options": [
+    {
+     "value": 1,
+     "label": "Very unconcerned"
+    },
+    {
+     "value": 2,
+     "label": ""
+    },
+    {
+     "value": 3,
+     "label": ""
+    },
+    {
+     "value": 4,
+     "label": ""
+    },
+    {
+     "value": 5,
+     "label": ""
+    },
+    {
+     "value": 6,
+     "label": "Very concerned"
+    }
+   ]
+  },
+  {
+   "code": "likely",
+   "options": [
+    {
+     "value": 1,
+     "label": "Very unlikely"
+    },
+    {
+     "value": 2,
+     "label": ""
+    },
+    {
+     "value": 3,
+     "label": ""
+    },
+    {
+     "value": 4,
+     "label": ""
+    },
+    {
+     "value": 5,
+     "label": ""
+    },
+    {
+     "value": 6,
+     "label": "Very likely"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "1. You ask your parents or another family member for a loan to help you through a difficult financial time.\nHow concerned or anxious would you be over whether or not your family would want to help you?",
+   "scale": "concern"
+  },
+  {
+   "id": 2,
+   "text": "1. You ask your parents or another family member for a loan to help you through a difficult financial time.\nI would expect that they would agree to help as much as they can.",
+   "scale": "likely",
+   "reverse": true
+  },
+  {
+   "id": 3,
+   "text": "2. You approach a close friend to talk after doing or saying something that seriously upset him/her.\nHow concerned or anxious would you be over whether or not your friend would want to talk with you?",
+   "scale": "concern"
+  },
+  {
+   "id": 4,
+   "text": "2. You approach a close friend to talk after doing or saying something that seriously upset him/her.\nI would expect that he/she would want to talk with me to try to work things out.",
+   "scale": "likely",
+   "reverse": true
+  },
+  {
+   "id": 5,
+   "text": "3. You bring up the issue of sexual protection with your significant other and tell him/her how important you think it is.\nHow concerned or anxious would you be over his/her reaction?",
+   "scale": "concern"
+  },
+  {
+   "id": 6,
+   "text": "3. You bring up the issue of sexual protection with your significant other and tell him/her how important you think it is.\nI would expect that he/she would be willing to discuss our possible options without getting defensive.",
+   "scale": "likely",
+   "reverse": true
+  },
+  {
+   "id": 7,
+   "text": "4. You ask your supervisor for help with a problem you have been having at work.\nHow concerned or anxious would you be over whether or not the person would want to help you?",
+   "scale": "concern"
+  },
+  {
+   "id": 8,
+   "text": "4. You ask your supervisor for help with a problem you have been having at work.\nI would expect that he/she would want to try to help me out.",
+   "scale": "likely",
+   "reverse": true
+  },
+  {
+   "id": 9,
+   "text": "5. After a bitter argument, you call or approach your significant other because you want to make up.\nHow concerned or anxious would you be over whether or not your significant other would want to make up with you?",
+   "scale": "concern"
+  },
+  {
+   "id": 10,
+   "text": "5. After a bitter argument, you call or approach your significant other because you want to make up.\nI would expect that he/she would be at least as eager to make up as I would be.",
+   "scale": "likely",
+   "reverse": true
+  },
+  {
+   "id": 11,
+   "text": "6. You ask your parents or other family members to come to an occasion important to you.\nHow concerned or anxious would you be over whether or not they would want to come?",
+   "scale": "concern"
+  },
+  {
+   "id": 12,
+   "text": "6. You ask your parents or other family members to come to an occasion important to you.\nI would expect that they would want to come.",
+   "scale": "likely",
+   "reverse": true
+  },
+  {
+   "id": 13,
+   "text": "7. At a party, you notice someone on the other side of the room that you'd like to get to know, and you approach him or her to try to start a conversation.\nHow concerned or anxious would you be over whether or not the person would want to talk with you?",
+   "scale": "concern"
+  },
+  {
+   "id": 14,
+   "text": "7. At a party, you notice someone on the other side of the room that you'd like to get to know, and you approach him or her to try to start a conversation.\nI would expect that he/she would want to talk with me.",
+   "scale": "likely",
+   "reverse": true
+  },
+  {
+   "id": 15,
+   "text": "8. Lately you've been noticing some distance between yourself and your significant other, and you ask him/her if there is something wrong.\nHow concerned or anxious would you be over whether or not he/she still loves you and wants to be with you?",
+   "scale": "concern"
+  },
+  {
+   "id": 16,
+   "text": "8. Lately you've been noticing some distance between yourself and your significant other, and you ask him/her if there is something wrong.\nI would expect that he/she will show sincere love and commitment to our relationship no matter what else may be going on.",
+   "scale": "likely",
+   "reverse": true
+  },
+  {
+   "id": 17,
+   "text": "9. You call a friend when there is something on your mind that you feel you really need to talk about.\nHow concerned or anxious would you be over whether or not your friend would want to listen?",
+   "scale": "concern"
+  },
+  {
+   "id": 18,
+   "text": "9. You call a friend when there is something on your mind that you feel you really need to talk about.\nI would expect that he/she would listen and support me.",
+   "scale": "likely",
+   "reverse": true
+  }
+ ],
+ "scores": [
+  {
+   "code": "total",
+   "name": "Rejection sensitivity",
+   "method": "pair_product_mean",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "band_source": "The scoring sheet's categories for adults like its internet sample (mean 8.61, SD 3.61): ±0.5, ±1 and ±2 SD around the mean. The authors prefer reading scores as a continuum.",
+   "bands": [
+    {
+     "min": 1,
+     "max": 1.39,
+     "label": "Very low"
+    },
+    {
+     "min": 1.39,
+     "max": 5,
+     "label": "Low"
+    },
+    {
+     "min": 5,
+     "max": 6.805,
+     "label": "Moderately low"
+    },
+    {
+     "min": 6.805,
+     "max": 10.415,
+     "label": "Average"
+    },
+    {
+     "min": 10.415,
+     "max": 12.22,
+     "label": "Moderately high"
+    },
+    {
+     "min": 12.22,
+     "max": 15.85,
+     "label": "High"
+    },
+    {
+     "min": 15.85,
+     "max": 36,
+     "label": "Very high"
+    }
+   ],
+   "description": "For each situation, concern × rejection expectancy (7 minus how likely you'd expect acceptance), averaged over the nine. For comparison, a healthy group in a later study averaged 6.5, and groups with borderline or avoidant personality disorder about 16-17.",
+   "high_means": "When you reach out, you tend to brace for rejection and worry about it a lot.",
+   "low_means": "You usually expect people to respond well when you ask something of them, and don't worry much about it.",
+   "reference": {
+    "mean": 8.61,
+    "sd": 3.61,
+    "sample": "685 adults who took it in an internet survey",
+    "citation": "Berenson et al. (2009), study 2, as given on the A-RSQ scoring sheet.",
+    "source_url": "http://www.columbia.edu/cu/psychology/socialrelations/downloads/ARSQ.pdf"
+   }
+  }
+ ]
+}

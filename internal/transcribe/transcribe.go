@@ -1,0 +1,80 @@
+// Package transcribe sends dictated audio to a local whisper.cpp server.
+package transcribe
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// Prompts nudge recognition toward the words each use is likely to hear.
+const (
+	DictationPrompt    = "Therapy reflection: DBT, ACT, NVC, DEAR MAN, TIPP, mindfulness, burnout."
+	ConversationPrompt = "A therapy session between a client and their therapist, talking about feelings, relationships, family, work and coping skills."
+)
+
+type Client interface {
+	// Transcribe returns the text of a WAV; prompt is one of the prompts above.
+	Transcribe(ctx context.Context, wav io.Reader, prompt string) (string, error)
+}
+
+type Whisper struct {
+	URL  string
+	HTTP *http.Client
+}
+
+// NewWhisper allows 90 s per request, which covers a cold start of the
+// on-demand container.
+func NewWhisper(url string) *Whisper {
+	return &Whisper{URL: strings.TrimRight(url, "/"), HTTP: &http.Client{Timeout: 90 * time.Second}}
+}
+
+// Transcribe streams the WAV to whisper-server's /inference without buffering it to disk.
+func (w *Whisper) Transcribe(ctx context.Context, wav io.Reader, prompt string) (string, error) {
+	pr, pw := io.Pipe()
+	mw := multipart.NewWriter(pw)
+	go func() {
+		err := func() error {
+			for k, v := range map[string]string{"response_format": "json", "temperature": "0.0", "temperature_inc": "0.2", "prompt": prompt} {
+				if err := mw.WriteField(k, v); err != nil {
+					return err
+				}
+			}
+			part, err := mw.CreateFormFile("file", "audio.wav")
+			if err != nil {
+				return err
+			}
+			if _, err := io.Copy(part, wav); err != nil {
+				return err
+			}
+			return mw.Close()
+		}()
+		pw.CloseWithError(err)
+	}()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.URL+"/inference", pr)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	resp, err := w.HTTP.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close() //nolint:errcheck
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("whisper returned %s", resp.Status)
+	}
+	var out struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return "", fmt.Errorf("decode whisper response: %w", err)
+	}
+	return strings.TrimSpace(out.Text), nil
+}

@@ -1,0 +1,461 @@
+package assistant
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"eddy/internal/database"
+	"eddy/internal/instruments"
+	"eddy/internal/library"
+
+	_ "github.com/lib/pq"
+)
+
+type fakeModel struct {
+	replies    []Reply
+	reqs       []Request
+	note       NoteDraft
+	structured json.RawMessage // returned by Structured instead of note when set
+	prompts    []string
+}
+
+func (f *fakeModel) Chat(_ context.Context, req Request, onText func(string)) (Reply, error) {
+	f.reqs = append(f.reqs, req)
+	r := f.replies[0]
+	f.replies = f.replies[1:]
+	if r.Text != "" {
+		onText(r.Text)
+	}
+	return r, nil
+}
+
+func (f *fakeModel) Structured(_ context.Context, req Request, prompt string, _ map[string]any) (json.RawMessage, error) {
+	f.reqs = append(f.reqs, req)
+	f.prompts = append(f.prompts, prompt)
+	if f.structured != nil {
+		return f.structured, nil
+	}
+	return json.Marshal(f.note)
+}
+
+func testLibrary(t *testing.T) *library.Store {
+	dir := t.TempDir()
+	skill := "---\nslug: stop\ntitle: STOP\nframework: DBT\ntags: [distress]\nwhen_to_use: Urges.\nsources:\n  - { author: Marsha Linehan, title: DBT Skills Training Manual }\n---\nStop, step back, observe, proceed.\n"
+	if err := os.WriteFile(filepath.Join(dir, "stop.md"), []byte(skill), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	skills, err := library.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lib, err := library.NewStore(context.Background(), skills, func(context.Context) (library.Authored, error) { return library.Authored{}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return lib
+}
+
+func testStore(t *testing.T) *database.Store {
+	dsn := os.Getenv("EDDY_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("EDDY_TEST_DATABASE_URL not set")
+	}
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := database.Migrate(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	return database.NewStore(db)
+}
+
+func TestSessionFlow(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := &fakeModel{replies: []Reply{
+		{Text: "Try pausing first.", Blocks: json.RawMessage(`[{"type":"text","text":"Try pausing first."},{"type":"tool_use","id":"tu1","name":"propose_commitment","input":{}}]`),
+			StopReason: "tool_use",
+			ToolCalls:  []ToolCall{{ID: "tu1", Name: "propose_commitment", Input: json.RawMessage(`{"description":"Use STOP before replying to texts","skill_slug":"stop","due_on":"2026-12-01"}`)}}},
+		{Text: "How does that sound?", Blocks: json.RawMessage(`[{"type":"text","text":"How does that sound?"}]`), StopReason: "end_turn"},
+	}}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+
+	var events []Event
+	if err := svc.Send(ctx, sess.ID, "I snapped at my partner", false, func(e Event) { events = append(events, e) }); err != nil {
+		t.Fatal(err)
+	}
+
+	msgs, err := store.Messages(ctx, sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles := []string{}
+	for _, m := range msgs {
+		roles = append(roles, m.Role)
+	}
+	if got := strings.Join(roles, ","); got != "user,assistant,user,assistant" {
+		t.Fatalf("stored roles = %s", got)
+	}
+	if !strings.Contains(string(msgs[2].Blocks), `"tool_use_id": "tu1"`) && !strings.Contains(string(msgs[2].Blocks), `"tool_use_id":"tu1"`) {
+		t.Errorf("tool result turn = %s", msgs[2].Blocks)
+	}
+	// The second request replays the tool_use and its result.
+	if n := len(model.reqs[1].Turns); n != 3 {
+		t.Errorf("second request has %d turns, want 3", n)
+	}
+
+	cs, err := store.Commitments(ctx, sess.ID)
+	if err != nil || len(cs) != 1 || cs[0].Status != "proposed" || *cs[0].SkillSlug != "stop" {
+		t.Fatalf("commitments = %+v, %v", cs, err)
+	}
+	var sawCommitment bool
+	for _, e := range events {
+		sawCommitment = sawCommitment || (e.Type == "commitment" && e.Commitment.ID == cs[0].ID)
+	}
+	if !sawCommitment {
+		t.Error("no commitment event emitted")
+	}
+
+	model.note = NoteDraft{Title: "Snapping at partner", SummaryMd: "You explored...", Themes: []string{"reactivity"},
+		Feelings: []Feeling{{Name: "shame", Intensity: 14}}, SkillsDiscussed: []string{"stop"}}
+	note, err := svc.End(ctx, sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note.SummaryMd != "You explored..." || !strings.Contains(string(note.Feelings), `"intensity": 10`) && !strings.Contains(string(note.Feelings), `"intensity":10`) {
+		t.Errorf("note = %+v feelings=%s", note, note.Feelings)
+	}
+	ended, _ := store.Session(ctx, sess.ID)
+	if ended.EndedAt == nil || ended.Title != "Snapping at partner" {
+		t.Errorf("session after end = %+v", ended)
+	}
+	if err := svc.Send(ctx, sess.ID, "more", false, func(Event) {}); !errors.Is(err, ErrSessionEnded) {
+		t.Errorf("send after end: %v", err)
+	}
+
+	// A new session sees the previous note in its context, and the commitment once accepted.
+	if _, err := store.UpdateCommitment(ctx, database.Commitment{ID: cs[0].ID, Description: cs[0].Description, DueOn: cs[0].DueOn, Status: "active"}); err != nil {
+		t.Fatal(err)
+	}
+	next, _ := store.CreateSession(ctx)
+	req, err := svc.request(ctx, next.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recent := req.System[3].Text
+	if !strings.Contains(recent, "Snapping at partner") || !strings.Contains(recent, "Use STOP before replying to texts") {
+		t.Errorf("next session context missing note or commitment:\n%s", recent)
+	}
+}
+
+func TestBuildSystemOrder(t *testing.T) {
+	due := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	blocks := BuildSystem("- stop | STOP | DBT | when: Urges. | tags: distress\n", Context{
+		Profile:         database.Profile{AboutMd: "I am a software engineer."},
+		Timeline:        []database.TimelineEvent{{Title: "Moved to Denver", PeriodLabel: "2019"}},
+		RecentNotes:     []database.NoteWithSession{{Session: database.Session{Title: "Burnout at work"}, Note: database.Note{SummaryMd: "x"}}},
+		OpenCommitments: []database.Commitment{{Description: "Take a walk", DueOn: &due}},
+		Today:           time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC),
+	}, "")
+	want := []struct {
+		contains string
+		cache    bool
+	}{{"reflection partner", false}, {"<skill_index>\n- stop | STOP", true}, {"Moved to Denver", true}, {"Burnout at work", false}}
+	if len(blocks) != len(want) {
+		t.Fatalf("got %d blocks", len(blocks))
+	}
+	for i, w := range want {
+		if !strings.Contains(blocks[i].Text, w.contains) || blocks[i].Cache != w.cache {
+			t.Errorf("block %d: want %q cache=%v, got cache=%v", i, w.contains, w.cache, blocks[i].Cache)
+		}
+	}
+	if !strings.Contains(blocks[3].Text, "overdue since 2026-11-01") || !strings.Contains(blocks[3].Text, "2026-11-26") {
+		t.Errorf("recent block = %s", blocks[3].Text)
+	}
+	// The date lives only in the last block, so it never breaks the cached prefix.
+	for _, b := range blocks[:3] {
+		if strings.Contains(b.Text, "2026-11-26") {
+			t.Error("today's date leaked into a cached block")
+		}
+	}
+}
+
+func TestClaudeParamsReplayHistory(t *testing.T) {
+	c := NewClaude("test", "claude-opus-5-5", nil)
+	thinking := `{"type":"thinking","thinking":"","signature":"sig123"}`
+	p, err := c.params(Request{
+		System: []SystemBlock{{Text: "a"}, {Text: "b", Cache: true}},
+		Turns: []Turn{
+			userText("hello"),
+			{Role: "assistant", Blocks: json.RawMessage(`[` + thinking + `,{"type":"text","text":"hi"}]`)},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(body)
+	for _, want := range []string{`"signature":"sig123"`, `"text":"hello"`, `"role":"assistant"`, `"model":"claude-opus-5-5"`, `"fallbacks":"default"`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("request body missing %s:\n%s", want, s)
+		}
+	}
+	if strings.Count(s, `"cache_control"`) != 2 {
+		t.Errorf("want 2 cache_control (system breakpoint + top-level), body:\n%s", s)
+	}
+}
+
+// Effort and model follow the call's kind, config overrides win, and the skill index caches for an hour.
+func TestClaudeParamsPerKind(t *testing.T) {
+	c := NewClaude("test", "claude-opus-5-5", map[string]CallSettings{"skill_retag": {Model: "claude-haiku-5-5"}, "chat": {Effort: "xhigh"}})
+	sys := []SystemBlock{{Text: "lib", Cache: true, LongCache: true}, {Text: "profile", Cache: true}}
+	for kind, want := range map[string][]string{
+		"chat":        {`"effort":"xhigh"`, `"model":"claude-opus-5-5"`},
+		"note":        {`"effort":"high"`},
+		"find_people": {`"effort":"low"`},
+		"skill_retag": {`"effort":"low"`, `"model":"claude-haiku-5-5"`},
+	} {
+		p, err := c.params(Request{Kind: kind, System: sys})
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := json.Marshal(p)
+		for _, w := range append(want, `"ttl":"1h"`) {
+			if !strings.Contains(string(body), w) {
+				t.Errorf("%s: body missing %s:\n%s", kind, w, body)
+			}
+		}
+		if strings.Count(string(body), `"ttl":"1h"`) != 1 {
+			t.Errorf("%s: want exactly one 1h breakpoint", kind)
+		}
+	}
+}
+
+func TestSearchHistoryTool(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	past, _ := store.CreateSession(ctx)
+	if _, err := store.AddMessages(ctx, past.ID, database.NewMessage{Role: "user", Text: "My sister keeps borrowing money", Blocks: json.RawMessage(`[]`)}); err != nil {
+		t.Fatal(err)
+	}
+	sess, _ := store.CreateSession(ctx)
+	model := &fakeModel{replies: []Reply{
+		{Blocks: json.RawMessage(`[{"type":"tool_use","id":"tu9","name":"search_history","input":{}}]`), StopReason: "tool_use",
+			ToolCalls: []ToolCall{{ID: "tu9", Name: "search_history", Input: json.RawMessage(`{"query":"sister money","sources":[]}`)}}},
+		{Text: "You mentioned this before.", Blocks: json.RawMessage(`[{"type":"text","text":"You mentioned this before."}]`), StopReason: "end_turn"},
+	}}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	var events []Event
+	if err := svc.Send(ctx, sess.ID, "money stuff again", false, func(e Event) { events = append(events, e) }); err != nil {
+		t.Fatal(err)
+	}
+	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,read_person,suggest_person_update,suggest_identity_update,search_history,read_import,read_skill,get_measures" {
+		t.Errorf("tools offered = %s", names)
+	}
+	msgs, _ := store.Messages(ctx, sess.ID)
+	result := string(msgs[2].Blocks)
+	if !strings.Contains(result, "tu9") || !strings.Contains(result, "My sister keeps borrowing money") || strings.Contains(result, "is_error") {
+		t.Errorf("tool result turn = %s", result)
+	}
+	if events[0].Type != "tool" || !strings.Contains(events[0].Text, "sister money") {
+		t.Errorf("first event = %+v", events[0])
+	}
+}
+
+func TestReadSkillTool(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	for _, tc := range []struct {
+		name, input, want string
+		isErr             bool
+	}{
+		{"known", `{"slugs":["stop"]}`, "Stop, step back, observe, proceed.", false},
+		{"unknown", `{"slugs":["nope"]}`, `no skill with slug \"nope\"`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sess, _ := store.CreateSession(ctx)
+			model := &fakeModel{replies: []Reply{
+				{Blocks: json.RawMessage(`[{"type":"tool_use","id":"tu1","name":"read_skill","input":{}}]`), StopReason: "tool_use",
+					ToolCalls: []ToolCall{{ID: "tu1", Name: "read_skill", Input: json.RawMessage(tc.input)}}},
+				{Text: "Try STOP.", Blocks: json.RawMessage(`[{"type":"text","text":"Try STOP."}]`), StopReason: "end_turn"},
+			}}
+			svc := NewService(store, testLibrary(t), testInstruments(t), model)
+			var events []Event
+			if err := svc.Send(ctx, sess.ID, "I want to snap at my boss", false, func(e Event) { events = append(events, e) }); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(model.reqs[0].System[1].Text, "Stop, step back") {
+				t.Error("skill body leaked into the system prompt")
+			}
+			msgs, _ := store.Messages(ctx, sess.ID)
+			result := string(msgs[2].Blocks)
+			if !strings.Contains(result, tc.want) || strings.Contains(result, "is_error") != tc.isErr {
+				t.Errorf("tool result turn = %s", result)
+			}
+			if !tc.isErr && (events[0].Type != "tool" || events[0].Text != "Read skill: STOP") {
+				t.Errorf("first event = %+v", events[0])
+			}
+		})
+	}
+}
+
+func toolNames(ts []Tool) string {
+	var n []string
+	for _, t := range ts {
+		n = append(n, t.Name)
+	}
+	return strings.Join(n, ",")
+}
+
+func TestFormatHitsCap(t *testing.T) {
+	long := strings.Repeat("word ", 2000)
+	hits := make([]database.SearchHit, 6)
+	for i := range hits {
+		hits[i] = database.SearchHit{Source: "transcript", RefID: int64(i), Title: "S", Text: long}
+	}
+	if out := FormatHits(hits, searchResultLimit); len(out) > searchResultLimit {
+		t.Errorf("formatted hits are %d chars, over the %d cap", len(out), searchResultLimit)
+	}
+}
+
+func TestImportIndexInCachedBlock(t *testing.T) {
+	blocks := BuildSystem("lib", Context{Imports: []database.DocumentIndexEntry{{ID: 7, Kind: "transcript", Title: "Session 12", Themes: []string{"boundaries"}}}}, "")
+	if !blocks[2].Cache || !strings.Contains(blocks[2].Text, `#7 undated transcript "Session 12": boundaries`) {
+		t.Errorf("profile block = %s", blocks[2].Text)
+	}
+}
+
+func testInstruments(t *testing.T) *instruments.Registry {
+	r, err := instruments.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestGetMeasures(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	reg := testInstruments(t)
+	gad, _ := reg.Get("gad-7")
+	for _, total := range []int{2, 1} { // previous all-2s (14), latest all-1s (7)
+		ans := map[int]int{}
+		for i := 1; i <= 7; i++ {
+			ans[i] = total
+		}
+		res, _ := gad.Score(ans)
+		if _, err := store.SaveInstrumentResponse(ctx, "gad-7", ans, res); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sess, _ := store.CreateSession(ctx)
+	model := &fakeModel{replies: []Reply{
+		{Blocks: json.RawMessage(`[]`), StopReason: "tool_use", ToolCalls: []ToolCall{{ID: "m1", Name: "get_measures", Input: json.RawMessage(`{"codes":["gad-7"]}`)}}},
+		{Text: "ok", Blocks: json.RawMessage(`[{"type":"text","text":"ok"}]`), StopReason: "end_turn"},
+	}}
+	svc := NewService(store, testLibrary(t), reg, model)
+	var events []Event
+	if err := svc.Send(ctx, sess.ID, "how has my anxiety been?", false, func(e Event) { events = append(events, e) }); err != nil {
+		t.Fatal(err)
+	}
+	msgs, _ := store.Messages(ctx, sess.ID)
+	result := string(msgs[2].Blocks)
+	if !strings.Contains(result, "latest") || !strings.Contains(result, "Total 7 (range 0-21, Mild") || !strings.Contains(result, "Total 14") {
+		t.Errorf("tool result = %s", result)
+	}
+	if events[0].Type != "tool" || events[0].Text != "Looked at your measures" {
+		t.Errorf("events = %+v", events)
+	}
+	// Scores never enter the prompt on their own.
+	for _, b := range model.reqs[0].System {
+		if strings.Contains(b.Text, "GAD-7") && strings.Contains(b.Text, "Mild") {
+			t.Error("measure scores leaked into the system prompt")
+		}
+	}
+}
+
+// A questionnaire the user switched off is offered only when they asked for it.
+func TestOfferMeasureRespectsChoice(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	if err := store.SetMeasureActive(ctx, "cbi", false); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.SetMeasureActive(ctx, "cbi", false) })
+	sess, _ := store.CreateSession(ctx)
+	call := func(id, input string) Reply {
+		return Reply{Blocks: json.RawMessage(`[]`), StopReason: "tool_use", ToolCalls: []ToolCall{{ID: id, Name: "offer_measure", Input: json.RawMessage(input)}}}
+	}
+	end := Reply{Text: "ok", Blocks: json.RawMessage(`[{"type":"text","text":"ok"}]`), StopReason: "end_turn"}
+	model := &fakeModel{replies: []Reply{call("o1", `{"code":"cbi","asked":false}`), end, call("o2", `{"code":"cbi","asked":true}`), end}}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	if err := svc.Send(ctx, sess.ID, "hi", false, func(Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	if offers, _ := store.Offers(ctx, sess.ID); len(offers) != 0 {
+		t.Fatalf("unasked offer of a paused questionnaire was shown: %+v", offers)
+	}
+	if err := svc.Send(ctx, sess.ID, "can I take the burnout one?", false, func(Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	if offers, _ := store.Offers(ctx, sess.ID); len(offers) != 1 {
+		t.Errorf("asked-for offer not shown: %+v", offers)
+	}
+	// Background questionnaires can be offered without being asked, even with a stored "off".
+	if err := store.SetMeasureActive(ctx, "ipip-neo-120", false); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.SetMeasureActive(ctx, "ipip-neo-120", true) })
+	model.replies = append(model.replies, call("o3", `{"code":"ipip-neo-120","asked":false}`), end)
+	if err := svc.Send(ctx, sess.ID, "what else is there?", false, func(Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	if offers, _ := store.Offers(ctx, sess.ID); len(offers) != 2 {
+		t.Errorf("unasked offer of a background questionnaire was refused: %+v", offers)
+	}
+}
+
+// Each reply's context size reaches the page and is remembered for the session.
+func TestContextUsageEvent(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	sess, _ := store.CreateSession(ctx)
+	model := &fakeModel{replies: []Reply{{Text: "ok", Blocks: json.RawMessage(`[{"type":"text","text":"ok"}]`), StopReason: "end_turn", ContextTokens: 800_000}}}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	if _, ok := svc.Context(sess.ID); ok {
+		t.Fatal("context known before any reply")
+	}
+	var usage []Event
+	if err := svc.Send(ctx, sess.ID, "hi", false, func(e Event) {
+		if e.Type == "usage" {
+			usage = append(usage, e)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(usage) != 1 || usage[0].Context != 800_000 || usage[0].Window != DefaultWindow {
+		t.Errorf("usage events = %+v", usage)
+	}
+	if got, _ := svc.Context(sess.ID); got != (ContextUse{Tokens: 800_000, Window: DefaultWindow}) {
+		t.Errorf("Context = %+v", got)
+	}
+	if model.reqs[0].Kind != "chat" || model.reqs[0].SessionID != sess.ID {
+		t.Errorf("request kind/session = %q/%d", model.reqs[0].Kind, model.reqs[0].SessionID)
+	}
+}

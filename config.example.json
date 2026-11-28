@@ -1,0 +1,21 @@
+{
+  "database_url": "postgresql://postgres:postgres@localhost:5434/eddy?sslmode=disable",
+  "port": 8090,
+  "api_token": "generate with: openssl rand -hex 32",
+  "anthropic_api_key": "",
+  "model": "claude-opus-5-5",
+  "calls": {},
+  "library_dir": "library/skills",
+  "extra_library_dirs": [],
+  "extra_instruments_dir": "",
+  "crisis_resources": "",
+  "data_dir": "data",
+  "whisper_url": "",
+  "tts_url": "",
+  "tts_voice": "am_michael",
+  "ntfy_url": "",
+  "ntfy_topic": "",
+  "ntfy_token": "",
+  "reminder_time": "09:00",
+  "app_url": ""
+}

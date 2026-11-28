@@ -1,0 +1,339 @@
+{
+ "code": "ecr-r",
+ "name": "ECR-R (attachment in close relationships)",
+ "citation": "Fraley RC, Waller NG, Brennan KA. An item-response theory analysis of self-report measures of adult attachment. J Pers Soc Psychol. 2000;78:350-365.",
+ "source_url": "https://labs.psychology.illinois.edu/~rcfraley/measures/ecrritems.htm",
+ "noncommercial": true,
+ "license_note": "Published for use in the public domain; no permission needed for non-commercial use; commercial use requires permission (R. C. Fraley).",
+ "instructions": "The statements below concern how you feel in emotionally intimate relationships. We are interested in how you generally experience relationships, not just in what is happening in a current relationship. Indicate how much you agree or disagree with each statement.",
+ "timeframe": "",
+ "cadence_days": 90,
+ "shuffle": true,
+ "note": "Each scale is the average of its 18 items (1-7); higher means more attachment-related anxiety or avoidance. Items are shown in a mixed order, as the authors recommend.",
+ "scales": [
+  {
+   "code": "agree",
+   "options": [
+    {
+     "value": 1,
+     "label": "Strongly disagree"
+    },
+    {
+     "value": 2,
+     "label": ""
+    },
+    {
+     "value": 3,
+     "label": ""
+    },
+    {
+     "value": 4,
+     "label": ""
+    },
+    {
+     "value": 5,
+     "label": ""
+    },
+    {
+     "value": 6,
+     "label": ""
+    },
+    {
+     "value": 7,
+     "label": "Strongly agree"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "I'm afraid that I will lose my partner's love.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 2,
+   "text": "I often worry that my partner will not want to stay with me.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 3,
+   "text": "I often worry that my partner doesn't really love me.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 4,
+   "text": "I worry that romantic partners won’t care about me as much as I care about them.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 5,
+   "text": "I often wish that my partner's feelings for me were as strong as my feelings for him or her.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 6,
+   "text": "I worry a lot about my relationships.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 7,
+   "text": "When my partner is out of sight, I worry that he or she might become interested in someone else.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 8,
+   "text": "When I show my feelings for romantic partners, I'm afraid they will not feel the same about me.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 9,
+   "text": "I rarely worry about my partner leaving me.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 10,
+   "text": "My romantic partner makes me doubt myself.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 11,
+   "text": "I do not often worry about being abandoned.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 12,
+   "text": "I find that my partner(s) don't want to get as close as I would like.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 13,
+   "text": "Sometimes romantic partners change their feelings about me for no apparent reason.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 14,
+   "text": "My desire to be very close sometimes scares people away.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 15,
+   "text": "I'm afraid that once a romantic partner gets to know me, he or she won't like who I really am.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 16,
+   "text": "It makes me mad that I don't get the affection and support I need from my partner.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 17,
+   "text": "I worry that I won't measure up to other people.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 18,
+   "text": "My partner only seems to notice me when I’m angry.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 19,
+   "text": "I prefer not to show a partner how I feel deep down.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 20,
+   "text": "I feel comfortable sharing my private thoughts and feelings with my partner.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 21,
+   "text": "I find it difficult to allow myself to depend on romantic partners.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 22,
+   "text": "I am very comfortable being close to romantic partners.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 23,
+   "text": "I don't feel comfortable opening up to romantic partners.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 24,
+   "text": "I prefer not to be too close to romantic partners.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 25,
+   "text": "I get uncomfortable when a romantic partner wants to be very close.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 26,
+   "text": "I find it relatively easy to get close to my partner.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 27,
+   "text": "It's not difficult for me to get close to my partner.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 28,
+   "text": "I usually discuss my problems and concerns with my partner.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 29,
+   "text": "It helps to turn to my romantic partner in times of need.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 30,
+   "text": "I tell my partner just about everything.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 31,
+   "text": "I talk things over with my partner.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 32,
+   "text": "I am nervous when partners get too close to me.",
+   "scale": "agree",
+   "reverse": false
+  },
+  {
+   "id": 33,
+   "text": "I feel comfortable depending on romantic partners.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 34,
+   "text": "I find it easy to depend on romantic partners.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 35,
+   "text": "It's easy for me to be affectionate with my partner.",
+   "scale": "agree",
+   "reverse": true
+  },
+  {
+   "id": 36,
+   "text": "My partner really understands me and my needs.",
+   "scale": "agree",
+   "reverse": true
+  }
+ ],
+ "scores": [
+  {
+   "code": "anxiety",
+   "name": "Attachment anxiety",
+   "method": "mean",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "description": "How much you worry about whether partners love you, will stay, and feel as strongly as you do.",
+   "high_means": "You often worry about rejection or abandonment and may need a lot of reassurance.",
+   "low_means": "You rarely worry that partners will leave or stop caring.",
+   "reference": {
+    "mean": 3.56,
+    "sd": 1.12,
+    "sample": "over 17,000 people who took the ECR-R online in the early 2000s (73% women, average age 27); the author says to take these norms with a grain of salt",
+    "citation": "Fraley RC. Information on the Experiences in Close Relationships-Revised (ECR-R) Adult Attachment Questionnaire (norms section, updated 2012).",
+    "source_url": "https://labs.psychology.illinois.edu/~rcfraley/measures/ecrr.htm"
+   }
+  },
+  {
+   "code": "avoidance",
+   "name": "Attachment avoidance",
+   "method": "mean",
+   "items": [
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36
+   ],
+   "description": "How uncomfortable you are with emotional closeness and with depending on partners.",
+   "high_means": "You tend to keep partners at a distance and prefer not to rely on them.",
+   "low_means": "You're comfortable being close to and depending on partners.",
+   "reference": {
+    "mean": 2.92,
+    "sd": 1.19,
+    "sample": "over 17,000 people who took the ECR-R online in the early 2000s (73% women, average age 27); the author says to take these norms with a grain of salt",
+    "citation": "Fraley RC. Information on the Experiences in Close Relationships-Revised (ECR-R) Adult Attachment Questionnaire (norms section, updated 2012).",
+    "source_url": "https://labs.psychology.illinois.edu/~rcfraley/measures/ecrr.htm"
+   }
+  }
+ ],
+ "about": "The ECR-R measures adult attachment along two dimensions: anxiety (worry about rejection and abandonment) and avoidance (discomfort with closeness and depending on others). Being low on both is what attachment researchers call secure. The author recommends reading these as continuous scores rather than sorting people into types."
+}

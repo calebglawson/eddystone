@@ -1,0 +1,281 @@
+package database
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	tbl "eddy/.gen/eddy/public/table"
+
+	. "github.com/go-jet/jet/v2/postgres"
+	"github.com/go-jet/jet/v2/qrm"
+)
+
+type Document struct {
+	ID         int64           `alias:"document.id" json:"id"`
+	Kind       string          `alias:"document.kind" json:"kind"`
+	Title      string          `alias:"document.title" json:"title"`
+	OccurredOn *time.Time      `alias:"document.occurred_on" json:"occurred_on"`
+	Filename   string          `alias:"document.filename" json:"filename"`
+	SelfLabel  *string         `alias:"document.self_label" json:"self_label"`
+	Status     string          `alias:"document.status" json:"status"`
+	Error      *string         `alias:"document.error" json:"error"`
+	Digest     json.RawMessage `alias:"document.digest" json:"digest"`
+	OtherLabel *string         `alias:"document.other_label" json:"other_label"`
+	// ConsentConfirmedAt is when the user confirmed everyone agreed to be recorded (transcripts only).
+	ConsentConfirmedAt *time.Time `alias:"document.consent_confirmed_at" json:"consent_confirmed_at"`
+	CreatedAt          time.Time  `alias:"document.created_at" json:"created_at"`
+}
+
+var documentCols = ColumnList{tbl.Document.ID, tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.Filename,
+	tbl.Document.SelfLabel, tbl.Document.Status, tbl.Document.Error, tbl.Document.Digest, tbl.Document.OtherLabel, tbl.Document.ConsentConfirmedAt, tbl.Document.CreatedAt}
+
+type NewDocument struct {
+	Kind       string
+	Title      string
+	OccurredOn *time.Time
+	Filename   string
+	Content    string
+	SelfLabel  *string
+	// ConsentConfirmed records that everyone in a transcript agreed to be recorded.
+	ConsentConfirmed bool
+}
+
+func (s *Store) CreateDocument(ctx context.Context, d NewDocument) (Document, error) {
+	var out Document
+	err := tbl.Document.INSERT(tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.Filename, tbl.Document.Content, tbl.Document.SelfLabel, tbl.Document.ConsentConfirmedAt).
+		VALUES(d.Kind, d.Title, dateOrNull(d.OccurredOn), d.Filename, d.Content, stringOrNull(d.SelfLabel), consentAt(d.ConsentConfirmed)).
+		RETURNING(documentCols).QueryContext(ctx, s.db, &out)
+	return out, err
+}
+
+func (s *Store) Documents(ctx context.Context) ([]Document, error) {
+	out := []Document{}
+	err := SELECT(documentCols).FROM(tbl.Document).
+		ORDER_BY(tbl.Document.OccurredOn.DESC().NULLS_LAST(), tbl.Document.ID.DESC()).QueryContext(ctx, s.db, &out)
+	return out, err
+}
+
+func (s *Store) Document(ctx context.Context, id int64) (Document, error) {
+	var out Document
+	err := SELECT(documentCols).FROM(tbl.Document).WHERE(tbl.Document.ID.EQ(Int64(id))).QueryContext(ctx, s.db, &out)
+	return out, notFound(err)
+}
+
+func (s *Store) DocumentContent(ctx context.Context, id int64) (string, error) {
+	var out struct {
+		Content string `alias:"document.content"`
+	}
+	err := SELECT(tbl.Document.Content).FROM(tbl.Document).WHERE(tbl.Document.ID.EQ(Int64(id))).QueryContext(ctx, s.db, &out)
+	return out.Content, notFound(err)
+}
+
+func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
+	_, err := tbl.Document.DELETE().WHERE(tbl.Document.ID.EQ(Int64(id))).ExecContext(ctx, s.db)
+	return err
+}
+
+// PendingDocumentIDs lists documents waiting for a digest, oldest first.
+func (s *Store) PendingDocumentIDs(ctx context.Context) ([]int64, error) {
+	var rows []struct {
+		ID int64 `alias:"document.id"`
+	}
+	err := SELECT(tbl.Document.ID).FROM(tbl.Document).WHERE(tbl.Document.Status.EQ(String("pending"))).
+		ORDER_BY(tbl.Document.ID.ASC()).QueryContext(ctx, s.db, &rows)
+	ids := make([]int64, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	if errors.Is(err, qrm.ErrNoRows) {
+		err = nil
+	}
+	return ids, err
+}
+
+func (s *Store) RequeueDocument(ctx context.Context, id int64) error {
+	_, err := tbl.Document.UPDATE(tbl.Document.Status, tbl.Document.Error).SET(String("pending"), StringExp(NULL)).
+		WHERE(tbl.Document.ID.EQ(Int64(id))).ExecContext(ctx, s.db)
+	return err
+}
+
+func (s *Store) FailDocument(ctx context.Context, id int64, msg string) error {
+	_, err := tbl.Document.UPDATE(tbl.Document.Status, tbl.Document.Error).SET(String("failed"), String(msg)).
+		WHERE(tbl.Document.ID.EQ(Int64(id))).ExecContext(ctx, s.db)
+	return err
+}
+
+type Chunk struct {
+	Speaker      *string
+	StartSeconds *int
+	Text         string
+}
+
+// CompleteDocument replaces the document's chunks and stores its digest in one
+// transaction, so reprocessing never leaves duplicate or partial chunks.
+func (s *Store) CompleteDocument(ctx context.Context, id int64, chunks []Chunk, digest json.RawMessage) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if _, err := tbl.DocumentChunk.DELETE().WHERE(tbl.DocumentChunk.DocumentID.EQ(Int64(id))).ExecContext(ctx, tx); err != nil {
+		return err
+	}
+	if len(chunks) > 0 {
+		ins := tbl.DocumentChunk.INSERT(tbl.DocumentChunk.DocumentID, tbl.DocumentChunk.Seq, tbl.DocumentChunk.Speaker, tbl.DocumentChunk.StartSeconds, tbl.DocumentChunk.Text)
+		for i, c := range chunks {
+			var start Expression = NULL
+			if c.StartSeconds != nil {
+				start = Int32(int32(*c.StartSeconds))
+			}
+			ins = ins.VALUES(id, i, stringOrNull(c.Speaker), start, c.Text)
+		}
+		if _, err := ins.ExecContext(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE document SET status = 'digested', error = NULL, digest = $2::jsonb WHERE id = $1`, id, string(digest)); err != nil {
+		return err
+	}
+	// The digest's About-me suggestions become reviewable rows; undecided ones from an earlier digest are replaced.
+	var d struct {
+		ProfileSuggestions []string `json:"profile_suggestions"`
+	}
+	if err := json.Unmarshal(digest, &d); err != nil {
+		return err
+	}
+	ps := tbl.ProfileSuggestion
+	if _, err := ps.DELETE().WHERE(ps.DocumentID.EQ(Int64(id)).AND(ps.Status.EQ(String("proposed")))).ExecContext(ctx, tx); err != nil {
+		return err
+	}
+	ins := ps.INSERT(ps.DocumentID, ps.Kind, ps.AboutText)
+	n := 0
+	for _, text := range d.ProfileSuggestions {
+		if text = strings.TrimSpace(text); text != "" {
+			ins = ins.VALUES(id, "about", text)
+			n++
+		}
+	}
+	if n > 0 {
+		if _, err := ins.ExecContext(ctx, tx); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// DocumentIndexEntry is the one-line view of an import shown in every prompt.
+type DocumentIndexEntry struct {
+	ID         int64
+	Kind       string
+	Title      string
+	OccurredOn *time.Time
+	Themes     []string
+}
+
+func (s *Store) DocumentIndex(ctx context.Context) ([]DocumentIndexEntry, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, kind, title, occurred_on, COALESCE(digest->'themes', '[]'::jsonb)
+		FROM document WHERE status = 'digested'
+		ORDER BY occurred_on NULLS LAST, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+	var out []DocumentIndexEntry
+	for rows.Next() {
+		var e DocumentIndexEntry
+		var themes []byte
+		if err := rows.Scan(&e.ID, &e.Kind, &e.Title, &e.OccurredOn, &themes); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal(themes, &e.Themes)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+type SearchHit struct {
+	Source       string // transcript | personal_note | session
+	RefID        int64
+	Title        string
+	Date         *time.Time
+	Speaker      *string
+	StartSeconds *int
+	Text         string
+}
+
+// SessionMatch is a session whose messages or note match a search, with its best passage.
+// Matched words in Snippet are wrapped in ⟦ and ⟧.
+type SessionMatch struct {
+	SessionID int64  `json:"session_id"`
+	Snippet   string `json:"snippet"`
+}
+
+// SearchSessions full-text searches every message (both sides) and session note, best session first.
+func (s *Store) SearchSessions(ctx context.Context, query string, limit int) ([]SessionMatch, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		WITH q AS (SELECT websearch_to_tsquery('english', $1) AS q),
+		hits AS (
+			SELECT m.session_id AS sid, ts_rank(m.tsv, q.q) AS rank, m.text AS body, q.q FROM message m, q WHERE m.tsv @@ q.q
+			UNION ALL
+			SELECT n.session_id, ts_rank(n.tsv, q.q), n.summary_md, q.q FROM session_note n, q WHERE n.tsv @@ q.q
+		),
+		best AS (SELECT DISTINCT ON (sid) sid, rank, body, q FROM hits ORDER BY sid, rank DESC)
+		SELECT sid, ts_headline('english', body, q, 'StartSel=⟦,StopSel=⟧,MaxWords=24,MinWords=10,MaxFragments=1')
+		FROM best ORDER BY rank DESC LIMIT $2`, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+	out := []SessionMatch{}
+	for rows.Next() {
+		var m SessionMatch
+		if err := rows.Scan(&m.SessionID, &m.Snippet); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+type SearchSources struct {
+	Transcripts, Notes, Sessions bool
+}
+
+// SearchHistory ranks full-text matches across imported chunks, session notes
+// and the user's own messages, excluding the session in progress.
+func (s *Store) SearchHistory(ctx context.Context, query string, src SearchSources, excludeSession int64, limit int) ([]SearchHit, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		WITH q AS (SELECT websearch_to_tsquery('english', $1) AS q)
+		SELECT * FROM (
+			SELECT d.kind, d.id, d.title, d.occurred_on, c.speaker, c.start_seconds, c.text, ts_rank(c.tsv, q.q) AS rank
+			FROM document_chunk c JOIN document d ON d.id = c.document_id, q
+			WHERE c.tsv @@ q.q AND ((d.kind = 'transcript' AND $2) OR (d.kind = 'personal_note' AND $3))
+			UNION ALL
+			SELECT 'session', s.id, s.title, s.started_at::date, NULL, NULL, n.summary_md, ts_rank(n.tsv, q.q)
+			FROM session_note n JOIN session s ON s.id = n.session_id, q
+			WHERE $4 AND n.tsv @@ q.q AND s.id <> $5
+			UNION ALL
+			SELECT 'session', s.id, s.title, m.created_at::date, 'You', NULL, m.text, ts_rank(m.tsv, q.q)
+			FROM message m JOIN session s ON s.id = m.session_id, q
+			WHERE $4 AND m.role = 'user' AND m.tsv @@ q.q AND s.id <> $5
+		) hits ORDER BY rank DESC LIMIT $6`,
+		query, src.Transcripts, src.Notes, src.Sessions, excludeSession, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+	var out []SearchHit
+	for rows.Next() {
+		var h SearchHit
+		var rank float64
+		if err := rows.Scan(&h.Source, &h.RefID, &h.Title, &h.Date, &h.Speaker, &h.StartSeconds, &h.Text, &rank); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}

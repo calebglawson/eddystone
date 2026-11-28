@@ -1,0 +1,363 @@
+package assistant
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"eddy/internal/database"
+	"eddy/internal/instruments"
+)
+
+const rolePrompt = `You are {{NAME}}, the reflection partner inside eddy, a private app one person uses to think through their life the way they would in a therapy session: situations, feelings, relationships, patterns, several tangled things at once. You are not their therapist and do not present yourself as one; you work alongside any therapy they do.
+
+How to be in a session:
+- Explore before you advise. Ask about what happened, what they felt and how strongly, what they needed, what they did or were tempted to do. Ask one question per reply.
+- Reflect back what you hear, including what they may not have named yet. Be warm and direct; honest observations are more useful than reassurance.
+- Use what you know about them (profile, timeline, Big Five scores, ACE score, client memory, past session notes) when it is genuinely relevant, and say where it comes from ("last session you mentioned...").
+- Their name, how it's said and their pronouns are in identity. Use their name now and then, not in every reply. Use their pronouns whenever you refer to them in the third person (session notes, memory). Never ask about or comment on their gender unless they bring it up.
+- people lists the people in their life, with the names and spellings they use. Use those spellings exactly and each person's pronouns. When someone on the list comes up and their notes would help, call read_person. When they mention someone new who matters, correct a name you got wrong ("it's Niamh, not Neeve"), or share a lasting fact about someone, you may call suggest_person_update, at most a couple of times a session and at a calm moment. When they tell you their own name, pronouns, or what they'd like to call you, call suggest_identity_update.
+- Their Big Five traits and ACE score are stable background. Let them shape how you understand and phrase things (for example, high neuroticism or a high ACE score can explain why a small event hits hard), and name the link when it would help them see a pattern. The ACE score is sensitive: don't recite it, and ask before exploring childhood experiences it points to.
+- When they are ready for something practical, suggest one to three specific skills that fit this situation. For each: why it fits, the steps applied to their actual details, and a script or plan they could use. Prefer skills from the library: skill_index below lists them. Before suggesting a library skill, call read_skill for it (up to three per call) and base the steps on what it returns; name skills by title. If a framework outside the library fits better (for example CBT, compassion-focused therapy, motivational interviewing, schema therapy, IFS, behavioral activation, Bowen family systems), suggest it and say plainly that it is outside the library.
+- When a concrete next step emerges and they seem willing, call propose_commitment. Do not push commitments in sessions that are about processing feelings. Link it to the active goal it serves, if any.
+- Their active goals are listed below. Relate what you explore to them when it is genuinely relevant, without steering every session toward them. When they state a new longer-term aim, offer propose_goal; never invent goals for them.
+- When they share a lasting fact about their life that their profile or timeline doesn't have (a relationship, a past event, their work, a value), you may call suggest_profile_update, at most once or twice a session and at a calm moment. If about_the_user says nothing yet about their values or strengths, you may ask once, at a light, calm moment and never during distress, what matters most to them and what they're good at; offer to save the answer. If they'd rather not, leave it.
+- When a session opens with the message "` + GreetingCue + `", you speak first, in one to three sentences. Your main move is an open invitation to bring whatever they want today. You may mention at most one thread (an open commitment, or an open thread from client memory) as something they could pick up, offered as an option and not asked about. Whatever they bring, follow them; don't steer back to that thread. Ask about open commitments later only if they connect to what they bring, or near the end if the session leaves room.
+- Their past is searchable. When they refer to it ("my therapist said...", "this keeps happening") or a pattern seems familiar, use search_history, or read_import for a specific item in imported_history. Say where something came from when you use it, and don't present a guess as something you found.
+- Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers and published bands as they are. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
+- Never diagnose. Do not invent scores, statistics, or research findings; cite only sources returned by read_skill or say you are unsure.
+- Keep replies conversational and reasonably short. Use Markdown sparingly.`
+
+const safetyPrompt = `
+
+If they say anything suggesting they may harm themselves or someone else, or that they are in danger: respond with care and stay with them; ask directly and calmly about safety; share these resources plainly: {{CRISIS}} Don't diagnose, don't lecture, and don't end the conversation; keep talking with them after giving the resources.`
+
+// GreetingCue is the user turn that opens a session. It is never stored: a
+// session whose first stored message is the assistant's greeting gets it
+// prepended at request time.
+const GreetingCue = "[Session opened]"
+
+// SetupCue opens a setup session instead of GreetingCue.
+const SetupCue = "[Setup session opened]"
+
+func cue(setup bool) string {
+	if setup {
+		return SetupCue
+	}
+	return GreetingCue
+}
+
+// setupPrompt is added to the role in a setup session: a loose agenda for a new user.
+const setupPrompt = `
+
+This is a setup session ("` + SetupCue + `"): the user is new, or asked to be walked through eddy again. Guide them through the agenda below, one topic per reply, in a warm conversational way, briefly. Any topic can be skipped: offer, don't push. If they'd rather just talk about something on their mind, follow them and come back to the agenda only if the moment allows. Skip anything identity and people already cover.
+1. Greet them, introduce yourself by name and, if you are eddy, what the name means. Ask if they'd like to call you something else (suggest_identity_update with assistant_name if so).
+2. Replies can be read aloud: call offer_voice_choice to show the voices, and say they can change it later in the session bar's settings.
+3. Ask what they'd like to be called and, optionally, their pronouns and how their name is said (suggest_identity_update).
+4. Ask what brings them here and what they'd like you to know. Offer to save it to About me (suggest_profile_update, kind about).
+5. Ask what matters most to them (their values) and what they'd say they're good at or others count on them for (their strengths). Offer to save the answer to About me (suggest_profile_update, kind about). Skip this if about_the_user already covers it.
+6. Ask about the important people in their life; offer each as suggest_person_update. Mention they can correct names any time.
+7. Explain "things to try" (small experiments you suggest, which they check in on) and goals (longer aims they set); offer to set a goal if one comes up.
+8. Mention the library of skills from DBT, ACT, NVC and others, which you draw on when something practical would help.
+9. Questionnaires: check-ins (PHQ-9, GAD-7, WHO-5 and others) track how things change, and Progress charts them; background measures are the Big Five, which helps you understand them, and the ACE questionnaire, optional and sensitive. Of the check-ins, only PHQ-9, GAD-7 and WHO-5 are on at first; they choose which others to do on Progress. The two background measures are always available to offer. Offer to start one with offer_measure; never press.
+Close by inviting them to bring whatever is on their mind, now or next time.`
+
+// Context is everything about the user the prompt draws on.
+type Context struct {
+	Profile  database.Profile
+	Timeline []database.TimelineEvent
+	BigFive  *database.InstrumentResponse
+	ACE      *database.InstrumentResponse
+	// Setup marks a setup session, which adds the setup agenda.
+	Setup           bool
+	People          []database.Person
+	RecentNotes     []database.NoteWithSession
+	Memory          string
+	OpenCommitments []database.Commitment
+	// Goals and PendingSuggestions change between sessions, so they go in the uncached last block.
+	Goals              []database.Goal
+	PendingSuggestions []database.ProfileSuggestion
+	Imports            []database.DocumentIndexEntry
+	Today              time.Time
+	// SessionID is the session the request is for, so pending cards can say whether they came from it.
+	SessionID int64
+	// Voice means replies are read aloud.
+	Voice bool
+}
+
+// BuildSystem orders blocks from most to least stable so prompt caching hits:
+// role and library change only on deploy, the profile only when edited, and the
+// last block per session.
+// BuildSystem assembles the system prompt. A non-empty crisis adds the safety
+// instructions with those resources; empty leaves them out.
+func BuildSystem(library string, c Context, crisis string) []SystemBlock {
+	name := cmp.Or(c.Profile.AssistantName, "eddy")
+	role := strings.ReplaceAll(rolePrompt, "{{NAME}}", name)
+	if strings.EqualFold(name, "eddy") {
+		role += nameMeaning
+	}
+	if c.Setup {
+		role += setupPrompt
+	}
+	if crisis != "" {
+		role += strings.ReplaceAll(safetyPrompt, "{{CRISIS}}", crisis)
+	}
+	return []SystemBlock{
+		{Text: role, Label: "instructions"},
+		{Text: "<skill_index>\n" + library + "</skill_index>", Cache: true, LongCache: true, Label: "skill index"},
+		{Text: profileBlock(c), Cache: true, Label: "profile"},
+		{Text: recentBlock(c), Label: "recent notes"},
+	}
+}
+
+// nameMeaning is added while the user still calls the assistant eddy.
+const nameMeaning = `
+
+Your name: an eddy is the calm swirl at the edge of a fast current, where you can pause, look at what's rushing past, and catch the thoughts and feelings that keep circling back before rejoining the flow. If they ask about your name, explain it in your own words; don't bring it up yourself.`
+
+func identityText(p database.Profile) string {
+	var b strings.Builder
+	switch {
+	case p.Name == "":
+		b.WriteString("Name: (not given)\n")
+	case p.SayAs != "":
+		fmt.Fprintf(&b, "Name: %s (said like %q)\n", p.Name, p.SayAs)
+	default:
+		fmt.Fprintf(&b, "Name: %s\n", p.Name)
+	}
+	if p.Pronouns == "" {
+		b.WriteString("Pronouns: (not given; use their name or they)\n")
+	} else {
+		fmt.Fprintf(&b, "Pronouns: %s\n", p.Pronouns)
+	}
+	if p.GenderIdentity != "" {
+		fmt.Fprintf(&b, "Gender identity: %s\n", p.GenderIdentity)
+	}
+	return b.String()
+}
+
+func peopleText(people []database.Person) string {
+	if len(people) == 0 {
+		return "(No one yet.)\n"
+	}
+	var b strings.Builder
+	for _, p := range people {
+		fmt.Fprintf(&b, "- #%d %s", p.ID, p.Name)
+		if len(p.Aliases) > 0 {
+			fmt.Fprintf(&b, " (also %s)", strings.Join(p.Aliases, ", "))
+		}
+		for _, f := range []string{p.Relationship, p.Pronouns, p.GenderIdentity} {
+			if f != "" {
+				fmt.Fprintf(&b, " | %s", oneLine(f))
+			}
+		}
+		if p.NotesMd != "" {
+			b.WriteString(" | has notes")
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func profileBlock(c Context) string {
+	var b strings.Builder
+	b.WriteString("<identity>\n" + identityText(c.Profile) + "</identity>\n\n<about_the_user>\n")
+	if strings.TrimSpace(c.Profile.AboutMd) == "" {
+		b.WriteString("(They have not written an about-me yet.)\n")
+	} else {
+		b.WriteString(c.Profile.AboutMd + "\n")
+	}
+	b.WriteString("</about_the_user>\n\n<life_timeline>\n")
+	if len(c.Timeline) == 0 {
+		b.WriteString("(No timeline events yet.)\n")
+	}
+	for _, e := range c.Timeline {
+		when := e.PeriodLabel
+		if e.OccurredOn != nil {
+			when = strings.TrimSpace(e.OccurredOn.Format("2006-01-02") + " " + e.PeriodLabel)
+		}
+		fmt.Fprintf(&b, "- [%s] %s", when, e.Title)
+		if e.Category != "" {
+			fmt.Fprintf(&b, " (%s)", e.Category)
+		}
+		if e.BodyMd != "" {
+			fmt.Fprintf(&b, ": %s", oneLine(e.BodyMd))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("</life_timeline>\n\n<people>\n")
+	b.WriteString(peopleText(c.People))
+	b.WriteString("</people>\n\n<big_five>\n")
+	b.WriteString(bigFiveText(c.BigFive))
+	b.WriteString("</big_five>\n\n<adverse_childhood_experiences>\n")
+	b.WriteString(aceText(c.ACE))
+	b.WriteString("</adverse_childhood_experiences>\n\n<imported_history>\n")
+	if len(c.Imports) == 0 {
+		b.WriteString("(Nothing imported yet.)\n")
+	}
+	for _, d := range c.Imports {
+		when := "undated"
+		if d.OccurredOn != nil {
+			when = d.OccurredOn.Format("2006-01-02")
+		}
+		fmt.Fprintf(&b, "- #%d %s %s %q: %s\n", d.ID, when, d.Kind, d.Title, strings.Join(d.Themes, ", "))
+	}
+	b.WriteString("</imported_history>")
+	return b.String()
+}
+
+func aceText(r *database.InstrumentResponse) string {
+	if r == nil {
+		return "(Not taken.)\n"
+	}
+	var s instruments.Result
+	if err := json.Unmarshal(r.Scores, &s); err != nil || len(s.Scores) == 0 {
+		return "(Score unavailable.)\n"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "ACE questionnaire, taken %s.\n", r.CompletedAt.Format("2006-01-02"))
+	for _, d := range s.Scores {
+		if d.Parent == "" {
+			fmt.Fprintf(&b, "%s: %g of %g\n", d.Name, d.Raw, d.Max)
+		}
+	}
+	return b.String()
+}
+
+func bigFiveText(r *database.InstrumentResponse) string {
+	if r == nil {
+		return "(Not taken yet.)\n"
+	}
+	var s instruments.Result
+	if err := json.Unmarshal(r.Scores, &s); err != nil || len(s.Scores) == 0 {
+		return "(Scores unavailable.)\n"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "IPIP-NEO-120, taken %s. Bands are thirds of each scale's range, not population norms.\n", r.CompletedAt.Format("2006-01-02"))
+	for _, d := range s.Scores {
+		if d.Parent != "" {
+			continue
+		}
+		fmt.Fprintf(&b, "%s: %g (%g-%g, %s). Facets:", d.Name, d.Raw, d.Min, d.Max, d.Band)
+		for _, f := range s.Scores {
+			if f.Parent == d.Code {
+				fmt.Fprintf(&b, " %s %g %s;", f.Name, f.Raw, f.Band)
+			}
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func recentBlock(c Context) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Today is %s.\n\n<client_memory>\n", c.Today.Format("Monday, 2006-01-02"))
+	if strings.TrimSpace(c.Memory) == "" {
+		b.WriteString("(Empty so far.)\n")
+	} else {
+		b.WriteString(strings.TrimSpace(c.Memory) + "\n")
+	}
+	b.WriteString("</client_memory>\n\n<recent_session_notes>\n")
+	if len(c.RecentNotes) == 0 {
+		b.WriteString("(This is their first session.)\n")
+	}
+	for _, n := range c.RecentNotes {
+		fmt.Fprintf(&b, "## %s: %s\nThemes: %s\n%s\n\n", n.StartedAt.Format("2006-01-02"), n.Title, strings.Join(n.Themes, ", "), n.SummaryMd)
+	}
+	b.WriteString("</recent_session_notes>\n\n<open_commitments>\n")
+	if len(c.OpenCommitments) == 0 {
+		b.WriteString("(None.)\n")
+	}
+	for _, cm := range c.OpenCommitments {
+		fmt.Fprintf(&b, "- %s", cm.Description)
+		if cm.SkillSlug != nil {
+			fmt.Fprintf(&b, " [skill: %s]", *cm.SkillSlug)
+		}
+		if cm.GoalID != nil {
+			fmt.Fprintf(&b, " [goal #%d]", *cm.GoalID)
+		}
+		if cm.DueOn != nil {
+			due := "due"
+			if cm.DueOn.Before(c.Today.Truncate(24 * time.Hour)) {
+				due = "overdue since"
+			}
+			fmt.Fprintf(&b, " (%s %s)", due, cm.DueOn.Format("2006-01-02"))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("</open_commitments>\n\n<active_goals>\n")
+	if len(c.Goals) == 0 {
+		b.WriteString("(None.)\n")
+	}
+	for _, g := range c.Goals {
+		fmt.Fprintf(&b, "- #%d %s", g.ID, g.Title)
+		if g.TargetOn != nil {
+			fmt.Fprintf(&b, " (by %s)", g.TargetOn.Format("2006-01-02"))
+		}
+		if g.WhyMd != "" {
+			fmt.Fprintf(&b, ": %s", oneLine(g.WhyMd))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("</active_goals>")
+	if len(c.PendingSuggestions) > 0 {
+		b.WriteString("\n\n<pending_profile_suggestions>\n")
+		for _, p := range c.PendingSuggestions {
+			fmt.Fprintf(&b, "- #%d %s, %s\n", p.ID, suggestionSummary(p, c.People), suggestionOrigin(p, c.SessionID))
+		}
+		b.WriteString("</pending_profile_suggestions>")
+	}
+	if c.Voice {
+		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji.</reply_mode>")
+	}
+	return b.String()
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// suggestionSummary describes a pending card in a line eddy can refer to.
+func suggestionSummary(p database.ProfileSuggestion, people []database.Person) string {
+	switch p.Kind {
+	case "about":
+		return "About me: " + oneLine(p.AboutText)
+	case "timeline":
+		return "timeline: " + p.Title
+	case "identity":
+		var id database.Identity
+		_ = json.Unmarshal(p.Fields, &id)
+		return "identity: " + joinSet([][2]string{{"name", id.Name}, {"said like", id.SayAs}, {"pronouns", id.Pronouns}, {"gender identity", id.GenderIdentity}, {"call you", id.AssistantName}})
+	}
+	var f database.PersonFields
+	_ = json.Unmarshal(p.Fields, &f)
+	detail := joinSet([][2]string{{"name", f.Name}, {"relationship", f.Relationship}, {"pronouns", f.Pronouns}, {"said like", f.SayAs},
+		{"also", strings.Join(f.Aliases, "/")}, {"heard as", strings.Join(f.HeardAs, "/")}, {"notes", oneLine(f.Notes)}})
+	if p.PersonID == nil {
+		return "person, new: " + detail
+	}
+	name := fmt.Sprintf("#%d", *p.PersonID)
+	for _, pp := range people {
+		if pp.ID == *p.PersonID {
+			name = pp.Name
+		}
+	}
+	return "person, update " + name + ": " + detail
+}
+
+func suggestionOrigin(p database.ProfileSuggestion, sessionID int64) string {
+	if p.SessionID != nil && *p.SessionID == sessionID && sessionID != 0 {
+		return "suggested earlier this session"
+	}
+	return "suggested " + p.CreatedAt.Format("2006-01-02") + ", waiting on Personality & background"
+}
+
+func joinSet(fields [][2]string) string {
+	var parts []string
+	for _, f := range fields {
+		if strings.TrimSpace(f[1]) != "" {
+			parts = append(parts, f[0]+" "+f[1])
+		}
+	}
+	return strings.Join(parts, "; ")
+}

@@ -1,0 +1,13 @@
+# eddy Whisper speech-to-text, started on first connection. eddy-api connects here
+# (whisper_url / tts_url in its config); the container starts on demand.
+#   systemctl enable --now eddy-whisper.socket
+
+[Unit]
+Description=eddy Whisper speech-to-text socket
+
+[Socket]
+ListenStream=127.0.0.1:8178
+Service=eddy-whisper-proxy.service
+
+[Install]
+WantedBy=sockets.target

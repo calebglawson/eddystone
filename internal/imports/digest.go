@@ -1,0 +1,128 @@
+package imports
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"strings"
+
+	"eddy/internal/assistant"
+	"eddy/internal/database"
+)
+
+// Structurer is the part of the Claude client imports need.
+type Structurer interface {
+	Structured(ctx context.Context, req assistant.Request, prompt string, schema map[string]any) (json.RawMessage, error)
+}
+
+// Prepare validates an upload before it is stored, so a bad file fails at
+// upload rather than later in the worker.
+func Prepare(kind, filename, content string, selfLabel *string) error {
+	switch kind {
+	case "personal_note":
+		if strings.TrimSpace(content) == "" {
+			return fmt.Errorf("%s is empty", filename)
+		}
+		return nil
+	case "transcript":
+		turns, err := ParseTranscript(filename, content)
+		if err != nil {
+			return fmt.Errorf("%s: %w", filename, err)
+		}
+		if selfLabel == nil {
+			return fmt.Errorf("%s: choose which speaker is you (found: %s)", filename, strings.Join(Speakers(turns), ", "))
+		}
+		if _, err := Relabel(turns, *selfLabel); err != nil {
+			return fmt.Errorf("%s: %w", filename, err)
+		}
+		return nil
+	}
+	return fmt.Errorf("unknown kind %q", kind)
+}
+
+const digestSystem = `You summarize one document from a person's therapy history for their private reflection app. Later, an AI reflection partner reads your summary instead of the full document, so capture what matters for their growth: what was explored, insights, homework or suggestions, recurring patterns, and how they felt. Write in second person ("you"). Use only what the document says; never infer diagnoses. In transcripts, lines labeled "You" are the person; other labels are their therapist or others present.`
+
+var digestSchema = map[string]any{
+	"type": "object", "additionalProperties": false,
+	"required": []string{"summary_md", "themes", "insights", "homework", "key_moments", "profile_suggestions"},
+	"properties": map[string]any{
+		"summary_md": map[string]any{"type": "string", "description": "What was explored and how it went. Markdown, under 250 words."},
+		"themes":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "3-7 short topic or pattern labels."},
+		"insights":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Realizations, reframes or observations, one sentence each."},
+		"homework":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Things suggested to try or practice; empty if none."},
+		"key_moments": map[string]any{"type": "array", "description": "At most 5 moments worth remembering, with a short exact quote (under 30 words).",
+			"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"speaker", "quote", "why"},
+				"properties": map[string]any{"speaker": map[string]any{"type": "string"}, "quote": map[string]any{"type": "string"}, "why": map[string]any{"type": "string"}}}},
+		"profile_suggestions": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+			"description": "Durable facts or patterns about the person worth adding to their About me page, one sentence each, written in first person. Empty if none."},
+	},
+}
+
+type Processor struct {
+	Store *database.Store
+	Model Structurer
+}
+
+// Process cleans, chunks and digests one document. It is safe to run again on
+// the same document: chunks and digest are replaced together.
+func (p *Processor) Process(ctx context.Context, id int64) error {
+	err := p.process(ctx, id)
+	if err != nil {
+		if ferr := p.Store.FailDocument(ctx, id, err.Error()); ferr != nil {
+			return ferr
+		}
+	}
+	return err
+}
+
+func (p *Processor) process(ctx context.Context, id int64) error {
+	doc, err := p.Store.Document(ctx, id)
+	if err != nil {
+		return err
+	}
+	content, err := p.Store.DocumentContent(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	var chunks []database.Chunk
+	var body string
+	switch doc.Kind {
+	case "transcript":
+		turns, err := ParseTranscript(doc.Filename, content)
+		if err != nil {
+			return err
+		}
+		if doc.SelfLabel == nil {
+			return fmt.Errorf("no speaker chosen as you")
+		}
+		if turns, err = Relabel(turns, *doc.SelfLabel); err != nil {
+			return err
+		}
+		before := wordCount(turns)
+		turns = Clean(turns)
+		slog.Info("transcript cleaned", "document", id, "words_before", before, "words_after", wordCount(turns))
+		chunks = ChunkTurns(turns)
+		lines := make([]string, len(turns))
+		for i, t := range turns {
+			lines[i] = t.Speaker + ": " + t.Text
+		}
+		body = strings.Join(lines, "\n")
+	default:
+		chunks = ChunkMarkdown(content)
+		body = content
+	}
+
+	when := "undated"
+	if doc.OccurredOn != nil {
+		when = doc.OccurredOn.Format("2006-01-02")
+	}
+	prompt := fmt.Sprintf("Document: %q (%s, %s)\n\n<document>\n%s\n</document>\n\nSummarize it in the requested JSON.",
+		doc.Title, strings.ReplaceAll(doc.Kind, "_", " "), when, body)
+	digest, err := p.Model.Structured(ctx, assistant.Request{Kind: "import_digest", System: []assistant.SystemBlock{{Text: digestSystem, Label: "instructions"}}}, prompt, digestSchema)
+	if err != nil {
+		return err
+	}
+	return p.Store.CompleteDocument(ctx, id, chunks, digest)
+}

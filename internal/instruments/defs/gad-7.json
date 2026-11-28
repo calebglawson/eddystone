@@ -1,0 +1,123 @@
+{
+ "code": "gad-7",
+ "name": "GAD-7 (anxiety)",
+ "citation": "Spitzer RL, Kroenke K, Williams JBW, Löwe B. A brief measure for assessing generalized anxiety disorder: the GAD-7. Arch Intern Med. 2006;166(10):1092-1097.",
+ "source_url": "https://www.phqscreeners.com",
+ "license_note": "Developed by Drs. Spitzer, Williams, Kroenke and colleagues with an educational grant from Pfizer Inc. No permission required to reproduce, translate, display or distribute.",
+ "instructions": "Over the last 2 weeks, how often have you been bothered by the following problems?",
+ "timeframe": "last 2 weeks",
+ "cadence_days": 14,
+ "scales": [
+  {
+   "code": "freq",
+   "options": [
+    {
+     "value": 0,
+     "label": "Not at all"
+    },
+    {
+     "value": 1,
+     "label": "Several days"
+    },
+    {
+     "value": 2,
+     "label": "More than half the days"
+    },
+    {
+     "value": 3,
+     "label": "Nearly every day"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "Feeling nervous, anxious or on edge",
+   "scale": "freq"
+  },
+  {
+   "id": 2,
+   "text": "Not being able to stop or control worrying",
+   "scale": "freq"
+  },
+  {
+   "id": 3,
+   "text": "Worrying too much about different things",
+   "scale": "freq"
+  },
+  {
+   "id": 4,
+   "text": "Trouble relaxing",
+   "scale": "freq"
+  },
+  {
+   "id": 5,
+   "text": "Being so restless that it is hard to sit still",
+   "scale": "freq"
+  },
+  {
+   "id": 6,
+   "text": "Becoming easily annoyed or irritable",
+   "scale": "freq"
+  },
+  {
+   "id": 7,
+   "text": "Feeling afraid as if something awful might happen",
+   "scale": "freq"
+  }
+ ],
+ "scores": [
+  {
+   "code": "total",
+   "name": "Total",
+   "method": "sum",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "band_source": "Spitzer, Kroenke, Williams & Löwe (2006)",
+   "bands": [
+    {
+     "min": 0,
+     "max": 4,
+     "label": "Minimal",
+     "description": "Little anxiety beyond what most people feel."
+    },
+    {
+     "min": 5,
+     "max": 9,
+     "label": "Mild",
+     "description": "Some anxiety; worth noticing what drives it."
+    },
+    {
+     "min": 10,
+     "max": 14,
+     "label": "Moderate",
+     "description": "Anxiety is frequent enough that it's worth discussing with a clinician or therapist."
+    },
+    {
+     "min": 15,
+     "max": 21,
+     "label": "Severe",
+     "description": "Anxiety most days; worth raising with a clinician promptly."
+    }
+   ],
+   "description": "How often anxiety and worry symptoms bothered you in the last two weeks.",
+   "high_means": "Worry and tension have been frequent and hard to switch off.",
+   "low_means": "Little anxiety beyond everyday ups and downs.",
+   "reference": {
+    "cutoff": 10,
+    "cutoff_label": "In the validation study, scores of 10 or more identified generalized anxiety disorder with 89% sensitivity and 82% specificity. Reaching it is a reason to talk with a clinician, not a diagnosis.",
+    "citation": "Spitzer RL, Kroenke K, Williams JBW, Löwe B. A brief measure for assessing generalized anxiety disorder: the GAD-7. Arch Intern Med. 2006;166(10):1092-1097.",
+    "source_url": "https://www.phqscreeners.com"
+   }
+  }
+ ],
+ "about": "The GAD-7 asks how often, over the last two weeks, you've been bothered by seven core symptoms of anxiety: nervousness, uncontrollable or excessive worry, trouble relaxing, restlessness, irritability and dread. It screens for generalized anxiety and tracks it over time."
+}

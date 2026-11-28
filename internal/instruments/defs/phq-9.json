@@ -1,0 +1,142 @@
+{
+ "code": "phq-9",
+ "name": "PHQ-9 (depression)",
+ "citation": "Kroenke K, Spitzer RL, Williams JBW. The PHQ-9: validity of a brief depression severity measure. J Gen Intern Med. 2001;16(9):606-613.",
+ "source_url": "https://www.phqscreeners.com",
+ "license_note": "Developed by Drs. Spitzer, Williams, Kroenke and colleagues with an educational grant from Pfizer Inc. No permission required to reproduce, translate, display or distribute.",
+ "instructions": "Over the last 2 weeks, how often have you been bothered by any of the following problems?",
+ "timeframe": "last 2 weeks",
+ "cadence_days": 14,
+ "scales": [
+  {
+   "code": "freq",
+   "options": [
+    {
+     "value": 0,
+     "label": "Not at all"
+    },
+    {
+     "value": 1,
+     "label": "Several days"
+    },
+    {
+     "value": 2,
+     "label": "More than half the days"
+    },
+    {
+     "value": 3,
+     "label": "Nearly every day"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "Little interest or pleasure in doing things",
+   "scale": "freq"
+  },
+  {
+   "id": 2,
+   "text": "Feeling down, depressed, or hopeless",
+   "scale": "freq"
+  },
+  {
+   "id": 3,
+   "text": "Trouble falling or staying asleep, or sleeping too much",
+   "scale": "freq"
+  },
+  {
+   "id": 4,
+   "text": "Feeling tired or having little energy",
+   "scale": "freq"
+  },
+  {
+   "id": 5,
+   "text": "Poor appetite or overeating",
+   "scale": "freq"
+  },
+  {
+   "id": 6,
+   "text": "Feeling bad about yourself — or that you are a failure or have let yourself or your family down",
+   "scale": "freq"
+  },
+  {
+   "id": 7,
+   "text": "Trouble concentrating on things, such as reading the newspaper or watching television",
+   "scale": "freq"
+  },
+  {
+   "id": 8,
+   "text": "Moving or speaking so slowly that other people could have noticed? Or the opposite — being so fidgety or restless that you have been moving around a lot more than usual",
+   "scale": "freq"
+  },
+  {
+   "id": 9,
+   "text": "Thoughts that you would be better off dead or of hurting yourself in some way",
+   "scale": "freq",
+   "safety": true
+  }
+ ],
+ "scores": [
+  {
+   "code": "total",
+   "name": "Total",
+   "method": "sum",
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "band_source": "Kroenke, Spitzer & Williams (2001)",
+   "bands": [
+    {
+     "min": 0,
+     "max": 4,
+     "label": "Minimal",
+     "description": "Few symptoms; typical of people who aren't depressed."
+    },
+    {
+     "min": 5,
+     "max": 9,
+     "label": "Mild",
+     "description": "Some symptoms. Often worth watching over the next few weeks."
+    },
+    {
+     "min": 10,
+     "max": 14,
+     "label": "Moderate",
+     "description": "Symptoms are frequent enough that it's worth discussing with a clinician or therapist."
+    },
+    {
+     "min": 15,
+     "max": 19,
+     "label": "Moderately severe",
+     "description": "Frequent symptoms that usually affect daily functioning; worth raising with a clinician soon."
+    },
+    {
+     "min": 20,
+     "max": 27,
+     "label": "Severe",
+     "description": "Symptoms nearly every day; worth raising with a clinician promptly."
+    }
+   ],
+   "description": "How often depression symptoms (low mood, loss of interest, sleep, energy, appetite, self-criticism, concentration, slowing or restlessness, thoughts of death) bothered you in the last two weeks.",
+   "high_means": "Symptoms have been frequent and are likely getting in the way of daily life.",
+   "low_means": "Few or occasional symptoms.",
+   "reference": {
+    "cutoff": 10,
+    "cutoff_label": "In the validation study, scores of 10 or more identified major depression with 88% sensitivity and 88% specificity. Reaching it is a reason to talk with a clinician, not a diagnosis.",
+    "citation": "Kroenke K, Spitzer RL, Williams JBW. The PHQ-9: validity of a brief depression severity measure. J Gen Intern Med. 2001;16(9):606-613.",
+    "source_url": "https://www.phqscreeners.com"
+   }
+  }
+ ],
+ "about": "The PHQ-9 asks how often, over the last two weeks, you've had each of the nine symptoms used to diagnose depression. It is a screening and tracking tool: it shows how heavy those symptoms have been lately, not whether you have a disorder."
+}

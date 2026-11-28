@@ -1,0 +1,5 @@
+/eddy-api
+.eddy_config.json
+.env
+/data
+.idea/

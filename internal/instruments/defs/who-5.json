@@ -1,0 +1,103 @@
+{
+ "code": "who-5",
+ "name": "WHO-5 Well-Being Index",
+ "citation": "World Health Organization. The World Health Organization-Five Well-Being Index (WHO-5). Geneva: WHO; 2024.",
+ "source_url": "https://cdn.who.int/media/docs/default-source/mental-health/who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf",
+ "noncommercial": true,
+ "license_note": "© WHO 2024, CC BY-NC-SA 3.0 IGO (non-commercial use with attribution).",
+ "instructions": "Please indicate for each of the five statements which is closest to how you have been feeling over the last two weeks. Notice that higher numbers mean better well-being.",
+ "timeframe": "last 2 weeks",
+ "cadence_days": 7,
+ "scales": [
+  {
+   "code": "time",
+   "options": [
+    {
+     "value": 5,
+     "label": "All of the time"
+    },
+    {
+     "value": 4,
+     "label": "Most of the time"
+    },
+    {
+     "value": 3,
+     "label": "More than half of the time"
+    },
+    {
+     "value": 2,
+     "label": "Less than half of the time"
+    },
+    {
+     "value": 1,
+     "label": "Some of the time"
+    },
+    {
+     "value": 0,
+     "label": "At no time"
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "text": "I have felt cheerful and in good spirits",
+   "scale": "time"
+  },
+  {
+   "id": 2,
+   "text": "I have felt calm and relaxed",
+   "scale": "time"
+  },
+  {
+   "id": 3,
+   "text": "I have felt active and vigorous",
+   "scale": "time"
+  },
+  {
+   "id": 4,
+   "text": "I woke up feeling fresh and rested",
+   "scale": "time"
+  },
+  {
+   "id": 5,
+   "text": "My daily life has been filled with things that interest me",
+   "scale": "time"
+  }
+ ],
+ "scores": [
+  {
+   "code": "percent",
+   "name": "Well-being (0-100)",
+   "method": "sum",
+   "multiplier": 4,
+   "items": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "band_source": "WHO (2024), citing Topp et al. (2015): below 50 is a suggested cut-off for poor well-being and further assessment",
+   "bands": [
+    {
+     "min": 0,
+     "max": 48,
+     "label": "Below the cut-off for poor well-being",
+     "description": "Scores in this range indicate poor well-being. The WHO suggests this as a reason for further assessment, for example a depression screen like the PHQ-9."
+    },
+    {
+     "min": 52,
+     "max": 100,
+     "label": "At or above the cut-off",
+     "description": "Well-being in the range not flagged as poor."
+    }
+   ],
+   "description": "Your well-being over the last two weeks on a 0-100 scale, where 100 is the best possible.",
+   "high_means": "You've mostly felt cheerful, calm, active, rested and interested in things.",
+   "low_means": "Low well-being; little energy, rest or enjoyment lately."
+  }
+ ],
+ "about": "The WHO-5 measures positive well-being over the last two weeks: cheerfulness, calm, energy, rest and interest in daily life. Unlike the PHQ-9 and GAD-7, higher is better."
+}

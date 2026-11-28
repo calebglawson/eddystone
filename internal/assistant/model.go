@@ -1,0 +1,106 @@
+// Package assistant runs reflection sessions: it assembles the prompt from the
+// library and the user's history, talks to Claude, and turns tool calls into
+// commitments.
+package assistant
+
+import (
+	"context"
+	"encoding/json"
+)
+
+// Turn is one API message as stored: Blocks is the wire-format content array,
+// replayed unchanged on later requests (thinking blocks must not be edited).
+type Turn struct {
+	Role   string          `json:"role"`
+	Blocks json.RawMessage `json:"content"`
+}
+
+type SystemBlock struct {
+	Text string
+	// Label names the block in the usage debug view.
+	Label string
+	// Cache marks a prompt-cache breakpoint after this block.
+	Cache bool
+	// LongCache keeps that breakpoint for an hour instead of 5 minutes. Only for
+	// blocks that rarely change, and only before every 5-minute breakpoint.
+	LongCache bool
+}
+
+type Request struct {
+	// Kind names the call for usage logs (chat, note, memory, ...); SessionID ties it to a session.
+	Kind      string
+	SessionID int64
+	System    []SystemBlock
+	Turns     []Turn
+	Tools     []Tool
+}
+
+// Tool is a client tool the model may call. Schema is a strict JSON schema
+// (every property required, additionalProperties false).
+type Tool struct {
+	Name        string
+	Description string
+	Schema      map[string]any
+	// Run returns the text given back to the model; an error becomes an
+	// is_error result the model can correct.
+	Run func(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error)
+}
+
+type ToolCall struct {
+	ID    string
+	Name  string
+	Input json.RawMessage
+}
+
+type Reply struct {
+	Text       string
+	Blocks     json.RawMessage
+	ToolCalls  []ToolCall
+	StopReason string
+	// ContextTokens is the request's size: input plus cache reads and writes.
+	ContextTokens int64
+}
+
+type Feeling struct {
+	Name      string `json:"name"`
+	About     string `json:"about"` // who or what it's about, or ""
+	Intensity int    `json:"intensity"`
+}
+
+type NoteDraft struct {
+	Title           string    `json:"title"`
+	SummaryMd       string    `json:"summary_md"`
+	Themes          []string  `json:"themes"`
+	Feelings        []Feeling `json:"feelings"`
+	SkillsDiscussed []string  `json:"skills_discussed"`
+}
+
+// Model is the Claude boundary; tests substitute a fake.
+type Model interface {
+	// Chat streams one assistant turn, calling onText with each text delta.
+	Chat(ctx context.Context, req Request, onText func(string)) (Reply, error)
+	// Structured appends prompt as a user turn to req and returns JSON matching schema.
+	Structured(ctx context.Context, req Request, prompt string, schema map[string]any) (json.RawMessage, error)
+}
+
+func userText(text string) Turn {
+	b, _ := json.Marshal([]map[string]string{{"type": "text", "text": text}})
+	return Turn{Role: "user", Blocks: b}
+}
+
+func assistantText(text string) Turn {
+	b, _ := json.Marshal([]map[string]string{{"type": "text", "text": text}})
+	return Turn{Role: "assistant", Blocks: b}
+}
+
+type toolResult struct {
+	Type      string `json:"type"`
+	ToolUseID string `json:"tool_use_id"`
+	Content   string `json:"content"`
+	IsError   bool   `json:"is_error,omitempty"`
+}
+
+func toolResults(rs []toolResult) Turn {
+	b, _ := json.Marshal(rs)
+	return Turn{Role: "user", Blocks: b}
+}
