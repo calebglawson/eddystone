@@ -1,8 +1,8 @@
 -- +goose Up
--- A setup session walks a new user through eddy; its prompt carries an agenda.
+-- A setup session walks a new user through Eddystone; its prompt carries an agenda.
 ALTER TABLE session ADD COLUMN kind text NOT NULL DEFAULT 'regular' CHECK (kind IN ('regular', 'setup'));
 
--- Cards eddy shows in a session that aren't suggestions: pick a voice, take a questionnaire.
+-- Cards Eddy shows in a session that aren't suggestions: pick a voice, take a questionnaire.
 CREATE TABLE session_offer (
     id         bigserial PRIMARY KEY,
     session_id bigint NOT NULL REFERENCES session (id) ON DELETE CASCADE,

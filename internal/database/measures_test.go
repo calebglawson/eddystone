@@ -30,7 +30,7 @@ func TestRescoreStale(t *testing.T) {
 	ctx := context.Background()
 	db, store := testStore(t)
 	// A Phase 1-shaped Big Five response: {"domains":..., "facets":...}.
-	r, err := store.SaveInstrumentResponse(ctx, "ipip-neo-120", map[int]int{1: 5}, map[string]any{"domains": []any{}, "facets": []any{}})
+	r, err := store.SaveQuestionnaireResponse(ctx, "ipip-neo-120", map[int]int{1: 5}, map[string]any{"domains": []any{}, "facets": []any{}})
 	if err != nil {
 		t.Fatal(err)
 	}

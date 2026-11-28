@@ -48,10 +48,10 @@ func (s *Service) Explain(ctx context.Context, d *instruments.Definition, respon
 	if c.Timeline, err = s.store.Timeline(ctx); err != nil {
 		return "", err
 	}
-	if c.BigFive, err = s.store.LatestInstrumentResponse(ctx, instruments.IPIPNEO120); err != nil {
+	if c.BigFive, err = s.store.LatestQuestionnaireResponse(ctx, instruments.IPIPNEO120); err != nil {
 		return "", err
 	}
-	if c.ACE, err = s.store.LatestInstrumentResponse(ctx, instruments.ACE); err != nil {
+	if c.ACE, err = s.store.LatestQuestionnaireResponse(ctx, instruments.ACE); err != nil {
 		return "", err
 	}
 

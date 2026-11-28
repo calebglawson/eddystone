@@ -56,12 +56,12 @@ type TimelineEvent struct {
 	Category    string `alias:"timeline_event.category" json:"category"`
 }
 
-type InstrumentResponse struct {
-	ID             int64           `alias:"instrument_response.id" json:"id"`
-	InstrumentCode string          `alias:"instrument_response.instrument_code" json:"instrument_code"`
-	Scores         json.RawMessage `alias:"instrument_response.scores" json:"scores"`
-	CompletedAt    time.Time       `alias:"instrument_response.completed_at" json:"completed_at"`
-	ExplanationMd  *string         `alias:"instrument_response.explanation_md" json:"explanation_md"`
+type QuestionnaireResponse struct {
+	ID                int64           `alias:"instrument_response.id" json:"id"`
+	QuestionnaireCode string          `alias:"instrument_response.instrument_code" json:"questionnaire_code"`
+	Scores            json.RawMessage `alias:"instrument_response.scores" json:"scores"`
+	CompletedAt       time.Time       `alias:"instrument_response.completed_at" json:"completed_at"`
+	ExplanationMd     *string         `alias:"instrument_response.explanation_md" json:"explanation_md"`
 }
 
 type Session struct {
@@ -174,29 +174,29 @@ func (s *Store) DeleteTimelineEvent(ctx context.Context, id int64) error {
 
 var responseCols = ColumnList{tbl.InstrumentResponse.ID, tbl.InstrumentResponse.InstrumentCode, tbl.InstrumentResponse.Scores, tbl.InstrumentResponse.CompletedAt, tbl.InstrumentResponse.ExplanationMd}
 
-func (s *Store) SaveInstrumentResponse(ctx context.Context, code string, answers, scores any) (InstrumentResponse, error) {
+func (s *Store) SaveQuestionnaireResponse(ctx context.Context, code string, answers, scores any) (QuestionnaireResponse, error) {
 	a, err := json.Marshal(answers)
 	if err != nil {
-		return InstrumentResponse{}, err
+		return QuestionnaireResponse{}, err
 	}
 	sc, err := json.Marshal(scores)
 	if err != nil {
-		return InstrumentResponse{}, err
+		return QuestionnaireResponse{}, err
 	}
-	var out InstrumentResponse
+	var out QuestionnaireResponse
 	err = tbl.InstrumentResponse.INSERT(tbl.InstrumentResponse.InstrumentCode, tbl.InstrumentResponse.Answers, tbl.InstrumentResponse.Scores).
 		VALUES(code, string(a), string(sc)).RETURNING(responseCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
-func (s *Store) InstrumentResponses(ctx context.Context) ([]InstrumentResponse, error) {
-	out := []InstrumentResponse{}
+func (s *Store) QuestionnaireResponses(ctx context.Context) ([]QuestionnaireResponse, error) {
+	out := []QuestionnaireResponse{}
 	err := SELECT(responseCols).FROM(tbl.InstrumentResponse).ORDER_BY(tbl.InstrumentResponse.CompletedAt.DESC()).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
-func (s *Store) LatestInstrumentResponse(ctx context.Context, code string) (*InstrumentResponse, error) {
-	var out InstrumentResponse
+func (s *Store) LatestQuestionnaireResponse(ctx context.Context, code string) (*QuestionnaireResponse, error) {
+	var out QuestionnaireResponse
 	err := SELECT(responseCols).FROM(tbl.InstrumentResponse).WHERE(tbl.InstrumentResponse.InstrumentCode.EQ(String(code))).
 		ORDER_BY(tbl.InstrumentResponse.CompletedAt.DESC()).LIMIT(1).QueryContext(ctx, s.db, &out)
 	if errors.Is(err, qrm.ErrNoRows) {
@@ -230,7 +230,7 @@ func (s *Store) HasEndedSession(ctx context.Context) (bool, error) {
 // Offer is a card Eddy showed in a session: choose a voice, or take a questionnaire (Code).
 type Offer struct {
 	ID        int64     `alias:"session_offer.id" json:"id"`
-	Kind      string    `alias:"session_offer.kind" json:"kind"` // voice | measure
+	Kind      string    `alias:"session_offer.kind" json:"kind"` // voice | questionnaire
 	Code      string    `alias:"session_offer.code" json:"code"`
 	CreatedAt time.Time `alias:"session_offer.created_at" json:"created_at"`
 }

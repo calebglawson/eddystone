@@ -22,7 +22,7 @@ func TestNext(t *testing.T) {
 
 func TestDigestAndSend(t *testing.T) {
 	body, path := Digest{CheckIns: []string{"PHQ-9", "GAD-7"}, Commitments: 1}.Text()
-	if body != "2 check-ins due (PHQ-9, GAD-7) · 1 commitment to check in on" || path != "/progress" {
+	if body != "2 check-ins due (PHQ-9, GAD-7) · 1 commitment due" || path != "/insights" {
 		t.Errorf("text = %q %q", body, path)
 	}
 	if _, path := (Digest{Commitments: 2}).Text(); path != "/trying" {
@@ -36,10 +36,10 @@ func TestDigestAndSend(t *testing.T) {
 		gotBody = string(b)
 	}))
 	defer srv.Close()
-	if err := (Ntfy{URL: srv.URL + "/", Topic: "eddy", Token: "tk"}).Send(context.Background(), "Eddystone", "hi", "https://app/progress"); err != nil {
+	if err := (Ntfy{URL: srv.URL + "/", Topic: "eddystone", Token: "tk"}).Send(context.Background(), "Eddystone", "hi", "https://app/insights"); err != nil {
 		t.Fatal(err)
 	}
-	if got.URL.Path != "/eddy" || got.Header.Get("Authorization") != "Bearer tk" || got.Header.Get("Click") != "https://app/progress" || gotBody != "hi" {
+	if got.URL.Path != "/eddystone" || got.Header.Get("Authorization") != "Bearer tk" || got.Header.Get("Click") != "https://app/insights" || gotBody != "hi" {
 		t.Errorf("request = %s %v %q", got.URL.Path, got.Header, gotBody)
 	}
 }

@@ -20,7 +20,7 @@ func TestExplainStoresAndUsesInterpretation(t *testing.T) {
 		ans[i] = 2 // total 18: moderately severe, above the cutoff
 	}
 	res, _ := phq.Score(ans)
-	saved, err := store.SaveInstrumentResponse(ctx, "phq-9", ans, res)
+	saved, err := store.SaveQuestionnaireResponse(ctx, "phq-9", ans, res)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -107,10 +107,10 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.Timeline, err = s.store.Timeline(ctx); err != nil {
 		return Request{}, err
 	}
-	if c.BigFive, err = s.store.LatestInstrumentResponse(ctx, instruments.IPIPNEO120); err != nil {
+	if c.BigFive, err = s.store.LatestQuestionnaireResponse(ctx, instruments.IPIPNEO120); err != nil {
 		return Request{}, err
 	}
-	if c.ACE, err = s.store.LatestInstrumentResponse(ctx, instruments.ACE); err != nil {
+	if c.ACE, err = s.store.LatestQuestionnaireResponse(ctx, instruments.ACE); err != nil {
 		return Request{}, err
 	}
 	if c.RecentNotes, err = s.store.RecentNotes(ctx, sessionID, 3); err != nil {

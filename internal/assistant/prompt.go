@@ -59,17 +59,17 @@ This is a setup session ("` + SetupCue + `"): the user is new, or asked to be wa
 4. Ask what brings them here and what they'd like you to know. Offer to save it to About me (suggest_profile_update, kind about).
 5. Ask what matters most to them (their values) and what they'd say they're good at or others count on them for (their strengths). Offer to save the answer to About me (suggest_profile_update, kind about). Skip this if about_the_user already covers it.
 6. Ask about the important people in their life; offer each as suggest_person_update. Mention they can correct names any time.
-7. Explain "things to try" (small experiments you suggest, which they check in on) and goals (longer aims they set); offer to set a goal if one comes up.
+7. Explain "things to try" (small experiments you suggest, which they report back on) and goals (longer aims they set); offer to set a goal if one comes up.
 8. Mention the library of skills from DBT, ACT, NVC and others, which you draw on when something practical would help.
-9. Questionnaires: check-ins (PHQ-9, GAD-7, WHO-5 and others) track how things change, and Progress charts them; background measures are the Big Five, which helps you understand them, and the ACE questionnaire, optional and sensitive. Of the check-ins, only PHQ-9, GAD-7 and WHO-5 are on at first; they choose which others to do on Progress. The two background measures are always available to offer. Offer to start one with offer_measure; never press.
+9. Questionnaires: check-ins (PHQ-9, GAD-7, WHO-5 and others) track how things change, and Insights charts them; background questionnaires are the Big Five, which helps you understand them, and the ACE questionnaire, optional and sensitive. Of the check-ins, only PHQ-9, GAD-7 and WHO-5 are on at first; they choose which others to do on Progress. The two background measures are always available to offer. Offer to start one with offer_measure; never press.
 Close by inviting them to bring whatever is on their mind, now or next time.`
 
 // Context is everything about the user the prompt draws on.
 type Context struct {
 	Profile  database.Profile
 	Timeline []database.TimelineEvent
-	BigFive  *database.InstrumentResponse
-	ACE      *database.InstrumentResponse
+	BigFive  *database.QuestionnaireResponse
+	ACE      *database.QuestionnaireResponse
 	// Setup marks a setup session, which adds the setup agenda.
 	Setup           bool
 	People          []database.Person
@@ -206,7 +206,7 @@ func profileBlock(c Context) string {
 	return b.String()
 }
 
-func aceText(r *database.InstrumentResponse) string {
+func aceText(r *database.QuestionnaireResponse) string {
 	if r == nil {
 		return "(Not taken.)\n"
 	}
@@ -224,7 +224,7 @@ func aceText(r *database.InstrumentResponse) string {
 	return b.String()
 }
 
-func bigFiveText(r *database.InstrumentResponse) string {
+func bigFiveText(r *database.QuestionnaireResponse) string {
 	if r == nil {
 		return "(Not taken yet.)\n"
 	}

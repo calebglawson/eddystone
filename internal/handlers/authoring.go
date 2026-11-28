@@ -452,9 +452,9 @@ func (h *Handler) mergeSkills(c *gin.Context) {
 	c.JSON(http.StatusCreated, res)
 }
 
-// previewRetag asks Claude to consolidate the frameworks and tags in use and returns
+// previewTidyTags asks Claude to consolidate the frameworks and tags in use and returns
 // the rename map with every skill it would change. Nothing is saved.
-func (h *Handler) previewRetag(c *gin.Context) {
+func (h *Handler) previewTidyTags(c *gin.Context) {
 	targets, err := authoring.LiveTargets(c, h.Store, h.Library.Get())
 	if err != nil {
 		fail(c, err)
@@ -469,7 +469,7 @@ func (h *Handler) previewRetag(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	changes, err := authoring.Retag(c, h.Store, targets, m, false, io.Discard)
+	changes, err := authoring.TidyTags(c, h.Store, targets, m, false, io.Discard)
 	if err != nil {
 		fail(c, err)
 		return
@@ -477,8 +477,8 @@ func (h *Handler) previewRetag(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"map": m, "changes": changes})
 }
 
-// applyRetag saves a rename map from previewRetag to every skill and draft it changes.
-func (h *Handler) applyRetag(c *gin.Context) {
+// applyTidyTags saves a rename map from previewTidyTags to every skill and draft it changes.
+func (h *Handler) applyTidyTags(c *gin.Context) {
 	var in struct {
 		Map authoring.TagMap `json:"map"`
 	}
@@ -491,7 +491,7 @@ func (h *Handler) applyRetag(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	changes, err := authoring.Retag(c, h.Store, targets, in.Map, true, io.Discard)
+	changes, err := authoring.TidyTags(c, h.Store, targets, in.Map, true, io.Discard)
 	if err != nil {
 		fail(c, err)
 		return

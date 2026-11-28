@@ -12,9 +12,9 @@ import (
 	"eddystone/internal/library"
 )
 
-// Retagging from the app saves a built-in skill as an edit row, and running the same map
+// Tidying tags from the app saves a built-in skill as an edit row, and running the same map
 // again changes nothing.
-func TestRetagLiveLibrary(t *testing.T) {
+func TestTidyTagsLiveLibrary(t *testing.T) {
 	dsn := os.Getenv("EDDYSTONE_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("EDDYSTONE_TEST_DATABASE_URL not set")
@@ -44,7 +44,7 @@ func TestRetagLiveLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changes, err := Retag(ctx, store, targets, m, true, io.Discard)
+	changes, err := TidyTags(ctx, store, targets, m, true, io.Discard)
 	if err != nil || len(changes) != 1 || changes[0].Slug != "retag-seed" || changes[0].To.Framework != "Bowen" {
 		t.Fatalf("changes = %+v, err = %v", changes, err)
 	}
@@ -58,7 +58,7 @@ func TestRetagLiveLibrary(t *testing.T) {
 	}
 
 	targets, _ = LiveTargets(ctx, store, lib.Get())
-	if again, _ := Retag(ctx, store, targets, m, false, io.Discard); len(again) != 0 {
+	if again, _ := TidyTags(ctx, store, targets, m, false, io.Discard); len(again) != 0 {
 		t.Fatalf("second run changes %+v", again)
 	}
 }

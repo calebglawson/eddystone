@@ -36,8 +36,8 @@ func main() {
 	configPath := flag.String("config", config.DefaultPath, "path to Eddystone config file")
 	migrateOnly := flag.Bool("migrate-only", false, "apply migrations and exit")
 	backfillMemory := flag.Bool("backfill-memory", false, "rebuild the client memory from all session notes and exit")
-	retagSkills := flag.Bool("retag-skills", false, "ask Claude to consolidate skill frameworks and tags; print the rename map as JSON and a preview, change nothing, and exit")
-	retagApply := flag.String("retag-apply", "", "apply a rename map file from -retag-skills to skill rows and library files, and exit")
+	tidyTags := flag.Bool("tidy-tags", false, "ask Claude to consolidate skill frameworks and tags; print the rename map as JSON and a preview, change nothing, and exit")
+	tidyTagsApply := flag.String("tidy-tags-apply", "", "apply a rename map file from -tidy-tags to skill rows and library files, and exit")
 	remindNow := flag.Bool("remind-now", false, "send the daily reminder now if anything is due, and exit")
 	flag.Parse()
 
@@ -114,9 +114,9 @@ func main() {
 		slog.Info("memory rebuilt from session notes")
 		return
 	}
-	if *retagSkills || *retagApply != "" {
-		if err := retag(ctx, store, claude, cfg.LibraryDir, *retagApply); err != nil {
-			fatal("retag failed", err)
+	if *tidyTags || *tidyTagsApply != "" {
+		if err := tidyTagsCLI(ctx, store, claude, cfg.LibraryDir, *tidyTagsApply); err != nil {
+			fatal("tidy tags failed", err)
 		}
 		return
 	}
@@ -196,10 +196,10 @@ func fatal(msg string, err error) {
 	os.Exit(1)
 }
 
-// retag proposes a rename map (mapPath empty) or applies one. The two steps are
+// tidyTagsCLI proposes a rename map (mapPath empty) or applies one. The two steps are
 // separate so the map can be reviewed and applied the same way to every copy of the library.
-func retag(ctx context.Context, store *database.Store, model imports.Structurer, libDir, mapPath string) error {
-	targets, err := authoring.RetagTargets(ctx, store, libDir)
+func tidyTagsCLI(ctx context.Context, store *database.Store, model imports.Structurer, libDir, mapPath string) error {
+	targets, err := authoring.TidyTargets(ctx, store, libDir)
 	if err != nil {
 		return err
 	}
@@ -223,7 +223,7 @@ func retag(ctx context.Context, store *database.Store, model imports.Structurer,
 			return fmt.Errorf("%s: %w", mapPath, err)
 		}
 	}
-	changes, err := authoring.Retag(ctx, store, targets, m, mapPath != "", os.Stderr)
+	changes, err := authoring.TidyTags(ctx, store, targets, m, mapPath != "", os.Stderr)
 	for _, ch := range changes {
 		fmt.Fprintln(os.Stderr, ch)
 	}

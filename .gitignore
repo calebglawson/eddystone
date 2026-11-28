@@ -3,6 +3,5 @@
 .env
 /data
 .idea/
-# pre-rename names, still on disk in older checkouts
+# pre-rename config name: it holds the database URL, so never commit it from an older checkout
 .eddy_config.json
-/eddy-api

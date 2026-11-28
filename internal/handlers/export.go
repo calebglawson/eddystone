@@ -40,19 +40,19 @@ type exportBook struct {
 // export is everything the user has put into Eddystone or Eddy wrote about them.
 // Left out: config and keys, book PDFs (titles only), usage logs, model thinking.
 type export struct {
-	ExportedAt          time.Time                     `json:"exported_at"`
-	Profile             database.Profile              `json:"profile"`
-	Memory              database.Memory               `json:"memory"`
-	People              []database.Person             `json:"people"`
-	Timeline            []database.TimelineEvent      `json:"timeline"`
-	Goals               []database.Goal               `json:"goals"`
-	Commitments         []database.Commitment         `json:"commitments"`
-	Sessions            []exportSession               `json:"sessions"`
-	InstrumentResponses []database.InstrumentResponse `json:"instrument_responses"`
-	MeasureChoices      map[string]bool               `json:"measure_choices"`
-	Documents           []exportDocument              `json:"documents"`
-	Skills              []database.SkillRow           `json:"skills"`
-	Books               []exportBook                  `json:"books"`
+	ExportedAt             time.Time                        `json:"exported_at"`
+	Profile                database.Profile                 `json:"profile"`
+	Memory                 database.Memory                  `json:"memory"`
+	People                 []database.Person                `json:"people"`
+	Timeline               []database.TimelineEvent         `json:"timeline"`
+	Goals                  []database.Goal                  `json:"goals"`
+	Commitments            []database.Commitment            `json:"commitments"`
+	Sessions               []exportSession                  `json:"sessions"`
+	QuestionnaireResponses []database.QuestionnaireResponse `json:"questionnaire_responses"`
+	QuestionnaireChoices   map[string]bool                  `json:"questionnaire_choices"`
+	Documents              []exportDocument                 `json:"documents"`
+	Skills                 []database.SkillRow              `json:"skills"`
+	Books                  []exportBook                     `json:"books"`
 }
 
 func (h *Handler) gatherExport(ctx context.Context) (export, error) {
@@ -77,10 +77,10 @@ func (h *Handler) gatherExport(ctx context.Context) (export, error) {
 	if e.Commitments, err = s.Commitments(ctx, 0); err != nil {
 		return e, err
 	}
-	if e.InstrumentResponses, err = s.InstrumentResponses(ctx); err != nil {
+	if e.QuestionnaireResponses, err = s.QuestionnaireResponses(ctx); err != nil {
 		return e, err
 	}
-	if e.MeasureChoices, err = s.MeasureChoices(ctx); err != nil {
+	if e.QuestionnaireChoices, err = s.MeasureChoices(ctx); err != nil {
 		return e, err
 	}
 	if e.Skills, err = s.Skills(ctx, ""); err != nil {

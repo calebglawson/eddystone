@@ -41,22 +41,22 @@ var retagSchema = func() map[string]any {
 	}
 }()
 
-// RetagTarget is one skill that can be rewritten: a library file or a database row.
-type RetagTarget struct {
+// TidyTarget is one skill that can be rewritten: a library file or a database row.
+type TidyTarget struct {
 	Skill library.Skill
 	Path  string             // set for a library file
 	Row   *database.SkillRow // set for a database row
 }
 
-// RetagTargets lists library files and draft or approved rows, skipping rows that don't parse.
-func RetagTargets(ctx context.Context, store *database.Store, libDir string) ([]RetagTarget, error) {
+// TidyTargets lists library files and draft or approved rows, skipping rows that don't parse.
+func TidyTargets(ctx context.Context, store *database.Store, libDir string) ([]TidyTarget, error) {
 	files, err := library.Load(libDir)
 	if err != nil {
 		return nil, err
 	}
-	var out []RetagTarget
+	var out []TidyTarget
 	for _, s := range files {
-		out = append(out, RetagTarget{Skill: s, Path: filepath.Join(libDir, s.Slug+".md")})
+		out = append(out, TidyTarget{Skill: s, Path: filepath.Join(libDir, s.Slug+".md")})
 	}
 	rows, err := store.Skills(ctx, "")
 	if err != nil {
@@ -70,7 +70,7 @@ func RetagTargets(ctx context.Context, store *database.Store, libDir string) ([]
 		if err != nil {
 			continue
 		}
-		out = append(out, RetagTarget{Skill: s, Row: &rows[i]})
+		out = append(out, TidyTarget{Skill: s, Row: &rows[i]})
 	}
 	return out, nil
 }
@@ -184,23 +184,23 @@ type TagChange struct {
 	where string // the file path, or db:<status>
 }
 
-// LiveTargets lists what the app can retag: every skill in the live library and every draft.
+// LiveTargets lists what the app can tidy: every skill in the live library and every draft.
 // A built-in skill without a row gets one when retagged, the same as editing it in the app,
 // so it can be restored to the shipped file.
-func LiveTargets(ctx context.Context, store *database.Store, lib *library.Library) ([]RetagTarget, error) {
+func LiveTargets(ctx context.Context, store *database.Store, lib *library.Library) ([]TidyTarget, error) {
 	rows, err := store.Skills(ctx, "")
 	if err != nil {
 		return nil, err
 	}
 	bySlug := map[string]*database.SkillRow{}
-	var out []RetagTarget
+	var out []TidyTarget
 	for i := range rows {
 		bySlug[rows[i].Slug] = &rows[i]
 		if rows[i].Status != "draft" {
 			continue
 		}
 		if s, err := library.Validate(rows[i].Markdown); err == nil {
-			out = append(out, RetagTarget{Skill: s, Row: &rows[i]})
+			out = append(out, TidyTarget{Skill: s, Row: &rows[i]})
 		}
 	}
 	for _, s := range lib.All() {
@@ -208,14 +208,14 @@ func LiveTargets(ctx context.Context, store *database.Store, lib *library.Librar
 		if row == nil || row.Status != "approved" {
 			row = &database.SkillRow{Slug: s.Slug, Status: "approved"}
 		}
-		out = append(out, RetagTarget{Skill: s, Row: row})
+		out = append(out, TidyTarget{Skill: s, Row: row})
 	}
 	return out, nil
 }
 
 // Retag returns every target the map changes and, with apply, saves it. Running it
 // again with the same map changes nothing. w gets notes about files it couldn't write.
-func Retag(ctx context.Context, store *database.Store, targets []RetagTarget, m TagMap, apply bool, w io.Writer) ([]TagChange, error) {
+func TidyTags(ctx context.Context, store *database.Store, targets []TidyTarget, m TagMap, apply bool, w io.Writer) ([]TagChange, error) {
 	changes := []TagChange{}
 	for _, t := range targets {
 		framework, tags := m.Apply(t.Skill)

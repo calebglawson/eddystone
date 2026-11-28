@@ -360,7 +360,7 @@ func TestGetMeasures(t *testing.T) {
 			ans[i] = total
 		}
 		res, _ := gad.Score(ans)
-		if _, err := store.SaveInstrumentResponse(ctx, "gad-7", ans, res); err != nil {
+		if _, err := store.SaveQuestionnaireResponse(ctx, "gad-7", ans, res); err != nil {
 			t.Fatal(err)
 		}
 	}

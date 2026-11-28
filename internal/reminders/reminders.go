@@ -60,7 +60,7 @@ type Daily struct {
 	At string
 }
 
-// Digest is what's due now: check-in names and how many commitments have reached their check-in date.
+// Digest is what's due now: check-in names and how many commitments are due.
 type Digest struct {
 	CheckIns    []string
 	Commitments int
@@ -75,11 +75,11 @@ func (d Digest) Text() (body, path string) {
 		parts = append(parts, fmt.Sprintf("%d check-in%s due (%s)", n, plural(n), strings.Join(d.CheckIns, ", ")))
 	}
 	if d.Commitments > 0 {
-		parts = append(parts, fmt.Sprintf("%d commitment%s to check in on", d.Commitments, plural(d.Commitments)))
+		parts = append(parts, fmt.Sprintf("%d commitment%s due", d.Commitments, plural(d.Commitments)))
 	}
 	path = "/trying"
 	if len(d.CheckIns) > 0 {
-		path = "/progress"
+		path = "/insights"
 	}
 	return strings.Join(parts, " · "), path
 }

@@ -54,13 +54,13 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/timeline", h.createTimeline)
 	r.PUT("/timeline/:id", h.updateTimeline)
 	r.DELETE("/timeline/:id", h.deleteTimeline)
-	r.GET("/instruments", h.listInstruments)
-	r.GET("/instruments/:code", h.getInstrument)
-	r.PUT("/instruments/:code/active", h.setInstrumentActive)
-	r.POST("/instruments/:code/responses", h.submitResponse)
-	r.GET("/instruments/:code/responses", h.listResponses)
-	r.POST("/instruments/:code/responses/:id/explain", h.explainResponse)
-	r.GET("/progress/patterns", h.patterns)
+	r.GET("/questionnaires", h.listQuestionnaires)
+	r.GET("/questionnaires/:code", h.getQuestionnaire)
+	r.PUT("/questionnaires/:code/active", h.setQuestionnaireActive)
+	r.POST("/questionnaires/:code/responses", h.submitResponse)
+	r.GET("/questionnaires/:code/responses", h.listResponses)
+	r.POST("/questionnaires/:code/responses/:id/explain", h.explainResponse)
+	r.GET("/insights/patterns", h.patterns)
 	r.GET("/voice/status", h.voiceStatus)
 	r.POST("/voice/warm", h.warmVoice)
 	r.POST("/transcribe", h.transcribe)
@@ -71,12 +71,12 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/library/overlaps", h.findOverlaps)
 	r.POST("/library/overlaps/:id/dismiss", h.dismissOverlap)
 	r.POST("/library/merge", h.mergeSkills)
-	r.POST("/library/retag/preview", h.previewRetag)
-	r.POST("/library/retag/apply", h.applyRetag)
+	r.POST("/library/tidy-tags/preview", h.previewTidyTags)
+	r.POST("/library/tidy-tags/apply", h.applyTidyTags)
 	r.GET("/library/:slug", h.getSkill)
 	r.PUT("/library/:slug", h.editSkill)
 	r.DELETE("/library/:slug", h.retireSkill)
-	r.DELETE("/library/:slug/edit", h.restoreSkill)
+	r.POST("/library/:slug/restore", h.restoreSkill)
 	r.GET("/sessions", h.listSessions)
 	r.GET("/sessions/search", h.searchSessions)
 	r.POST("/sessions", h.createSession)
@@ -108,7 +108,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/documents/speakers", h.transcriptSpeakers)
 	r.GET("/documents", h.listDocuments)
 	r.GET("/documents/:id", h.getDocument)
-	r.POST("/documents/:id/digest", h.redigestDocument)
+	r.POST("/documents/:id/summarize", h.resummarizeDocument)
 	r.DELETE("/documents/:id", h.deleteDocument)
 	r.POST("/recordings", h.createRecording)
 	r.POST("/recordings/:id/segments", h.addSegment)
@@ -117,7 +117,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/books", h.createBook)
 	r.POST("/books/:id/estimate", h.estimateBook)
 	r.POST("/books/:id/jobs", h.createDraftJob)
-	r.POST("/skill-jobs/:id/retry", h.retryDraftJob)
+	r.POST("/books/jobs/:id/retry", h.retryDraftJob)
 	r.GET("/skill-drafts", h.listDrafts)
 	r.PUT("/skill-drafts/:slug", h.saveDraft)
 	r.POST("/skill-drafts/:slug/approve", h.approveDraft)
@@ -283,9 +283,9 @@ func (h *Handler) deleteTimeline(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// --- instruments
+// --- questionnaires
 
-type instrumentSummary struct {
+type questionnaireSummary struct {
 	Code          string     `json:"code"`
 	Name          string     `json:"name"`
 	CadenceDays   int        `json:"cadence_days"`
@@ -293,7 +293,7 @@ type instrumentSummary struct {
 	// Active is whether the user does this questionnaire; one that is off is never due.
 	Active bool `json:"active"`
 	Due    bool `json:"due"`
-	// History is each past result's top-level scores, oldest first, for the Progress charts.
+	// History is each past result's top-level scores, oldest first, for the Insights charts.
 	History []scorePoint `json:"history"`
 }
 
@@ -302,7 +302,7 @@ type scorePoint struct {
 	Scores []instruments.Scored `json:"scores"`
 }
 
-func (h *Handler) listInstruments(c *gin.Context) {
+func (h *Handler) listQuestionnaires(c *gin.Context) {
 	history, err := h.Store.ScoreHistory(c)
 	if err != nil {
 		fail(c, err)
@@ -313,9 +313,9 @@ func (h *Handler) listInstruments(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	out := []instrumentSummary{}
+	out := []questionnaireSummary{}
 	for _, d := range h.Instruments.All() {
-		s := instrumentSummary{Code: d.Code, Name: d.Name, CadenceDays: d.CadenceDays, History: []scorePoint{}}
+		s := questionnaireSummary{Code: d.Code, Name: d.Name, CadenceDays: d.CadenceDays, History: []scorePoint{}}
 		for _, p := range history[d.Code] {
 			var r instruments.Result
 			if err := json.Unmarshal(p.Scores, &r); err != nil {
@@ -338,8 +338,8 @@ func (h *Handler) listInstruments(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-func (h *Handler) setInstrumentActive(c *gin.Context) {
-	d, ok := h.instrument(c)
+func (h *Handler) setQuestionnaireActive(c *gin.Context) {
+	d, ok := h.questionnaire(c)
 	if !ok {
 		return
 	}
@@ -361,22 +361,22 @@ func (h *Handler) setInstrumentActive(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-func (h *Handler) instrument(c *gin.Context) (*instruments.Definition, bool) {
+func (h *Handler) questionnaire(c *gin.Context) (*instruments.Definition, bool) {
 	d, ok := h.Instruments.Get(c.Param("code"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"error": "unknown instrument"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "unknown questionnaire"})
 	}
 	return d, ok
 }
 
-func (h *Handler) getInstrument(c *gin.Context) {
-	if d, ok := h.instrument(c); ok {
+func (h *Handler) getQuestionnaire(c *gin.Context) {
+	if d, ok := h.questionnaire(c); ok {
 		c.JSON(http.StatusOK, d.Public())
 	}
 }
 
 func (h *Handler) submitResponse(c *gin.Context) {
-	d, ok := h.instrument(c)
+	d, ok := h.questionnaire(c)
 	if !ok {
 		return
 	}
@@ -392,7 +392,7 @@ func (h *Handler) submitResponse(c *gin.Context) {
 		badRequest(c, err.Error())
 		return
 	}
-	out, err := h.Store.SaveInstrumentResponse(c, d.Code, in.Answers, res)
+	out, err := h.Store.SaveQuestionnaireResponse(c, d.Code, in.Answers, res)
 	if err != nil {
 		fail(c, err)
 		return
@@ -401,7 +401,7 @@ func (h *Handler) submitResponse(c *gin.Context) {
 }
 
 func (h *Handler) listResponses(c *gin.Context) {
-	d, ok := h.instrument(c)
+	d, ok := h.questionnaire(c)
 	if !ok {
 		return
 	}
@@ -415,7 +415,7 @@ func (h *Handler) listResponses(c *gin.Context) {
 
 // explainResponse has Claude write (or rewrite) a plain-language reading of one result.
 func (h *Handler) explainResponse(c *gin.Context) {
-	d, ok := h.instrument(c)
+	d, ok := h.questionnaire(c)
 	if !ok {
 		return
 	}

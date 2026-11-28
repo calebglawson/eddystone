@@ -169,7 +169,7 @@ func (h *Handler) getDocument(c *gin.Context) {
 	c.JSON(http.StatusOK, d)
 }
 
-func (h *Handler) redigestDocument(c *gin.Context) {
+func (h *Handler) resummarizeDocument(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
 		return

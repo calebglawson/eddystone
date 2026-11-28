@@ -1,5 +1,5 @@
 -- +goose Up
--- Who the user is (name, how it's said, pronouns) and what they call eddy.
+-- Who the user is (name, how it's said, pronouns) and what they call Eddy.
 ALTER TABLE profile
     ADD COLUMN name            text NOT NULL DEFAULT '',
     ADD COLUMN say_as          text NOT NULL DEFAULT '',

@@ -87,7 +87,7 @@ func (s *Service) tools() []Tool {
 				},
 				"required": []string{"code", "asked"},
 			},
-			Run: s.offer("measure"),
+			Run: s.offer("questionnaire"),
 		},
 		{
 			Name:        "read_person",
@@ -594,7 +594,7 @@ func (s *Service) offer(kind string) func(context.Context, int64, json.RawMessag
 			Asked bool   `json:"asked"`
 		}
 		_ = json.Unmarshal(input, &in)
-		if kind == "measure" {
+		if kind == "questionnaire" {
 			if s.instr == nil {
 				return "", errors.New("questionnaires are unavailable")
 			}

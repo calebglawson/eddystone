@@ -26,16 +26,16 @@ func (s *Store) SetExplanation(ctx context.Context, code string, id int64, md st
 }
 
 // Responses lists one instrument's results, oldest first, for charts.
-func (s *Store) Responses(ctx context.Context, code string) ([]InstrumentResponse, error) {
-	out := []InstrumentResponse{}
+func (s *Store) Responses(ctx context.Context, code string) ([]QuestionnaireResponse, error) {
+	out := []QuestionnaireResponse{}
 	err := SELECT(responseCols).FROM(tbl.InstrumentResponse).WHERE(tbl.InstrumentResponse.InstrumentCode.EQ(String(code))).
 		ORDER_BY(tbl.InstrumentResponse.CompletedAt.ASC()).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
 // LatestResponses returns up to n newest results for an instrument.
-func (s *Store) LatestResponses(ctx context.Context, code string, n int64) ([]InstrumentResponse, error) {
-	out := []InstrumentResponse{}
+func (s *Store) LatestResponses(ctx context.Context, code string, n int64) ([]QuestionnaireResponse, error) {
+	out := []QuestionnaireResponse{}
 	err := SELECT(responseCols).FROM(tbl.InstrumentResponse).WHERE(tbl.InstrumentResponse.InstrumentCode.EQ(String(code))).
 		ORDER_BY(tbl.InstrumentResponse.CompletedAt.DESC()).LIMIT(n).QueryContext(ctx, s.db, &out)
 	return out, err
