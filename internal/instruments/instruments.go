@@ -31,6 +31,17 @@ var defsFS embed.FS
 type Option struct {
 	Value int    `json:"value"`
 	Label string `json:"label"`
+	// Points is what the answer scores when it differs from Value, for forms that
+	// give several answers the same score (AQ-10: both "agree" answers score 1).
+	// Value stays unique so it can identify the answer. Server-side only.
+	Points *int `json:"points,omitempty" tstype:"-"`
+}
+
+func (o Option) points() int {
+	if o.Points != nil {
+		return *o.Points
+	}
+	return o.Value
 }
 
 type Scale struct {
@@ -41,9 +52,18 @@ type Scale struct {
 func (s Scale) bounds() (lo, hi int) {
 	lo, hi = math.MaxInt, math.MinInt
 	for _, o := range s.Options {
-		lo, hi = min(lo, o.Value), max(hi, o.Value)
+		lo, hi = min(lo, o.points()), max(hi, o.points())
 	}
 	return lo, hi
+}
+
+// public drops Points, which would reveal the keying.
+func (s Scale) public() Scale {
+	opts := make([]Option, len(s.Options))
+	for i, o := range s.Options {
+		opts[i] = Option{Value: o.Value, Label: o.Label}
+	}
+	return Scale{Code: s.Code, Options: opts}
 }
 
 type Item struct {
@@ -200,6 +220,13 @@ func Parse(data []byte) (*Definition, error) {
 		if len(s.Options) < 2 {
 			return nil, fmt.Errorf("scale %q needs at least two options", s.Code)
 		}
+		seen := map[int]bool{}
+		for _, o := range s.Options {
+			if seen[o.Value] {
+				return nil, fmt.Errorf("scale %q repeats value %d: give each answer its own value and use points for shared scores", s.Code, o.Value)
+			}
+			seen[o.Value] = true
+		}
 		scales[s.Code] = s
 	}
 	items := map[int]Item{}
@@ -349,6 +376,10 @@ func (d *Definition) Public() Public {
 	for i, it := range d.Items {
 		items[i] = PublicItem{ID: it.ID, Text: it.Text, Scale: it.Scale, Optional: it.Optional}
 	}
+	scales := make([]Scale, len(d.Scales))
+	for i, s := range d.Scales {
+		scales[i] = s.public()
+	}
 	if d.Shuffle {
 		h := fnv.New64a()
 		h.Write([]byte(d.Code))
@@ -357,7 +388,7 @@ func (d *Definition) Public() Public {
 	}
 	return Public{Code: d.Code, Name: d.Name, Citation: d.Citation, SourceURL: d.SourceURL, LicenseNote: d.LicenseNote,
 		Instructions: d.Instructions, Timeframe: d.Timeframe, Note: d.Note, About: d.About, OptionalPrompt: d.OptionalPrompt,
-		AllowSkip: d.AllowSkip, CadenceDays: d.CadenceDays, Scales: d.Scales, Items: items, Scores: d.publicScores()}
+		AllowSkip: d.AllowSkip, CadenceDays: d.CadenceDays, Scales: scales, Items: items, Scores: d.publicScores()}
 }
 
 func (d *Definition) publicScores() []PublicScore {
@@ -409,16 +440,18 @@ func (d *Definition) Score(answers map[int]int) (Result, error) {
 			return Result{}, fmt.Errorf("item %d is not answered", it.ID)
 		}
 		sc := d.scale(it)
-		if !slices.ContainsFunc(sc.Options, func(o Option) bool { return o.Value == a }) {
+		i := slices.IndexFunc(sc.Options, func(o Option) bool { return o.Value == a })
+		if i < 0 {
 			return Result{}, fmt.Errorf("answer %d is not an option for item %d", a, it.ID)
 		}
-		if lo, _ := sc.bounds(); it.Safety && a > lo {
+		p := sc.Options[i].points()
+		lo, hi := sc.bounds()
+		if it.Safety && p > lo {
 			res.SafetyConcern = true
 		}
-		v := float64(a)
+		v := float64(p)
 		if it.Reverse {
-			lo, hi := sc.bounds()
-			v = float64(lo + hi - a)
+			v = float64(lo + hi - p)
 		}
 		values[it.ID] = v
 	}

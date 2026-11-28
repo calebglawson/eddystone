@@ -156,7 +156,7 @@ The browser only allows the microphone over HTTPS or on localhost. With `whisper
 
 ## Your own files: `extra_library_dirs` and `extra_instruments_dir`
 
-Both are optional and unset by default. `extra_library_dirs` is a list of folders of skill files (same format as `library/skills`); `extra_instruments_dir` is a folder of questionnaire definitions (same format as `internal/instruments/defs`). They load at startup next to the bundled ones, with the same validation, and a duplicate slug or code stops startup. What you put there is your responsibility, including permission to use it.
+Both are optional and unset by default. `extra_library_dirs` is a list of folders of skill files (same format as `library/skills`); `extra_instruments_dir` is a folder of questionnaire definitions (same format as `internal/instruments/defs`). They load at startup next to the bundled ones, with the same validation, and a duplicate slug or code stops startup. In a questionnaire definition, an option's optional `points` sets what that answer scores when it differs from its `value`, for forms that give several answers the same score (AQ-10 counts both "agree" answers as 1); values must stay unique. What you put there is your responsibility, including permission to use it.
 
 ## Security
 

@@ -236,3 +236,30 @@ func TestLoadExtraDir(t *testing.T) {
 		t.Errorf("clash: err = %v", err)
 	}
 }
+
+// Answers keep unique values; points let several of them score the same, the way
+// AQ-10 and the ASRS screener count any "agree" or shaded box as 1. The respondent
+// never sees the points.
+func TestOptionPoints(t *testing.T) {
+	def := `{"code":"p","name":"P","citation":"c","source_url":"u","license_note":"l","cadence_days":0,
+	"scales":[{"code":"agree","options":[{"value":1,"label":"Definitely agree","points":1},{"value":2,"label":"Slightly agree","points":1},{"value":3,"label":"Slightly disagree","points":0},{"value":4,"label":"Definitely disagree","points":0}]}],
+	"items":[{"id":1,"text":"a","scale":"agree"},{"id":2,"text":"b","scale":"agree","reverse":true}],
+	"scores":[{"code":"t","name":"t","method":"sum","items":[1,2],"reference":{"cutoff":2,"cutoff_label":"both","citation":"c"}}]}`
+	d, err := Parse([]byte(def))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for answers, want := range map[[2]int]float64{{1, 4}: 2, {2, 3}: 2, {3, 1}: 0, {2, 2}: 1} {
+		got := score(t, d, map[int]int{1: answers[0], 2: answers[1]})["t"]
+		if got.Raw != want || got.Min != 0 || got.Max != 2 {
+			t.Errorf("answers %v: %+v, want raw %g in 0-2", answers, got, want)
+		}
+	}
+	if d.Public().Scales[0].Options[1].Points != nil {
+		t.Error("public scales expose points")
+	}
+	dup := strings.Replace(def, `{"value":2,`, `{"value":1,`, 1)
+	if _, err := Parse([]byte(dup)); err == nil || !strings.Contains(err.Error(), "repeats value") {
+		t.Errorf("duplicate value: err = %v", err)
+	}
+}
