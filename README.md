@@ -178,13 +178,13 @@ Both are optional and unset by default. `extra_library_dirs` is a list of folder
 
 You're responsible for securing your deployment. Eddystone holds what you write about your life, so treat it like a private journal. These suggestions come from the author's own setup; they're a starting point, not a guarantee.
 
-- Keep it on a private network: a VPN such as Tailscale or WireGuard, or your LAN. Don't port-forward it or put it on a public domain without a VPN in front.
-- Keep Caddy's basic auth in front of everything. Use a long random password and a long random `api_token` (`openssl rand -hex 32`). Never commit the config or `.env` files.
-- Use HTTPS, even on your LAN: recording needs a secure context, and transcripts are sensitive. Caddy's internal CA or Tailscale certificates both work.
-- Keep Whisper, TTS and Postgres bound to localhost, so only Caddy listens on the network. eddystone-api always binds 127.0.0.1.
-- Keep the Anthropic key in the config file only, with mode 600 and owned by the service user.
-- Encrypt backups at rest, or keep them on an encrypted disk, and test a restore.
-- Keep the OS, Postgres, Caddy and Eddystone up to date. Eddystone is not a HIPAA-covered service.
+1. Keep it on a private network: a VPN such as Tailscale or WireGuard, or your LAN. Don't port-forward it or put it on a public domain without a VPN in front.
+2. Keep Caddy's basic auth in front of everything. Use a long random password and a long random `api_token` (`openssl rand -hex 32`). Never commit the config or `.env` files.
+3. Use HTTPS, even on your LAN: recording needs a secure context, and transcripts are sensitive. Caddy's internal CA or Tailscale certificates both work.
+4. Keep Whisper, TTS and Postgres bound to localhost, so only Caddy listens on the network. eddystone-api always binds 127.0.0.1.
+5. Keep the Anthropic key in the config file only, with mode 600 and owned by the service user.
+6. Encrypt backups at rest, or keep them on an encrypted disk, and test a restore.
+7. Keep the OS, Postgres, Caddy and Eddystone up to date. Eddystone is not a HIPAA-covered service.
 
 ## Deploy (self-hosted, over VPN)
 
