@@ -108,7 +108,7 @@ Scores are for reflection. The bands and cutoffs are published reference points,
 
 Each definition also carries interpretation text shown with results: what the instrument measures, what each score and band means, and, where a published source exists, a cited `reference` (a cutoff and/or sample norms, used for an approximate percentile). Sourced references: PHQ-9 and GAD-7 cutoff of 10, AAQ-II around 24-28, CBI 50+ with Danish norms, ECR-R online-sample norms, ACE 4+. CompACT, DBT-WCCL and IPIP-NEO-120 have no references and say so. `Parse` rejects a reference without a citation. "Explain my results" on a result page has Claude write a plain-language reading from that text, your score history and your profile; it is stored with the response.
 
-The Progress page shows what's due and the results over time, plus patterns: your own ratings of skills you tried, recurring themes, and feelings from session notes. Claude reads scores only through the `get_measures` tool, and only when you ask about them.
+The Insights page has two tabs. Check-ins shows what's due and the results over time. Patterns shows feelings, the people and topics they were about, and recurring themes, all estimated from session notes. Your own ratings of skills you tried appear in the Library under the Tried filter. Claude reads scores only through the `get_measures` tool, and only when you ask about them.
 
 ## Models and effort
 
