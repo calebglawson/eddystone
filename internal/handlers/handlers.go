@@ -94,7 +94,6 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/goals", h.listGoals)
 	r.POST("/goals", h.createGoal)
 	r.PATCH("/goals/:id", h.patchGoal)
-	r.DELETE("/goals/:id", h.deleteGoal)
 	r.PUT("/profile/identity", h.putIdentity)
 	r.POST("/profile/reshape", h.reshapeAbout)
 	r.POST("/people/find", h.findPeople)

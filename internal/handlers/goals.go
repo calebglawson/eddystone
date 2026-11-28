@@ -119,18 +119,6 @@ func (h *Handler) patchGoal(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-func (h *Handler) deleteGoal(c *gin.Context) {
-	id, ok := idParam(c)
-	if !ok {
-		return
-	}
-	if err := h.Store.DeleteGoal(c, id); err != nil {
-		fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
-
 // --- profile suggestions
 
 func (h *Handler) listSuggestions(c *gin.Context) {
