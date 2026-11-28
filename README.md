@@ -4,6 +4,18 @@
 
 A self-hosted reflection app: talk through whatever you want to reflect on with Claude, including what comes up in your own therapy. It knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a small library of widely taught skills (NVC, DBT, ACT), suggests small commitments, and follows up on them later. Frontend: [`eddystone-ui`](https://github.com/calebglawson/eddystone-ui).
 
+## About this project
+
+Eddystone isn't a therapy app. It's a reflection journal I built for myself, and it's meant for personal use only.
+
+An AI coding agent wrote all of it, quickly, as a personal project. My goal was implementation speed. My standards for professional code are higher than what you'll find here.
+
+I believe tools like this belong in people's hands, which is why it's free for personal and other non-commercial use under the [PolyForm Noncommercial License](LICENSE).
+
+If you're in crisis, get professional help. In the US, call or text 988 (Suicide & Crisis Lifeline) or call 911. Elsewhere, call your local emergency number.
+
+You're responsible for deploying it securely. Don't expose it to the public internet; see [Security](#security).
+
 ## Quick start
 
 You need Docker, Go 1.27+, Node 20+, and an [Anthropic API key](https://console.anthropic.com/).
@@ -124,6 +136,18 @@ The browser only allows the microphone over HTTPS or on localhost. With `whisper
 ## Your own files: `extra_library_dirs` and `extra_instruments_dir`
 
 Both are optional and unset by default. `extra_library_dirs` is a list of folders of skill files (same format as `library/skills`); `extra_instruments_dir` is a folder of questionnaire definitions (same format as `internal/instruments/defs`). They load at startup next to the bundled ones, with the same validation, and a duplicate slug or code stops startup. What you put there is your responsibility, including permission to use it.
+
+## Security
+
+You're responsible for securing your deployment. Eddystone holds what you write about your life, so treat it like a private journal. These suggestions come from the author's own setup; they're a starting point, not a guarantee.
+
+- Keep it on a private network: a VPN such as Tailscale or WireGuard, or your LAN. Don't port-forward it or put it on a public domain without a VPN in front.
+- Keep Caddy's basic auth in front of everything. Use a long random password and a long random `api_token` (`openssl rand -hex 32`). Never commit the config or `.env` files.
+- Use HTTPS, even on your LAN: recording needs a secure context, and transcripts are sensitive. Caddy's internal CA or Tailscale certificates both work.
+- Keep Whisper, TTS and Postgres bound to localhost, so only Caddy listens on the network. eddystone-api always binds 127.0.0.1.
+- Keep the Anthropic key in the config file only, with mode 600 and owned by the service user.
+- Encrypt backups at rest, or keep them on an encrypted disk, and test a restore.
+- Keep the OS, Postgres, Caddy and Eddystone up to date. Eddystone is not a HIPAA-covered service.
 
 ## Deploy (self-hosted, over VPN)
 

@@ -10,7 +10,7 @@ Eddystone is a personal, educational software project: a self-reflection journal
 
 **Questionnaires are for reflection.** Scores, bands and cutoffs come from published sources and are shown for self-reflection only. They are not a diagnosis or a clinical assessment.
 
-**Your data.** Eddystone stores your data in your own database. To generate replies, summaries and skill drafts, it sends what's needed (your messages, notes, transcripts, profile, and pages of books you choose to draft from) to Anthropic's API under your own API key, under Anthropic's terms. Speech is transcribed by the Whisper server you run. Eddystone is not a HIPAA-covered service, and you are responsible for securing your server.
+**Your data.** Eddystone stores your data in your own database. To generate replies, summaries and skill drafts, it sends what's needed (your messages, notes, transcripts, profile, and pages of books you choose to draft from) to Anthropic's API under your own API key, under Anthropic's terms. Speech is transcribed by the Whisper server you run. Eddystone is not a HIPAA-covered service, and you are responsible for securing your server. The README's [Security](README.md#security) section has suggestions.
 
 **Recordings and transcripts.** Recording or transcribing a conversation without everyone's consent may be illegal where you or they are. Eddystone asks you to confirm consent each time; getting it is your responsibility.
 
