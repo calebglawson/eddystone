@@ -11,11 +11,13 @@ dev:
 
 .PHONY: types types-check
 TYGO := go run github.com/gzuidhof/tygo@v0.2.21
-# Writes the UI's API types (../eddystone-ui/src/api/generated) from the Go types; see tygo.yaml.
+# Writes the UI's API types (../eddystone-ui/src/api/generated) from the Go types (see
+# tygo.yaml), then the contract digest both sides compare at startup.
 types:
 	$(TYGO) generate
+	@scripts/contract.sh
 
 # Fails when the generated UI types are out of date with the Go types.
 types-check: types
-	@out="$$(git -C ../eddystone-ui status --porcelain -- src/api/generated)"; \
-		if [ -n "$$out" ]; then echo "$$out"; echo "UI types are stale: commit them in eddystone-ui"; exit 1; fi
+	@out="$$(git -C ../eddystone-ui status --porcelain -- src/api/generated; git status --porcelain -- internal/handlers/contract.go)"; \
+		if [ -n "$$out" ]; then echo "$$out"; echo "Generated types are stale: commit them (UI types in eddystone-ui, contract.go here)"; exit 1; fi

@@ -8,6 +8,13 @@ cd "$(dirname "$0")/.."
 ROOT=$PWD
 UI="$ROOT/../eddystone-ui"
 UI_REPO=${EDDYSTONE_UI_REPO:-https://github.com/calebglawson/eddystone-ui.git}
+# The UI release that matches this checkout: UI_VERSION on a release tag, main otherwise.
+# Override with EDDYSTONE_UI_REF.
+if git describe --tags --exact-match >/dev/null 2>&1; then
+  UI_REF=${EDDYSTONE_UI_REF:-$(cat UI_VERSION)}
+else
+  UI_REF=${EDDYSTONE_UI_REF:-main}
+fi
 CONFIG=.eddystone_config.json
 VOICE=0
 for arg in "$@"; do
@@ -68,6 +75,8 @@ if [[ -d $UI/.git ]]; then
   echo "found $UI"
 else
   git clone "$UI_REPO" "$UI"
+  git -C "$UI" checkout -q "$UI_REF"
+  echo "eddystone-ui at $UI_REF"
 fi
 env_set "$UI/.env.local" EDDYSTONE_DEV_API_TOKEN "$TOKEN"
 chmod 600 "$UI/.env.local"

@@ -23,6 +23,7 @@ You need Docker, Go 1.27+, Node 20+, and an [Anthropic API key](https://console.
 ```sh
 git clone https://github.com/calebglawson/eddystone.git
 cd eddystone
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"   # the latest release; skip this to run main
 scripts/setup.sh            # writes .eddystone_config.json, starts Postgres, clones and installs eddystone-ui next to this repo
 # put your key in .eddystone_config.json ("anthropic_api_key"), or export ANTHROPIC_API_KEY
 make dev                    # runs the API on 127.0.0.1:8090
@@ -31,9 +32,21 @@ cd ../eddystone-ui && npm run dev   # in a second terminal; open http://localhos
 
 `scripts/setup.sh --voice` also sets up dictation and spoken replies (see [Voice](#voice)). Re-running setup is safe: it keeps what's already there.
 
+Setup clones `eddystone-ui` at the release this checkout names in `UI_VERSION`, or at `main` when this repo is on `main`.
+
 **With Claude Code or Cursor:** open this repo and ask the agent to set it up. [AGENTS.md](AGENTS.md) has the steps it follows.
 
 **Try it in containers only:** `docker compose --profile full up --build` serves the whole app at https://localhost:8443 (accept the local certificate). Put your key in `ANTHROPIC_API_KEY` first.
+
+## Updating
+
+The API and the UI are separate repos, released together under the same version tag. Keep both on the same release:
+
+```sh
+scripts/update.sh           # both repos to the latest release; or: scripts/update.sh v0.1.0
+```
+
+Then rebuild and restart both (the API applies any new migrations when it starts). `scripts/update.sh main` moves both to the latest development commits instead, with no compatibility promise. If the UI and API don't match, the UI shows a banner saying so: at startup it compares the API contract it was built with against the one `/api/app` reports.
 
 ## Run by hand
 
@@ -55,6 +68,12 @@ EDDYSTONE_TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5434/eddys
 ```
 
 Tests that need Postgres skip when `EDDYSTONE_TEST_DATABASE_URL` is unset.
+
+## Releasing
+
+1. Run `make types-check` and commit any generated files (UI types in eddystone-ui, `internal/handlers/contract.go` here).
+2. Pick the version (`vMAJOR.MINOR.PATCH`; while it's 0.x, bump MINOR when the API changes) and write it to `UI_VERSION`; commit.
+3. Tag both repos with the same version and push the tags: `git tag -a v0.2.0 -m v0.2.0 && git push origin main v0.2.0`, here and in `../eddystone-ui`.
 
 ## Schema changes
 
@@ -100,7 +119,7 @@ The Goals page holds longer-term goals; active ones go into each session's conte
 
 **Safety.** On by default. The system prompt tells Claude to respond to risk signals with care and to share crisis resources, and memory keeps an Attention section. A PHQ-9 answer above "not at all" on its self-harm question shows crisis resources on the result and flags it to Claude. The resources default to the US (988, 911); outside the US set `crisis_resources` in the config to your local lines. The app also shows a "Not medical care · Crisis help" link on every page and asks you to accept the notice in [DISCLAIMER.md](DISCLAIMER.md) before first use. Safety can't be turned off.
 
-## Measures and progress
+## Questionnaires and insights
 
 Validated questionnaires live in `internal/instruments/defs/*.json`: exact published items, keying, scoring method and published cutoffs, each with its citation, source URL and terms of use. They are validated at startup. Included: PHQ-9, GAD-7, WHO-5, Copenhagen Burnout Inventory, AAQ-II, CompACT, ECR-R, DBT Ways of Coping Checklist, Self-Compassion Scale short form, Adult Rejection Sensitivity Questionnaire, ACE (once, on the Profile page) and the IPIP-NEO-120 Big Five. Each one's own terms apply, not this repo's license; several allow only non-commercial use and are marked `"noncommercial": true`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which also lists questionnaires left out because their terms of use couldn't be confirmed. To use your own definitions, put them in a folder and set `extra_instruments_dir`.
 

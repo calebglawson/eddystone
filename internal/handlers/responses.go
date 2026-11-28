@@ -16,6 +16,8 @@ type AppInfo struct {
 	NoticeVersion   string `json:"notice_version"`
 	Acknowledged    bool   `json:"acknowledged"`
 	CrisisResources string `json:"crisis_resources"`
+	// APIContract identifies the API's JSON types; see contract.go.
+	APIContract string `json:"api_contract"`
 }
 
 // SessionDetail is a session with everything shown on its page.
