@@ -106,11 +106,7 @@ func main() {
 	}
 	sessions := assistant.NewService(store, lib, reg, claude)
 	sessions.Window = claude.Window()
-	if cfg.SafetyPrompt {
-		sessions.Crisis = cfg.CrisisResources
-	} else {
-		slog.Warn("safety prompting disabled", "env", "EDDY_SAFETY_PROMPT=off")
-	}
+	sessions.Crisis = cfg.CrisisResources
 	if *backfillMemory {
 		if err := sessions.BackfillMemory(ctx); err != nil {
 			fatal("memory backfill failed", err)
@@ -160,7 +156,6 @@ func main() {
 		Voice:        voice,
 		UsageLog:     claude.Debug,
 		Crisis:       cfg.CrisisResources,
-		SafetyPrompt: cfg.SafetyPrompt,
 	}
 
 	if cfg.NtfyURL != "" && cfg.NtfyTopic != "" {

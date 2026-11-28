@@ -14,17 +14,17 @@ func TestBuildSystemMemorySafetyVoice(t *testing.T) {
 	c := Context{Memory: "## Active topics\n- the move", Voice: true, Today: time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)}
 	on := BuildSystem("lib", c, "Call 988.")
 	if !strings.Contains(on[0].Text, "988") {
-		t.Error("safety section missing with safety on")
+		t.Error("safety section missing")
 	}
 	if !strings.Contains(on[3].Text, "<client_memory>\n## Active topics\n- the move\n</client_memory>") || !strings.Contains(on[3].Text, "read aloud") {
 		t.Errorf("last block = %s", on[3].Text)
 	}
-	off := BuildSystem("lib", Context{}, "")
-	if strings.Contains(off[0].Text, "988") || strings.Contains(off[3].Text, "read aloud") {
-		t.Error("safety or voice text present when off")
+	off := BuildSystem("lib", Context{}, "Call 988.")
+	if strings.Contains(off[3].Text, "read aloud") {
+		t.Error("voice text present when off")
 	}
-	if !strings.Contains(memoryRules(true), "## Attention") || strings.Contains(memoryRules(false), "Attention") {
-		t.Error("Attention heading should follow the safety setting")
+	if !strings.Contains(memoryRules(), "## Attention") {
+		t.Error("memory rules lack the Attention heading")
 	}
 }
 

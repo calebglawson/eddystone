@@ -34,9 +34,8 @@ type Handler struct {
 	Voice        Voice
 	// UsageLog is set when debug_usage is on.
 	UsageLog *assistant.UsageLog
-	// Crisis is the crisis-resources text the app shows; SafetyPrompt says whether chat uses it too.
-	Crisis       string
-	SafetyPrompt bool
+	// Crisis is the crisis-resources text the app shows.
+	Crisis string
 
 	runs  runs
 	notes noteJobs

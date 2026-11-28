@@ -18,14 +18,12 @@ var memorySchema = map[string]any{
 
 // memoryRules says what the memory holds. It keeps out what the profile,
 // timeline, goals and commitments already carry, so nothing is tracked twice.
-func memoryRules(safety bool) string {
+func memoryRules() string {
 	headings := "## Recurring patterns (how situations tend to play out for them)\n" +
 		"## Active topics (what is live right now)\n" +
 		"## Insights and shifts (what has landed or changed, with dates)\n" +
-		"## Open threads (unfinished things worth returning to; not commitments)\n"
-	if safety {
-		headings += "## Attention (only genuine risk signals: self-harm, harm to others, being in danger; dated; remove once resolved)\n"
-	}
+		"## Open threads (unfinished things worth returning to; not commitments)\n" +
+		"## Attention (only genuine risk signals: self-harm, harm to others, being in danger; dated; remove once resolved)\n"
 	return "Write the client memory in full, as Markdown with these headings in this order (leave out a heading with nothing under it):\n" + headings + `
 Rules:
 - Short bullets, at most about 120 lines in all.
@@ -61,7 +59,7 @@ func (s *Service) UpdateMemory(ctx context.Context, sessionID int64) error {
 		return err
 	}
 	prompt := "[Session ended] The session note just written:\n<session_note>\n" + note.SummaryMd + "\n</session_note>\n\n" +
-		"Update client_memory with what this session added or changed. " + memoryRules(s.Crisis != "")
+		"Update client_memory with what this session added or changed. " + memoryRules()
 	return s.writeMemory(ctx, req, prompt, sessionID)
 }
 
@@ -88,7 +86,7 @@ func (s *Service) BackfillMemory(ctx context.Context) error {
 		fmt.Fprintf(&b, "## %s: %s\n%s\n\n", n.StartedAt.Format("2006-01-02"), n.Title, n.SummaryMd)
 	}
 	b.WriteString("</all_session_notes>\n\nBuild client_memory from scratch from these notes, replacing whatever it holds now, weighting recent sessions when things have changed. ")
-	b.WriteString(memoryRules(s.Crisis != ""))
+	b.WriteString(memoryRules())
 	return s.writeMemory(ctx, req, b.String(), notes[len(notes)-1].Session.ID)
 }
 

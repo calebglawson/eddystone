@@ -74,7 +74,7 @@ type Service struct {
 	now   func() time.Time
 	locks sync.Map // session id -> *sync.Mutex
 	memMu sync.Mutex
-	// Crisis is the crisis-resources text for the safety prompt; empty turns safety prompting off.
+	// Crisis is the crisis-resources text the safety prompt tells Claude to share.
 	Crisis string
 	// Window is the model's context window in tokens (DefaultWindow when unset).
 	Window   int64

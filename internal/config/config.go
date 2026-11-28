@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 )
 
 const DefaultPath = ".eddy_config.json"
@@ -38,9 +37,6 @@ type Config struct {
 	WhisperURL string `json:"whisper_url"`
 	TTSURL     string `json:"tts_url"`
 	TTSVoice   string `json:"tts_voice"`
-	// SafetyPrompt adds crisis guidance to the system prompt. On unless the
-	// environment sets EDDY_SAFETY_PROMPT=off.
-	SafetyPrompt bool `json:"-"`
 	// DebugUsage keeps the last model calls in memory with what filled their
 	// context, served at /api/debug/usage. Off by default.
 	DebugUsage bool `json:"debug_usage"`
@@ -112,6 +108,5 @@ func Load(path string) (*Config, error) {
 	if c.DataDir == "" {
 		c.DataDir = "data"
 	}
-	c.SafetyPrompt = !strings.EqualFold(strings.TrimSpace(os.Getenv("EDDY_SAFETY_PROMPT")), "off")
 	return &c, nil
 }

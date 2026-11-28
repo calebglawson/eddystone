@@ -86,7 +86,7 @@ The Goals page holds longer-term goals; active ones go into each session's conte
 
 **Greeting.** A new session opens with eddy inviting you to bring whatever you want. It may offer one open thread as an option, and follows whatever you bring instead. A session with only a greeting can't be ended and gets no note.
 
-**Safety.** On by default. The system prompt tells Claude to respond to risk signals with care and to share crisis resources, and memory keeps an Attention section. A PHQ-9 answer above "not at all" on its self-harm question shows crisis resources on the result and flags it to Claude. The resources default to the US (988, 911); outside the US set `crisis_resources` in the config to your local lines. The app also shows a "Not medical care · Crisis help" link on every page and asks you to accept the notice in [DISCLAIMER.md](DISCLAIMER.md) before first use. Setting `EDDY_SAFETY_PROMPT=off` in the service environment removes the prompt text and the Attention section; startup logs a warning when it is off.
+**Safety.** On by default. The system prompt tells Claude to respond to risk signals with care and to share crisis resources, and memory keeps an Attention section. A PHQ-9 answer above "not at all" on its self-harm question shows crisis resources on the result and flags it to Claude. The resources default to the US (988, 911); outside the US set `crisis_resources` in the config to your local lines. The app also shows a "Not medical care · Crisis help" link on every page and asks you to accept the notice in [DISCLAIMER.md](DISCLAIMER.md) before first use. Safety can't be turned off.
 
 ## Measures and progress
 

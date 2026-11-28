@@ -21,7 +21,6 @@ func (h *Handler) getApp(c *gin.Context) {
 		"notice_version":   NoticeVersion,
 		"acknowledged":     acknowledged,
 		"crisis_resources": h.Crisis,
-		"safety_prompt":    h.SafetyPrompt,
 	})
 }
 

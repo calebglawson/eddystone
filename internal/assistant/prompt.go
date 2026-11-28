@@ -90,8 +90,8 @@ type Context struct {
 // BuildSystem orders blocks from most to least stable so prompt caching hits:
 // role and library change only on deploy, the profile only when edited, and the
 // last block per session.
-// BuildSystem assembles the system prompt. A non-empty crisis adds the safety
-// instructions with those resources; empty leaves them out.
+// BuildSystem assembles the system prompt. The safety instructions are always
+// included, naming crisis as the resources to share.
 func BuildSystem(library string, c Context, crisis string) []SystemBlock {
 	name := cmp.Or(c.Profile.AssistantName, "eddy")
 	role := strings.ReplaceAll(rolePrompt, "{{NAME}}", name)
@@ -101,9 +101,7 @@ func BuildSystem(library string, c Context, crisis string) []SystemBlock {
 	if c.Setup {
 		role += setupPrompt
 	}
-	if crisis != "" {
-		role += strings.ReplaceAll(safetyPrompt, "{{CRISIS}}", crisis)
-	}
+	role += strings.ReplaceAll(safetyPrompt, "{{CRISIS}}", crisis)
 	return []SystemBlock{
 		{Text: role, Label: "instructions"},
 		{Text: "<skill_index>\n" + library + "</skill_index>", Cache: true, LongCache: true, Label: "skill index"},
