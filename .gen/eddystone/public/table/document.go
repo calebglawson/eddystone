@@ -30,6 +30,7 @@ type documentTable struct {
 	CreatedAt          postgres.ColumnTimestampz
 	OtherLabel         postgres.ColumnString
 	ConsentConfirmedAt postgres.ColumnTimestampz
+	Media              postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -84,9 +85,10 @@ func newDocumentTableImpl(schemaName, tableName, alias string) documentTable {
 		CreatedAtColumn          = postgres.TimestampzColumn("created_at")
 		OtherLabelColumn         = postgres.StringColumn("other_label")
 		ConsentConfirmedAtColumn = postgres.TimestampzColumn("consent_confirmed_at")
-		allColumns               = postgres.ColumnList{IDColumn, KindColumn, TitleColumn, OccurredOnColumn, FilenameColumn, ContentColumn, SelfLabelColumn, StatusColumn, ErrorColumn, DigestColumn, CreatedAtColumn, OtherLabelColumn, ConsentConfirmedAtColumn}
-		mutableColumns           = postgres.ColumnList{KindColumn, TitleColumn, OccurredOnColumn, FilenameColumn, ContentColumn, SelfLabelColumn, StatusColumn, ErrorColumn, DigestColumn, CreatedAtColumn, OtherLabelColumn, ConsentConfirmedAtColumn}
-		defaultColumns           = postgres.ColumnList{IDColumn, StatusColumn, CreatedAtColumn}
+		MediaColumn              = postgres.StringColumn("media")
+		allColumns               = postgres.ColumnList{IDColumn, KindColumn, TitleColumn, OccurredOnColumn, FilenameColumn, ContentColumn, SelfLabelColumn, StatusColumn, ErrorColumn, DigestColumn, CreatedAtColumn, OtherLabelColumn, ConsentConfirmedAtColumn, MediaColumn}
+		mutableColumns           = postgres.ColumnList{KindColumn, TitleColumn, OccurredOnColumn, FilenameColumn, ContentColumn, SelfLabelColumn, StatusColumn, ErrorColumn, DigestColumn, CreatedAtColumn, OtherLabelColumn, ConsentConfirmedAtColumn, MediaColumn}
+		defaultColumns           = postgres.ColumnList{IDColumn, StatusColumn, CreatedAtColumn, MediaColumn}
 	)
 
 	return documentTable{
@@ -106,6 +108,7 @@ func newDocumentTableImpl(schemaName, tableName, alias string) documentTable {
 		CreatedAt:          CreatedAtColumn,
 		OtherLabel:         OtherLabelColumn,
 		ConsentConfirmedAt: ConsentConfirmedAtColumn,
+		Media:              MediaColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

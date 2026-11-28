@@ -297,7 +297,7 @@ func (h *Handler) listQuestionnaires(c *gin.Context) {
 	}
 	out := []QuestionnaireSummary{}
 	for _, d := range h.Instruments.All() {
-		s := QuestionnaireSummary{Code: d.Code, Name: d.Name, CadenceDays: d.CadenceDays, History: []ScorePoint{}}
+		s := QuestionnaireSummary{Code: d.Code, Name: d.Name, CadenceDays: d.CadenceDays, About: d.About, ItemCount: len(d.Items), History: []ScorePoint{}}
 		for _, p := range history[d.Code] {
 			top := []instruments.Scored{}
 			for _, sc := range p.Scores.Scores {
@@ -538,6 +538,11 @@ func (h *Handler) getSession(c *gin.Context) {
 	}
 	notePending, noteError := h.notes.status(id)
 	out := SessionDetail{NotePending: notePending, NoteError: noteError, Session: s, Messages: visible, Note: note, Commitments: commitments, Goals: goals, Suggestions: suggestions, Offers: offers}
+	if s.DocumentID != nil {
+		if d, err := h.Store.Document(c, *s.DocumentID); err == nil {
+			out.Debrief = &DebriefRef{ID: d.ID, Title: d.Title, Kind: d.Kind}
+		}
+	}
 	if h.Assistant != nil {
 		if use, ok := h.Assistant.Context(id); ok {
 			out.Context = &use

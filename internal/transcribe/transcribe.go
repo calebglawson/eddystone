@@ -16,6 +16,7 @@ import (
 const (
 	DictationPrompt    = "Therapy reflection: DBT, ACT, NVC, DEAR MAN, TIPP, mindfulness, burnout."
 	ConversationPrompt = "A therapy session between a client and their therapist, talking about feelings, relationships, family, work and coping skills."
+	VoiceNotePrompt    = "A casual voice message sent in a chat between friends, family or a partner."
 )
 
 type Client interface {
@@ -31,7 +32,12 @@ type Whisper struct {
 // NewWhisper allows 90 s per request, which covers a cold start of the
 // on-demand container.
 func NewWhisper(url string) *Whisper {
-	return &Whisper{URL: strings.TrimRight(url, "/"), HTTP: &http.Client{Timeout: 90 * time.Second}}
+	return NewWhisperTimeout(url, 90*time.Second)
+}
+
+// NewWhisperTimeout is NewWhisper with a different limit per request, for long audio.
+func NewWhisperTimeout(url string, timeout time.Duration) *Whisper {
+	return &Whisper{URL: strings.TrimRight(url, "/"), HTTP: &http.Client{Timeout: timeout}}
 }
 
 // Transcribe streams the WAV to whisper-server's /inference without buffering it to disk.

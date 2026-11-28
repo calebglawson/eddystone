@@ -24,13 +24,20 @@ type Document struct {
 	Error      *string        `alias:"document.error" json:"error"`
 	Digest     *Digest        `alias:"document.digest" json:"digest"`
 	OtherLabel *string        `alias:"document.other_label" json:"other_label"`
-	// ConsentConfirmedAt is when the user confirmed everyone agreed to be recorded (transcripts only).
+	// ConsentConfirmedAt is when the user confirmed everyone agreed to be recorded (transcripts),
+	// or that they took part (conversations).
 	ConsentConfirmedAt *time.Time `alias:"document.consent_confirmed_at" json:"consent_confirmed_at"`
 	CreatedAt          time.Time  `alias:"document.created_at" json:"created_at"`
+	// UntranscribedAudio counts a conversation's voice messages and audio that couldn't be transcribed.
+	UntranscribedAudio int `alias:"document.untranscribed_audio" json:"untranscribed_audio"`
 }
 
 var documentCols = ColumnList{tbl.Document.ID, tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.Filename,
 	tbl.Document.SelfLabel, tbl.Document.Status, tbl.Document.Error, tbl.Document.Digest, tbl.Document.OtherLabel, tbl.Document.ConsentConfirmedAt, tbl.Document.CreatedAt}
+
+// documentView adds what's derived from the document's media to its columns.
+var documentView = ProjectionList{documentCols,
+	RawInt(`(SELECT count(*) FROM jsonb_each(document.media) m WHERE m.value->>'kind' = 'audio' AND m.value->>'text' = '')`).AS("document.untranscribed_audio")}
 
 type NewDocument struct {
 	Kind       string
@@ -53,14 +60,14 @@ func (s *Store) CreateDocument(ctx context.Context, d NewDocument) (Document, er
 
 func (s *Store) Documents(ctx context.Context) ([]Document, error) {
 	out := []Document{}
-	err := SELECT(documentCols).FROM(tbl.Document).
+	err := SELECT(documentView).FROM(tbl.Document).
 		ORDER_BY(tbl.Document.OccurredOn.DESC().NULLS_LAST(), tbl.Document.ID.DESC()).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
 func (s *Store) Document(ctx context.Context, id int64) (Document, error) {
 	var out Document
-	err := SELECT(documentCols).FROM(tbl.Document).WHERE(tbl.Document.ID.EQ(Int64(id))).QueryContext(ctx, s.db, &out)
+	err := SELECT(documentView).FROM(tbl.Document).WHERE(tbl.Document.ID.EQ(Int64(id))).QueryContext(ctx, s.db, &out)
 	return out, notFound(err)
 }
 
@@ -198,7 +205,7 @@ func (s *Store) DocumentIndex(ctx context.Context) ([]DocumentIndexEntry, error)
 }
 
 type SearchHit struct {
-	Source       string // transcript | personal_note | session
+	Source       string // transcript | personal_note | conversation | session
 	RefID        int64
 	Title        string
 	Date         *time.Time
@@ -242,7 +249,7 @@ func (s *Store) SearchSessions(ctx context.Context, query string, limit int) ([]
 }
 
 type SearchSources struct {
-	Transcripts, Notes, Sessions bool
+	Transcripts, Notes, Sessions, Conversations bool
 }
 
 // SearchHistory ranks full-text matches across imported chunks, session notes
@@ -253,7 +260,7 @@ func (s *Store) SearchHistory(ctx context.Context, query string, src SearchSourc
 		SELECT * FROM (
 			SELECT d.kind, d.id, d.title, d.occurred_on, c.speaker, c.start_seconds, c.text, ts_rank(c.tsv, q.q) AS rank
 			FROM document_chunk c JOIN document d ON d.id = c.document_id, q
-			WHERE c.tsv @@ q.q AND ((d.kind = 'transcript' AND $2) OR (d.kind = 'personal_note' AND $3))
+			WHERE c.tsv @@ q.q AND ((d.kind = 'transcript' AND $2) OR (d.kind = 'personal_note' AND $3) OR (d.kind = 'conversation' AND $7))
 			UNION ALL
 			SELECT 'session', s.id, s.title, s.started_at::date, NULL, NULL, n.summary_md, ts_rank(n.tsv, q.q)
 			FROM session_note n JOIN session s ON s.id = n.session_id, q
@@ -263,7 +270,7 @@ func (s *Store) SearchHistory(ctx context.Context, query string, src SearchSourc
 			FROM message m JOIN session s ON s.id = m.session_id, q
 			WHERE $4 AND m.role = 'user' AND m.tsv @@ q.q AND s.id <> $5
 		) hits ORDER BY rank DESC LIMIT $6`,
-		query, src.Transcripts, src.Notes, src.Sessions, excludeSession, limit)
+		query, src.Transcripts, src.Notes, src.Sessions, excludeSession, limit, src.Conversations)
 	if err != nil {
 		return nil, err
 	}

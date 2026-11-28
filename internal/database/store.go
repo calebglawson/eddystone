@@ -70,6 +70,8 @@ type Session struct {
 	StartedAt time.Time   `alias:"session.started_at" json:"started_at"`
 	EndedAt   *time.Time  `alias:"session.ended_at" json:"ended_at"`
 	Kind      SessionKind `alias:"session.kind" json:"kind"` // regular | setup
+	// DocumentID is the transcript or conversation this session debriefs, if any.
+	DocumentID *int64 `alias:"session.document_id" json:"document_id"`
 }
 
 type Message struct {
@@ -207,7 +209,7 @@ func (s *Store) LatestQuestionnaireResponse(ctx context.Context, code string) (*
 
 // --- sessions & messages
 
-var sessionCols = ColumnList{tbl.Session.ID, tbl.Session.Title, tbl.Session.StartedAt, tbl.Session.EndedAt, tbl.Session.Kind}
+var sessionCols = ColumnList{tbl.Session.ID, tbl.Session.Title, tbl.Session.StartedAt, tbl.Session.EndedAt, tbl.Session.Kind, tbl.Session.DocumentID}
 
 func (s *Store) CreateSession(ctx context.Context) (Session, error) {
 	return s.CreateSessionOfKind(ctx, "regular")

@@ -1,5 +1,5 @@
-// Package imports turns uploaded therapy transcripts and notes into searchable
-// chunks and a one-time digest.
+// Package imports turns uploaded therapy transcripts, chat exports and notes into
+// searchable chunks and a one-time digest.
 package imports
 
 import (
@@ -11,16 +11,20 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+
+	"eddystone/internal/database"
 )
 
 // Turn is one speaker's uninterrupted speech.
 type Turn struct {
 	Speaker string
-	Start   *int // seconds from the start of the recording, when known
+	Start   *int       // seconds from the start of the recording, when known
+	At      *time.Time // when a chat message was sent (wall-clock time, no zone)
 	Text    string
 }
 
-var ErrNoSpeakers = errors.New("no speaker labels found; use captions with speaker names (.vtt), a Vibe export with speakers (.json), or lines like \"Name: what they said\"")
+var ErrNoSpeakers = errors.New("no speaker labels found; use captions with speaker names (.vtt), a Vibe export with speakers (.json), a chat export (.json), or lines like \"Name: what they said\"")
 
 var (
 	colonTurn  = regexp.MustCompile(`^([A-Z][\w .'-]{0,30}):\s+(.*)$`)
@@ -33,14 +37,23 @@ var (
 	vttTag     = regexp.MustCompile(`</?[^>]+>`)
 )
 
-// ParseTranscript reads a Vibe export (.json, or text/Markdown blocks), a WebVTT
-// caption file with speaker names (Zoom, Teams, Google Meet), or plain "Name: text"
-// lines. Vibe formats follow thewh1teagle/vibe desktop/src/lib/transcript-export.ts.
+// ParseTranscript reads a Vibe export (.json, or text/Markdown blocks), a chat export
+// (.json), a WebVTT caption file with speaker names (Zoom, Teams, Google Meet), or plain
+// "Name: text" lines. Vibe formats follow thewh1teagle/vibe desktop/src/lib/transcript-export.ts.
+// A chat export's media shows as bare placeholders; ParseTranscriptWithMedia fills them in.
 func ParseTranscript(filename, content string) ([]Turn, error) {
+	return ParseTranscriptWithMedia(filename, content, nil)
+}
+
+// ParseTranscriptWithMedia is ParseTranscript with a chat export's media descriptions
+// and transcripts, by path.
+func ParseTranscriptWithMedia(filename, content string, media map[string]database.MediaText) ([]Turn, error) {
 	content = strings.ReplaceAll(content, "\r\n", "\n")
 	var turns []Turn
 	var err error
-	if strings.EqualFold(filepath.Ext(filename), ".json") {
+	if strings.EqualFold(filepath.Ext(filename), ".json") && IsChatExport(content) {
+		return parseChat(content, media)
+	} else if strings.EqualFold(filepath.Ext(filename), ".json") {
 		turns, err = parseVibeJSON(content)
 	} else if strings.EqualFold(filepath.Ext(filename), ".vtt") || strings.HasPrefix(strings.TrimPrefix(content, "\ufeff"), "WEBVTT") {
 		turns = parseVTT(content)

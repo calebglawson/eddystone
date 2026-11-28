@@ -29,10 +29,18 @@ type SessionDetail struct {
 	Goals       []database.Goal              `json:"goals"`
 	Suggestions []database.ProfileSuggestion `json:"suggestions"`
 	Offers      []database.Offer             `json:"offers"`
+	// Debrief is the transcript or conversation the session talks through, if any.
+	Debrief *DebriefRef `json:"debrief"`
 	// Context is the latest context size; null until a reply since the API started.
 	Context     *assistant.ContextUse `json:"context"`
 	NotePending bool                  `json:"note_pending"`
 	NoteError   string                `json:"note_error"`
+}
+
+type DebriefRef struct {
+	ID    int64                 `json:"id"`
+	Title string                `json:"title"`
+	Kind  database.DocumentKind `json:"kind"`
 }
 
 type DiscardResult struct {
@@ -102,6 +110,9 @@ type QuestionnaireSummary struct {
 	Name          string     `json:"name"`
 	CadenceDays   int        `json:"cadence_days"`
 	LastCompleted *time.Time `json:"last_completed"`
+	// About says what the questionnaire measures, so it can be read before taking it.
+	About     string `json:"about"`
+	ItemCount int    `json:"item_count"`
 	// Active is whether the user does this questionnaire; one that is off is never due.
 	Active bool `json:"active"`
 	Due    bool `json:"due"`

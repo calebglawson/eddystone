@@ -33,15 +33,16 @@ type CallSettings struct {
 // note and memory replay the chat's turns, so they keep chat's effort: a
 // different effort would miss the conversation's cache.
 var defaultEffort = map[string]string{
-	"greeting":      "medium",
-	"explain":       "medium",
-	"reshape":       "medium",
-	"import_digest": "medium",
-	"find_people":   "low",
-	"identity":      "low",
-	"person":        "low",
-	"skill_overlap": "low",
-	"skill_retag":   "low",
+	"greeting":       "medium",
+	"explain":        "medium",
+	"reshape":        "medium",
+	"import_digest":  "medium",
+	"find_people":    "low",
+	"identity":       "low",
+	"person":         "low",
+	"skill_overlap":  "low",
+	"skill_retag":    "low",
+	"image_describe": "low",
 }
 
 func NewClaude(apiKey, model string, calls map[string]CallSettings) *Claude {
@@ -169,8 +170,8 @@ func (c *Claude) Structured(ctx context.Context, req Request, prompt string, sch
 		return nil, err
 	}
 	p.OutputConfig.Format = anthropic.BetaJSONOutputFormatParam{Schema: schema}
-	if len(req.Turns) == 0 {
-		// A one-off document read is never repeated, so writing a cache would only add cost.
+	if !hasAssistantTurn(req.Turns) {
+		// A one-off read (a document, an image) is never repeated, so writing a cache would only add cost.
 		p.CacheControl = anthropic.BetaCacheControlEphemeralParam{}
 	}
 
@@ -198,6 +199,15 @@ func (c *Claude) Structured(ctx context.Context, req Request, prompt string, sch
 		return nil, fmt.Errorf("structured output is not valid JSON")
 	}
 	return json.RawMessage(text.String()), nil
+}
+
+func hasAssistantTurn(turns []Turn) bool {
+	for _, t := range turns {
+		if t.Role == "assistant" {
+			return true
+		}
+	}
+	return false
 }
 
 func toolParams(tools []Tool) []anthropic.BetaToolUnionParam {

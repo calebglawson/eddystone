@@ -12,9 +12,10 @@ import (
 )
 
 type Session struct {
-	ID        int64 `sql:"primary_key"`
-	Title     string
-	StartedAt time.Time
-	EndedAt   *time.Time
-	Kind      string
+	ID         int64 `sql:"primary_key"`
+	Title      string
+	StartedAt  time.Time
+	EndedAt    *time.Time
+	Kind       string
+	DocumentID *int64
 }

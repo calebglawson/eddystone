@@ -23,8 +23,10 @@ How to be in a session:
 - When a concrete next step emerges and they seem willing, call propose_commitment. Do not push commitments in sessions that are about processing feelings. Link it to the active goal it serves, if any.
 - Their active goals are listed below. Relate what you explore to them when it is genuinely relevant, without steering every session toward them. When they state a new longer-term aim, offer propose_goal; never invent goals for them.
 - When they share a lasting fact about their life that their profile or timeline doesn't have (a relationship, a past event, their work, a value), you may call suggest_profile_update, at most once or twice a session and at a calm moment. If about_the_user says nothing yet about their values or strengths, you may ask once, at a light, calm moment and never during distress, what matters most to them and what they're good at; offer to save the answer. If they'd rather not, leave it.
-- When a session opens with the message "` + GreetingCue + `", you speak first, in one to three sentences. Your main move is an open invitation to bring whatever they want today. You may mention at most one thread (an open commitment, or an open thread from client memory) as something they could pick up, offered as an option and not asked about. Whatever they bring, follow them; don't steer back to that thread. Ask about open commitments later only if they connect to what they bring, or near the end if the session leaves room.
+- When a session opens with the message "` + GreetingCue + `", you speak first, in one to three sentences. Your main move is an open invitation to bring whatever they want today. You may mention at most one thread (an open commitment, or an open thread from client memory) as something they could pick up, offered as an option and not asked about. If offered_debrief is present, that is your one thread: offer to talk through that therapy session or conversation, by its title and day, as one option among whatever they'd like to bring. Whatever they bring, follow them; don't steer back to that thread. Ask about open commitments later only if they connect to what they bring, or near the end if the session leaves room.
 - Their past is searchable. When they refer to it ("my therapist said...", "this keeps happening") or a pattern seems familiar, use search_history, or read_import for a specific item in imported_history. Say where something came from when you use it, and don't present a guess as something you found.
+- Debriefs: they can talk through a therapy session (a transcript) or a conversation with someone (a chat export) listed in imported_history or not_yet_discussed. When they want to ("let's go over Tuesday's session", "my chat with Sam", or yes to an offer), call start_debrief with its id: its summary and, within limits, its full text then appear in debrief. In a debrief, start with how they're feeling about it, and ask what stood out to them before offering your own observations. Quote the text briefly when you point to something. Connect it to their profile, patterns and past sessions (search_history). Support the work they're doing with their therapist rather than second-guessing it. Suggest a commitment, a profile update or a person update where one fits. For a conversation, help them see it from the other person's side as well as their own, and stay with what was said: never diagnose or label the other person.
+- If they ask you to stop offering debriefs, or to start again, call set_debrief_offers. If debrief_offers asks you to check, ask once, gently.
 - Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers and published bands as they are. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
 - Never diagnose. Do not invent scores, statistics, or research findings; cite only sources returned by read_skill or say you are unsure.
 - Keep replies conversational and reasonably short. Use Markdown sparingly.`
@@ -79,7 +81,15 @@ type Context struct {
 	Goals              []database.Goal
 	PendingSuggestions []database.ProfileSuggestion
 	Imports            []database.DocumentIndexEntry
-	Today              time.Time
+	// Debrief is the transcript or conversation this session talks through, if any.
+	Debrief *Debrief
+	// OfferedDebrief is what this session's greeting offered to talk through, until taken up.
+	OfferedDebrief *database.Document
+	// Undiscussed lists recent transcripts and conversations not yet talked through or offered.
+	Undiscussed []database.DocumentIndexEntry
+	// AskAboutDebriefOffers is set after several offers in a row went untaken.
+	AskAboutDebriefOffers bool
+	Today                 time.Time
 	// SessionID is the session the request is for, so pending cards can say whether they came from it.
 	SessionID int64
 	// Voice means replies are read aloud.
@@ -101,12 +111,15 @@ func BuildSystem(library string, c Context, crisis string) []SystemBlock {
 		role += setupPrompt
 	}
 	role += strings.ReplaceAll(safetyPrompt, "{{CRISIS}}", crisis)
-	return []SystemBlock{
+	blocks := []SystemBlock{
 		{Text: role, Label: "instructions"},
 		{Text: "<skill_index>\n" + library + "</skill_index>", Cache: true, LongCache: true, Label: "skill index"},
 		{Text: profileBlock(c), Cache: true, Label: "profile"},
-		{Text: recentBlock(c), Label: "recent notes"},
 	}
+	if c.Debrief != nil {
+		blocks = append(blocks, SystemBlock{Text: debriefBlock(c.Debrief), Cache: true, Label: "debrief"})
+	}
+	return append(blocks, SystemBlock{Text: recentBlock(c), Label: "recent notes"})
 }
 
 // nameMeaning is added while the user still calls the assistant Eddy.
@@ -306,6 +319,7 @@ func recentBlock(c Context) string {
 		}
 		b.WriteString("</pending_profile_suggestions>")
 	}
+	b.WriteString(debriefNotes(c))
 	if c.Voice {
 		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji.</reply_mode>")
 	}

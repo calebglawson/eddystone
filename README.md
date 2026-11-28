@@ -97,9 +97,13 @@ The bundled skills are short descriptions, in our own words, of techniques that 
 
 **Transcript upload.** For other browsers, or calls you didn't record in Eddystone: History → Upload a transcript takes Zoom, Teams or Google Meet captions (`.vtt`), a [Vibe](https://github.com/thewh1teagle/vibe) export with speaker labels (`.json`, or its text and Markdown formats), or "Name: text" lines. Only upload conversations everyone in them agreed to have transcribed. Eddystone lists the speakers, you pick which one is you, confirm consent, and it's summarized like a recording.
 
+**Conversations.** History → Add a conversation takes a chat you had with someone, to talk through with Eddy: a chat export (`.json`, or the export folder zipped, up to 256 MB, to include its media) or "Name: text" lines. Export only the stretch you want to talk about. You pick which speaker is you and confirm you took part. Photos, stickers and GIF or video thumbnails are described once by Claude, and voice messages, audio and video messages are transcribed once by your Whisper server (the API needs `ffmpeg` for that; without it, or without Whisper, they stay as placeholders like `[voice message]`). The descriptions and transcripts are kept; the media isn't. Limits per conversation: 150 distinct images and 120 minutes of audio (15 per clip).
+
 **Notes.** History → Import notes takes Markdown or text files.
 
 Filler, stutters and Whisper artifacts are stripped, then each document is chunked for Postgres full-text search and summarized once by Claude. Sessions see only a one-line index, and Claude pulls details with the `search_history` and `read_import` tools (results capped at about 2k tokens). The original text is kept, so "Summarize again" reprocesses it.
+
+**Debriefs.** After a recorded or uploaded therapy session, or a new conversation, the next session's greeting offers to talk it through (each one is offered once, within 7 days). You can also just ask ("let's go over Tuesday's session"). A debrief session carries the summary and the full text, up to 200,000 characters; a conversation's full text is used when it has at most 2,000 messages or spans at most 7 days. Past those limits Eddy works from the summary and search. If you turn down three offers in a row, Eddy asks whether to keep offering; you can also tell it to stop or start any time.
 
 ## Skills from books
 
@@ -173,7 +177,7 @@ You're responsible for securing your deployment. Eddystone holds what you write 
 ## Deploy (self-hosted, over VPN)
 
 1. Build: `go build -o /usr/local/bin/eddystone-api ./cmd/eddystone-api`; copy `library/` to `/opt/eddystone/library` (the unit's working directory); run `npm run build` in `eddystone-ui`.
-2. Put the config at `/etc/eddystone/eddystone_config.json`, with `"data_dir": "/var/lib/eddystone"` (the unit's `StateDirectory`). Install poppler for book uploads.
+2. Put the config at `/etc/eddystone/eddystone_config.json`, with `"data_dir": "/var/lib/eddystone"` (the unit's `StateDirectory`). Install poppler for book uploads and `ffmpeg` to transcribe voice messages in conversations.
 3. Install `deploy/eddystone-api.service` and `deploy/eddystone-backup.{service,timer}`, filling in `REPLACE_WITH_SERVICE_USER`.
 4. Use `deploy/Caddyfile`: Caddy asks for your login (basic auth) and injects the bearer token on `/api/*`.
 

@@ -63,6 +63,7 @@ type DocumentKind string
 const (
 	DocumentKindTranscript   DocumentKind = "transcript"
 	DocumentKindPersonalNote DocumentKind = "personal_note"
+	DocumentKindConversation DocumentKind = "conversation"
 )
 
 type DocumentStatus string

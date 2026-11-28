@@ -25,7 +25,7 @@ func Prepare(kind, filename, content string, selfLabel *string) error {
 			return fmt.Errorf("%s is empty", filename)
 		}
 		return nil
-	case "transcript":
+	case "transcript", "conversation":
 		turns, err := ParseTranscript(filename, content)
 		if err != nil {
 			return fmt.Errorf("%s: %w", filename, err)
@@ -42,6 +42,8 @@ func Prepare(kind, filename, content string, selfLabel *string) error {
 }
 
 const digestSystem = `You summarize one document from a person's therapy history for their private reflection app. Later, an AI reflection partner reads your summary instead of the full document, so capture what matters for their growth: what was explored, insights, homework or suggestions, recurring patterns, and how they felt. Write in second person ("you"). Use only what the document says; never infer diagnoses. In transcripts, lines labeled "You" are the person; other labels are their therapist or others present.`
+
+const conversationDigestSystem = `You summarize one conversation between a person and someone in their life (a chat export) for the person's private reflection app. Later, an AI reflection partner reads your summary instead of the full conversation, so capture what matters for their growth: what happened between them, what each seemed to feel and need, patterns in how they talk to each other, what's unresolved, and insights. Write in second person ("you"). Lines labeled "You" are the person; other labels are the people they were talking with. Bracketed text like [photo: ...] or [voice message: "..."] describes media they sent. Use only what the conversation says. Never diagnose or label anyone, least of all the other person, who isn't here to give their side. Profile suggestions are only about the person, never the other person. Homework is usually empty: leave it empty unless someone suggested something to try.`
 
 var digestSchema = map[string]any{
 	"type": "object", "additionalProperties": false,
@@ -62,6 +64,43 @@ var digestSchema = map[string]any{
 type Processor struct {
 	Store *database.Store
 	Model Structurer
+	// Media describes and transcribes a conversation's media; nil leaves bare placeholders.
+	Media *MediaProcessor
+}
+
+// turns parses a transcript or conversation with the user relabeled as "You". Speech is
+// cleaned of fillers; chat text is kept as written.
+func (p *Processor) turns(ctx context.Context, doc database.Document, content string) ([]Turn, error) {
+	var media map[string]database.MediaText
+	if doc.Kind == "conversation" {
+		var err error
+		if media, err = p.Store.DocumentMedia(ctx, doc.ID); err != nil {
+			return nil, err
+		}
+	}
+	turns, err := ParseTranscriptWithMedia(doc.Filename, content, media)
+	if err != nil {
+		return nil, err
+	}
+	if doc.SelfLabel == nil {
+		return nil, fmt.Errorf("no speaker chosen as you")
+	}
+	if turns, err = Relabel(turns, *doc.SelfLabel); err != nil {
+		return nil, err
+	}
+	if doc.Kind == "transcript" {
+		before := wordCount(turns)
+		turns = Clean(turns)
+		slog.Info("transcript cleaned", "document", doc.ID, "words_before", before, "words_after", wordCount(turns))
+	}
+	return turns, nil
+}
+
+func (p *Processor) processMedia(ctx context.Context, id int64, content string) error {
+	if p.Media == nil {
+		return nil
+	}
+	return p.Media.Process(ctx, id, content)
 }
 
 // Process cleans, chunks and digests one document. It is safe to run again on
@@ -89,26 +128,18 @@ func (p *Processor) process(ctx context.Context, id int64) error {
 	var chunks []database.Chunk
 	var body string
 	switch doc.Kind {
-	case "transcript":
-		turns, err := ParseTranscript(doc.Filename, content)
+	case "transcript", "conversation":
+		if doc.Kind == "conversation" {
+			if err := p.processMedia(ctx, id, content); err != nil {
+				return err
+			}
+		}
+		turns, err := p.turns(ctx, doc, content)
 		if err != nil {
 			return err
 		}
-		if doc.SelfLabel == nil {
-			return fmt.Errorf("no speaker chosen as you")
-		}
-		if turns, err = Relabel(turns, *doc.SelfLabel); err != nil {
-			return err
-		}
-		before := wordCount(turns)
-		turns = Clean(turns)
-		slog.Info("transcript cleaned", "document", id, "words_before", before, "words_after", wordCount(turns))
 		chunks = ChunkTurns(turns)
-		lines := make([]string, len(turns))
-		for i, t := range turns {
-			lines[i] = t.Speaker + ": " + t.Text
-		}
-		body = strings.Join(lines, "\n")
+		body = Render(turns)
 	default:
 		chunks = ChunkMarkdown(content)
 		body = content
@@ -120,7 +151,11 @@ func (p *Processor) process(ctx context.Context, id int64) error {
 	}
 	prompt := fmt.Sprintf("Document: %q (%s, %s)\n\n<document>\n%s\n</document>\n\nSummarize it in the requested JSON.",
 		doc.Title, strings.ReplaceAll(string(doc.Kind), "_", " "), when, body)
-	digest, err := p.Model.Structured(ctx, assistant.Request{Kind: "import_digest", System: []assistant.SystemBlock{{Text: digestSystem, Label: "instructions"}}}, prompt, digestSchema)
+	system := digestSystem
+	if doc.Kind == "conversation" {
+		system = conversationDigestSystem
+	}
+	digest, err := p.Model.Structured(ctx, assistant.Request{Kind: "import_digest", System: []assistant.SystemBlock{{Text: system, Label: "instructions"}}}, prompt, digestSchema)
 	if err != nil {
 		return err
 	}

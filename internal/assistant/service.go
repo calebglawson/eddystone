@@ -76,6 +76,8 @@ type Service struct {
 	memMu sync.Mutex
 	// Crisis is the crisis-resources text the safety prompt tells Claude to share.
 	Crisis string
+	// Debriefs reads a transcript's or conversation's full text for a debrief session.
+	Debriefs DebriefSource
 	// Window is the model's context window in tokens (DefaultWindow when unset).
 	Window   int64
 	ctxMu    sync.Mutex
@@ -135,6 +137,9 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 		return Request{}, err
 	}
 	if c.Imports, err = s.store.DocumentIndex(ctx); err != nil {
+		return Request{}, err
+	}
+	if err := s.debriefContext(ctx, &c, sess); err != nil {
 		return Request{}, err
 	}
 	c.Today = s.now()
@@ -257,6 +262,13 @@ func (s *Service) Greet(ctx context.Context, sessionID int64, voice bool, emit f
 	}
 	if sess.EndedAt != nil {
 		return ErrSessionEnded
+	}
+	if msgs, err := s.store.Messages(ctx, sessionID); err != nil {
+		return err
+	} else if len(msgs) == 0 {
+		if err := s.offerDebrief(ctx, sess); err != nil {
+			return err
+		}
 	}
 	req, err := s.request(ctx, sessionID, voice)
 	if err != nil {

@@ -140,13 +140,13 @@ func (s *Service) tools() []Tool {
 		},
 		{
 			Name: "search_history",
-			Description: "Full-text search of the user's imported therapy transcripts, personal therapy notes, and past Eddystone sessions. " +
+			Description: "Full-text search of the user's imported therapy transcripts, personal therapy notes, conversations with people in their life, and past Eddystone sessions. " +
 				"Use it when they refer to the past or a pattern seems familiar. Keyword search: use the specific words likely to appear, " +
 				"and try synonyms in a second search if the first finds nothing.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"query": map[string]any{"type": "string", "description": "Search words; quotes for phrases, OR for alternatives, -word to exclude."},
-					"sources": map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []string{"transcripts", "notes", "sessions"}},
+					"sources": map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []string{"transcripts", "notes", "conversations", "sessions"}},
 						"description": "Where to search; an empty array means everywhere."},
 				},
 				"required": []string{"query", "sources"},
@@ -155,12 +155,31 @@ func (s *Service) tools() []Tool {
 		},
 		{
 			Name:        "read_import",
-			Description: "Read the summary of one imported transcript or note by its id from the imported_history list: summary, themes, insights, homework and key moments.",
+			Description: "Read the summary of one imported transcript, conversation or note by its id from the imported_history list: summary, themes, insights, homework and key moments.",
 			Schema: map[string]any{
 				"properties": map[string]any{"document_id": map[string]any{"type": "integer"}},
 				"required":   []string{"document_id"},
 			},
 			Run: s.readImport,
+		},
+		{
+			Name: "start_debrief",
+			Description: "Make this session a debrief of one therapy session transcript or conversation, by its id from imported_history or not_yet_discussed. " +
+				"Its summary and, within limits, full text then appear in debrief. Call it when they want to talk one through.",
+			Schema: map[string]any{
+				"properties": map[string]any{"document_id": map[string]any{"type": "integer"}},
+				"required":   []string{"document_id"},
+			},
+			Run: s.startDebrief,
+		},
+		{
+			Name:        "set_debrief_offers",
+			Description: "Turn on or off your offers, at the start of a session, to debrief a new therapy session or conversation. Call it when they say whether they want these offers.",
+			Schema: map[string]any{
+				"properties": map[string]any{"enabled": map[string]any{"type": "boolean"}},
+				"required":   []string{"enabled"},
+			},
+			Run: s.setDebriefOffers,
 		},
 		{
 			Name:        "read_skill",
@@ -387,10 +406,12 @@ func (s *Service) searchHistory(ctx context.Context, sessionID int64, input json
 			src.Notes = true
 		case "sessions":
 			src.Sessions = true
+		case "conversations":
+			src.Conversations = true
 		}
 	}
 	if src == (database.SearchSources{}) {
-		src = database.SearchSources{Transcripts: true, Notes: true, Sessions: true}
+		src = database.SearchSources{Transcripts: true, Notes: true, Sessions: true, Conversations: true}
 	}
 	emit(Event{Type: "tool", Text: fmt.Sprintf("Searched your history for %q", in.Query)})
 	hits, err := s.store.SearchHistory(ctx, in.Query, src, sessionID, 6)
@@ -408,7 +429,7 @@ func FormatHits(hits []database.SearchHit, limit int) string {
 	per := limit / len(hits)
 	var b strings.Builder
 	for _, h := range hits {
-		label := map[string]string{"transcript": "Therapy transcript", "personal_note": "Personal note", "session": "Eddystone session"}[h.Source]
+		label := map[string]string{"transcript": "Therapy transcript", "personal_note": "Personal note", "conversation": "Conversation", "session": "Eddystone session"}[h.Source]
 		head := fmt.Sprintf("[%s #%d %q", label, h.RefID, h.Title)
 		if h.Date != nil {
 			head += " " + h.Date.Format("2006-01-02")

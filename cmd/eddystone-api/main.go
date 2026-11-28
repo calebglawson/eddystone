@@ -120,7 +120,15 @@ func main() {
 		}
 		return
 	}
-	importer := &imports.Processor{Store: store, Model: claude}
+	media := &imports.MediaProcessor{Store: store, Model: claude, FFmpeg: imports.FindFFmpeg()}
+	if cfg.WhisperURL != "" {
+		media.Whisper = transcribe.NewWhisperTimeout(cfg.WhisperURL, 10*time.Minute)
+	}
+	if media.FFmpeg == "" || media.Whisper == nil {
+		slog.Warn("voice messages in conversations won't be transcribed", "ffmpeg", media.FFmpeg != "", "whisper", media.Whisper != nil)
+	}
+	importer := &imports.Processor{Store: store, Model: claude, Media: media}
+	sessions.Debriefs = importer
 	drafter := &authoring.Drafter{Store: store, Model: claude, Library: lib, BookDir: filepath.Join(cfg.DataDir, "books")}
 	importWorker := worker.New("imports", store.PendingDocumentIDs, importer.Process)
 	draftWorker := worker.New("skill-drafts", store.PendingDraftJobIDs, drafter.Process)

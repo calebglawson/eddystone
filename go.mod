@@ -8,6 +8,7 @@ require (
 	github.com/go-jet/jet/v2 v2.16.1
 	github.com/lib/pq v1.12.3
 	github.com/pressly/goose/v3 v3.30.1
+	golang.org/x/image v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
