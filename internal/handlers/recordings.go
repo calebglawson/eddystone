@@ -14,10 +14,10 @@ import (
 
 func (h *Handler) createRecording(c *gin.Context) {
 	var in struct {
-		Title      string `json:"title"`
-		OccurredOn date   `json:"occurred_on"`
-		OtherLabel string `json:"other_label"`
-		Consent    bool   `json:"consent"`
+		Title      string        `json:"title"`
+		OccurredOn *database.Day `json:"occurred_on"`
+		OtherLabel string        `json:"other_label"`
+		Consent    bool          `json:"consent"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		badRequest(c, err.Error())
@@ -38,7 +38,7 @@ func (h *Handler) createRecording(c *gin.Context) {
 	if other == "" || strings.EqualFold(other, "you") {
 		other = "Therapist"
 	}
-	doc, err := h.Store.CreateRecording(c, title, in.OccurredOn.t, other)
+	doc, err := h.Store.CreateRecording(c, title, in.OccurredOn, other)
 	if err != nil {
 		fail(c, err)
 		return

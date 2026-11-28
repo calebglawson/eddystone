@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -42,7 +43,7 @@ func TestCreateCommitment(t *testing.T) {
 		}
 	}
 
-	w := post(`{"description":"Take a walk after lunch","skill_slug":"stop","due_on":"2030-01-02","goal_id":0}`)
+	w := post(`{"description":"Take a walk after lunch","skill_slug":"stop","due_on":"2030-01-02","goal_id":null}`)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("code %d: %s", w.Code, w.Body)
 	}
@@ -53,6 +54,27 @@ func TestCreateCommitment(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &c)
 	if c.Status != "active" || c.SessionID != nil || c.GoalID != nil || c.DueOn == nil {
 		t.Fatalf("created %+v", c)
+	}
+
+	// PATCH: an absent key keeps the field, null clears it.
+	patch := func(body string) database.Commitment {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/commitments/%d", c.ID), strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("patch %s: code %d: %s", body, w.Code, w.Body)
+		}
+		var out database.Commitment
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return out
+	}
+	if got := patch(`{"description":"Walk after lunch"}`); got.DueOn == nil || got.DueOn.String() != "2030-01-02" {
+		t.Errorf("absent due_on changed: %+v", got.DueOn)
+	}
+	if got := patch(`{"due_on":null}`); got.DueOn != nil {
+		t.Errorf("null due_on kept %v", got.DueOn)
 	}
 
 	// A commitment from no session still reaches the reflection partner's open list.

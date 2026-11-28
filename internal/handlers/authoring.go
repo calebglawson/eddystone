@@ -340,7 +340,10 @@ func (h *Handler) editSkill(c *gin.Context) {
 		badRequest(c, "the slug can't change when editing")
 		return
 	}
-	h.putSkill(c, slug, in.Markdown, "approved", nil)
+	if h.putSkill(c, slug, in.Markdown, "approved", nil) {
+		sk, _ := h.Library.Get().Get(slug)
+		c.JSON(http.StatusOK, sk)
+	}
 }
 
 // retireSkill removes a skill from the library but keeps its row, so commitments and
@@ -351,7 +354,9 @@ func (h *Handler) retireSkill(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	h.putSkill(c, sk.Slug, sk.Markdown, "retired", nil)
+	if h.putSkill(c, sk.Slug, sk.Markdown, "retired", nil) {
+		c.Status(http.StatusNoContent)
+	}
 }
 
 // restoreSkill drops the edit over a built-in skill, back to the shipped file.
@@ -372,20 +377,17 @@ func (h *Handler) restoreSkill(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-func (h *Handler) putSkill(c *gin.Context, slug, markdown, status string, mergedInto *string) {
+// putSkill stores a skill row and reloads the library; on failure it has already responded.
+func (h *Handler) putSkill(c *gin.Context, slug, markdown, status string, mergedInto *string) bool {
 	if err := h.Store.PutSkill(c, slug, markdown, status, mergedInto); err != nil {
 		fail(c, err)
-		return
+		return false
 	}
 	if err := h.Library.Reload(c); err != nil {
 		fail(c, err)
-		return
+		return false
 	}
-	if sk, ok := h.Library.Get().Get(slug); ok {
-		c.JSON(http.StatusOK, sk)
-		return
-	}
-	c.Status(http.StatusNoContent)
+	return true
 }
 
 func (h *Handler) listOverlaps(c *gin.Context) {

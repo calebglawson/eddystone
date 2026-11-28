@@ -153,25 +153,6 @@ func idParam(c *gin.Context) (int64, bool) {
 	return id, true
 }
 
-// date is a YYYY-MM-DD JSON string, or null.
-type date struct{ t *database.Day }
-
-func (d *date) UnmarshalJSON(b []byte) error {
-	if string(b) == "null" || string(b) == `""` {
-		return nil
-	}
-	var s string
-	if err := json.Unmarshal(b, &s); err != nil {
-		return err
-	}
-	t, err := database.ParseDay(s)
-	if err != nil {
-		return err
-	}
-	d.t = &t
-	return nil
-}
-
 // --- profile & timeline
 
 func (h *Handler) getMemory(c *gin.Context) {
@@ -234,18 +215,18 @@ func (h *Handler) listTimeline(c *gin.Context) {
 }
 
 type timelineInput struct {
-	OccurredOn  date   `json:"occurred_on"`
-	PeriodLabel string `json:"period_label"`
-	Title       string `json:"title"`
-	BodyMd      string `json:"body_md"`
-	Category    string `json:"category"`
+	OccurredOn  *database.Day `json:"occurred_on"`
+	PeriodLabel string        `json:"period_label"`
+	Title       string        `json:"title"`
+	BodyMd      string        `json:"body_md"`
+	Category    string        `json:"category"`
 }
 
 func (in timelineInput) event(id int64) (database.TimelineEvent, error) {
 	if strings.TrimSpace(in.Title) == "" {
 		return database.TimelineEvent{}, errors.New("title is required")
 	}
-	return database.TimelineEvent{ID: id, OccurredOn: in.OccurredOn.t, PeriodLabel: in.PeriodLabel, Title: in.Title, BodyMd: in.BodyMd, Category: in.Category}, nil
+	return database.TimelineEvent{ID: id, OccurredOn: in.OccurredOn, PeriodLabel: in.PeriodLabel, Title: in.Title, BodyMd: in.BodyMd, Category: in.Category}, nil
 }
 
 func (h *Handler) createTimeline(c *gin.Context) {
@@ -475,11 +456,17 @@ func (h *Handler) listLibrary(c *gin.Context) {
 	c.JSON(http.StatusOK, h.Library.Get().All())
 }
 
+// retiredSkill is the 410 body for a skill that was removed; MergedInto is "" unless it was merged.
+type retiredSkill struct {
+	Error      string `json:"error"`
+	MergedInto string `json:"merged_into"`
+}
+
 func (h *Handler) getSkill(c *gin.Context) {
 	s, ok := h.Library.Get().Get(c.Param("slug"))
 	if !ok {
 		if into, retired := h.Library.Get().Retired(c.Param("slug")); retired {
-			c.JSON(http.StatusNotFound, gin.H{"error": "removed from the library", "retired": true, "merged_into": into})
+			c.JSON(http.StatusGone, retiredSkill{Error: "removed from the library", MergedInto: into})
 			return
 		}
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
@@ -751,7 +738,7 @@ func (h *Handler) endSession(c *gin.Context) {
 			}
 		}()
 	}
-	c.JSON(http.StatusAccepted, gin.H{"note_pending": true})
+	c.Status(http.StatusAccepted)
 }
 
 // deleteSession removes a session for good. If it had a note, the client memory
@@ -781,7 +768,7 @@ func (h *Handler) deleteSession(c *gin.Context) {
 			}
 		}()
 	}
-	c.JSON(http.StatusOK, gin.H{"memory_rebuilding": hadNote})
+	c.Status(http.StatusNoContent)
 }
 
 // --- commitments
@@ -810,10 +797,10 @@ var commitmentTransitions = map[string][]string{
 // createCommitment adds one the user typed in; it starts active.
 func (h *Handler) createCommitment(c *gin.Context) {
 	var in struct {
-		Description string  `json:"description"`
-		DueOn       *date   `json:"due_on"`
-		GoalID      *int64  `json:"goal_id"`
-		SkillSlug   *string `json:"skill_slug"`
+		Description string        `json:"description"`
+		DueOn       *database.Day `json:"due_on"`
+		GoalID      *int64        `json:"goal_id"`
+		SkillSlug   *string       `json:"skill_slug"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		badRequest(c, err.Error())
@@ -823,13 +810,6 @@ func (h *Handler) createCommitment(c *gin.Context) {
 	if desc == "" {
 		badRequest(c, "description is required")
 		return
-	}
-	var due *database.Day
-	if in.DueOn != nil {
-		due = in.DueOn.t
-	}
-	if in.GoalID != nil && *in.GoalID == 0 {
-		in.GoalID = nil
 	}
 	if in.GoalID != nil {
 		if _, err := h.Store.Goal(c, *in.GoalID); err != nil {
@@ -846,7 +826,7 @@ func (h *Handler) createCommitment(c *gin.Context) {
 			return
 		}
 	}
-	out, err := h.Store.AddCommitment(c, in.SkillSlug, desc, due, in.GoalID)
+	out, err := h.Store.AddCommitment(c, in.SkillSlug, desc, in.DueOn, in.GoalID)
 	if err != nil {
 		fail(c, err)
 		return
@@ -875,12 +855,12 @@ func (h *Handler) patchCommitment(c *gin.Context) {
 		return
 	}
 	var in struct {
-		Description *string `json:"description"`
-		DueOn       *date   `json:"due_on"`
-		Status      *string `json:"status"`
-		OutcomeMd   *string `json:"outcome_md"`
-		Helpfulness *int16  `json:"helpfulness"`
-		GoalID      *int64  `json:"goal_id"` // 0 unlinks
+		Description *string                `json:"description"`
+		DueOn       Optional[database.Day] `json:"due_on"`
+		Status      *string                `json:"status"`
+		OutcomeMd   Optional[string]       `json:"outcome_md"`
+		Helpfulness Optional[int16]        `json:"helpfulness"`
+		GoalID      Optional[int64]        `json:"goal_id"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		badRequest(c, err.Error())
@@ -898,19 +878,14 @@ func (h *Handler) patchCommitment(c *gin.Context) {
 		}
 		cur.Description = *in.Description
 	}
-	if in.DueOn != nil {
-		cur.DueOn = in.DueOn.t
-	}
-	if in.GoalID != nil {
-		if *in.GoalID == 0 {
-			cur.GoalID = nil
-		} else if _, err := h.Store.Goal(c, *in.GoalID); err != nil {
+	in.DueOn.apply(&cur.DueOn)
+	if in.GoalID.Value != nil {
+		if _, err := h.Store.Goal(c, *in.GoalID.Value); err != nil {
 			badRequest(c, "unknown goal")
 			return
-		} else {
-			cur.GoalID = in.GoalID
 		}
 	}
+	in.GoalID.apply(&cur.GoalID)
 	if in.Status != nil {
 		allowed := false
 		for _, s := range commitmentTransitions[cur.Status] {
@@ -922,16 +897,12 @@ func (h *Handler) patchCommitment(c *gin.Context) {
 		}
 		cur.Status = *in.Status
 	}
-	if in.OutcomeMd != nil {
-		cur.OutcomeMd = in.OutcomeMd
+	in.OutcomeMd.apply(&cur.OutcomeMd)
+	if v := in.Helpfulness.Value; v != nil && (*v < 1 || *v > 5) {
+		badRequest(c, "helpfulness must be 1-5")
+		return
 	}
-	if in.Helpfulness != nil {
-		if *in.Helpfulness < 1 || *in.Helpfulness > 5 {
-			badRequest(c, "helpfulness must be 1-5")
-			return
-		}
-		cur.Helpfulness = in.Helpfulness
-	}
+	in.Helpfulness.apply(&cur.Helpfulness)
 	out, err := h.Store.UpdateCommitment(c, cur)
 	if err != nil {
 		fail(c, err)
