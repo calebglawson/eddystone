@@ -4,3 +4,5 @@
 /data
 /eddystone-api
 .idea
+.eddy_config.json
+/eddy-api

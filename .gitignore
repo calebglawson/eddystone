@@ -3,3 +3,6 @@
 .env
 /data
 .idea/
+# pre-rename names, still on disk in older checkouts
+.eddy_config.json
+/eddy-api
