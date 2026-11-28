@@ -45,14 +45,14 @@ func (s *Store) Book(ctx context.Context, id int64) (Book, error) {
 }
 
 type DraftJob struct {
-	ID         int64   `alias:"skill_draft_job.id" json:"id"`
-	BookID     int64   `alias:"skill_draft_job.book_id" json:"book_id"`
-	FirstPage  int32   `alias:"skill_draft_job.first_page" json:"first_page"`
-	LastPage   int32   `alias:"skill_draft_job.last_page" json:"last_page"`
-	PageOffset int32   `alias:"skill_draft_job.page_offset" json:"page_offset"`
-	Focus      string  `alias:"skill_draft_job.focus" json:"focus"`
-	Status     string  `alias:"skill_draft_job.status" json:"status"`
-	Error      *string `alias:"skill_draft_job.error" json:"error"`
+	ID         int64          `alias:"skill_draft_job.id" json:"id"`
+	BookID     int64          `alias:"skill_draft_job.book_id" json:"book_id"`
+	FirstPage  int32          `alias:"skill_draft_job.first_page" json:"first_page"`
+	LastPage   int32          `alias:"skill_draft_job.last_page" json:"last_page"`
+	PageOffset int32          `alias:"skill_draft_job.page_offset" json:"page_offset"`
+	Focus      string         `alias:"skill_draft_job.focus" json:"focus"`
+	Status     DraftJobStatus `alias:"skill_draft_job.status" json:"status"`
+	Error      *string        `alias:"skill_draft_job.error" json:"error"`
 	// Batches of pages drafted so far, so a retry resumes after the last finished batch.
 	BatchesDone  int32     `alias:"skill_draft_job.batches_done" json:"batches_done"`
 	BatchesTotal int32     `alias:"skill_draft_job.batches_total" json:"batches_total"`
@@ -112,7 +112,7 @@ func (s *Store) SetDraftJobStatus(ctx context.Context, id int64, status string, 
 type SkillRow struct {
 	Slug       string         `alias:"skill.slug" json:"slug"`
 	Markdown   string         `alias:"skill.markdown" json:"markdown"`
-	Status     string         `alias:"skill.status" json:"status"`
+	Status     SkillStatus    `alias:"skill.status" json:"status"`
 	JobID      *int64         `alias:"skill.job_id" json:"job_id"`
 	MergedInto *string        `alias:"skill.merged_into" json:"merged_into"`
 	Replaces   pq.StringArray `alias:"skill.replaces" json:"replaces"`
@@ -166,7 +166,7 @@ func deref(s *string) string {
 
 // PutSkill saves a skill row by slug, replacing whatever row the slug had: an edit
 // (approved) or a removal (retired, keeping the text so old links can still say what it was).
-func (s *Store) PutSkill(ctx context.Context, slug, markdown, status string, mergedInto *string) error {
+func (s *Store) PutSkill(ctx context.Context, slug, markdown string, status SkillStatus, mergedInto *string) error {
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO skill (slug, markdown, status, merged_into) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (slug) DO UPDATE SET markdown = EXCLUDED.markdown, status = EXCLUDED.status,

@@ -16,9 +16,9 @@ import (
 )
 
 type exportMessage struct {
-	Role      string    `json:"role"`
-	Text      string    `json:"text"`
-	CreatedAt time.Time `json:"created_at"`
+	Role      database.MessageRole `json:"role"`
+	Text      string               `json:"text"`
+	CreatedAt time.Time            `json:"created_at"`
 }
 
 type exportSession struct {

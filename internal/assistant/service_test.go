@@ -104,7 +104,7 @@ func TestSessionFlow(t *testing.T) {
 	}
 	roles := []string{}
 	for _, m := range msgs {
-		roles = append(roles, m.Role)
+		roles = append(roles, string(m.Role))
 	}
 	if got := strings.Join(roles, ","); got != "user,assistant,user,assistant" {
 		t.Fatalf("stored roles = %s", got)

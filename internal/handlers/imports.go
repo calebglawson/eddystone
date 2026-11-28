@@ -144,7 +144,7 @@ func (h *Handler) transcriptSpeakers(c *gin.Context) {
 		badRequest(c, fh.Filename+": "+err.Error())
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"speakers": imports.Speakers(turns)})
+	c.JSON(http.StatusOK, TranscriptSpeakers{Speakers: imports.Speakers(turns)})
 }
 
 func (h *Handler) listDocuments(c *gin.Context) {

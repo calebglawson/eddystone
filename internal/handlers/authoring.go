@@ -36,9 +36,9 @@ func (h *Handler) listBooks(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	resp := gin.H{"enabled": h.BooksEnabled, "batch_pages": authoring.BatchPages, "books": books, "jobs": jobs}
+	resp := BooksState{Enabled: h.BooksEnabled, BatchPages: authoring.BatchPages, Books: books, Jobs: jobs}
 	if !h.BooksEnabled {
-		resp["hint"] = authoring.InstallHint
+		resp.Hint = authoring.InstallHint
 	}
 	c.JSON(http.StatusOK, resp)
 }
@@ -144,7 +144,7 @@ func (h *Handler) estimateBook(c *gin.Context) {
 		}
 	}
 	batches := len(authoring.Batches(r.First, r.Last, authoring.BatchPages))
-	c.JSON(http.StatusOK, gin.H{"pages": len(pages), "estimated_tokens": authoring.EstimateTokens(text), "batches": batches, "batch_pages": authoring.BatchPages, "first_page_preview": preview, "preview_page": previewPage})
+	c.JSON(http.StatusOK, Estimate{Pages: len(pages), EstimatedTokens: authoring.EstimateTokens(text), Batches: batches, BatchPages: authoring.BatchPages, FirstPagePreview: preview, PreviewPage: previewPage})
 }
 
 func (h *Handler) createDraftJob(c *gin.Context) {
@@ -378,7 +378,7 @@ func (h *Handler) restoreSkill(c *gin.Context) {
 }
 
 // putSkill stores a skill row and reloads the library; on failure it has already responded.
-func (h *Handler) putSkill(c *gin.Context, slug, markdown, status string, mergedInto *string) bool {
+func (h *Handler) putSkill(c *gin.Context, slug, markdown string, status database.SkillStatus, mergedInto *string) bool {
 	if err := h.Store.PutSkill(c, slug, markdown, status, mergedInto); err != nil {
 		fail(c, err)
 		return false
@@ -474,7 +474,7 @@ func (h *Handler) previewTidyTags(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"map": m, "changes": changes})
+	c.JSON(http.StatusOK, TidyTagsPreview{Map: m, Changes: changes})
 }
 
 // applyTidyTags saves a rename map from previewTidyTags to every skill and draft it changes.
@@ -500,5 +500,5 @@ func (h *Handler) applyTidyTags(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"changed": len(changes)})
+	c.JSON(http.StatusOK, TidyTagsResult{Changed: len(changes)})
 }

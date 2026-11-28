@@ -32,7 +32,7 @@ type Voice struct {
 
 func (h *Handler) voiceStatus(c *gin.Context) {
 	// From config only: contacting the services would start them.
-	c.JSON(http.StatusOK, gin.H{"dictation": h.Voice.Whisper != nil, "speech": h.Voice.Kokoro != nil, "default_voice": h.Voice.DefaultVoice})
+	c.JSON(http.StatusOK, VoiceStatus{Dictation: h.Voice.Whisper != nil, Speech: h.Voice.Kokoro != nil, DefaultVoice: h.Voice.DefaultVoice})
 }
 
 // warmVoice connects to each service's socket in the background, which makes
@@ -51,7 +51,7 @@ func (h *Handler) warmVoice(c *gin.Context) {
 
 func (h *Handler) transcribe(c *gin.Context) {
 	if text, ok := h.transcribeUpload(c, transcribe.DictationPrompt); ok {
-		c.JSON(http.StatusOK, gin.H{"text": text})
+		c.JSON(http.StatusOK, Transcription{Text: text})
 	}
 }
 

@@ -285,7 +285,7 @@ func (h *Handler) deleteTimeline(c *gin.Context) {
 
 // --- questionnaires
 
-type questionnaireSummary struct {
+type QuestionnaireSummary struct {
 	Code          string     `json:"code"`
 	Name          string     `json:"name"`
 	CadenceDays   int        `json:"cadence_days"`
@@ -294,10 +294,10 @@ type questionnaireSummary struct {
 	Active bool `json:"active"`
 	Due    bool `json:"due"`
 	// History is each past result's top-level scores, oldest first, for the Insights charts.
-	History []scorePoint `json:"history"`
+	History []ScorePoint `json:"history"`
 }
 
-type scorePoint struct {
+type ScorePoint struct {
 	Date   time.Time            `json:"date"`
 	Scores []instruments.Scored `json:"scores"`
 }
@@ -313,9 +313,9 @@ func (h *Handler) listQuestionnaires(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	out := []questionnaireSummary{}
+	out := []QuestionnaireSummary{}
 	for _, d := range h.Instruments.All() {
-		s := questionnaireSummary{Code: d.Code, Name: d.Name, CadenceDays: d.CadenceDays, History: []scorePoint{}}
+		s := QuestionnaireSummary{Code: d.Code, Name: d.Name, CadenceDays: d.CadenceDays, History: []ScorePoint{}}
 		for _, p := range history[d.Code] {
 			top := []instruments.Scored{}
 			for _, sc := range p.Scores.Scores {
@@ -323,7 +323,7 @@ func (h *Handler) listQuestionnaires(c *gin.Context) {
 					top = append(top, sc)
 				}
 			}
-			s.History = append(s.History, scorePoint{Date: p.Date, Scores: top})
+			s.History = append(s.History, ScorePoint{Date: p.Date, Scores: top})
 			s.LastCompleted = &p.Date
 		}
 		s.Active = instruments.Active(d.Code, choices)
@@ -423,7 +423,7 @@ func (h *Handler) explainResponse(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"explanation_md": md})
+	c.JSON(http.StatusOK, Explanation{ExplanationMd: md})
 }
 
 func (h *Handler) patterns(c *gin.Context) {
@@ -442,7 +442,7 @@ func (h *Handler) patterns(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"skills": skills, "themes": themes, "feelings": feelings})
+	c.JSON(http.StatusOK, Patterns{Skills: skills, Themes: themes, Feelings: feelings})
 }
 
 // --- library
@@ -451,17 +451,11 @@ func (h *Handler) listLibrary(c *gin.Context) {
 	c.JSON(http.StatusOK, h.Library.Get().All())
 }
 
-// retiredSkill is the 410 body for a skill that was removed; MergedInto is "" unless it was merged.
-type retiredSkill struct {
-	Error      string `json:"error"`
-	MergedInto string `json:"merged_into"`
-}
-
 func (h *Handler) getSkill(c *gin.Context) {
 	s, ok := h.Library.Get().Get(c.Param("slug"))
 	if !ok {
 		if into, retired := h.Library.Get().Retired(c.Param("slug")); retired {
-			c.JSON(http.StatusGone, retiredSkill{Error: "removed from the library", MergedInto: into})
+			c.JSON(http.StatusGone, RetiredSkill{Error: "removed from the library", MergedInto: into})
 			return
 		}
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
@@ -561,10 +555,10 @@ func (h *Handler) getSession(c *gin.Context) {
 		return
 	}
 	notePending, noteError := h.notes.status(id)
-	out := gin.H{"note_pending": notePending, "note_error": noteError, "session": s, "messages": visible, "note": note, "commitments": commitments, "goals": goals, "suggestions": suggestions, "offers": offers, "context": nil}
+	out := SessionDetail{NotePending: notePending, NoteError: noteError, Session: s, Messages: visible, Note: note, Commitments: commitments, Goals: goals, Suggestions: suggestions, Offers: offers}
 	if h.Assistant != nil {
 		if use, ok := h.Assistant.Context(id); ok {
-			out["context"] = use
+			out.Context = &use
 		}
 	}
 	c.JSON(http.StatusOK, out)
@@ -697,7 +691,7 @@ func (h *Handler) discardReply(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"removed": n})
+	c.JSON(http.StatusOK, DiscardResult{Removed: n})
 }
 
 // endSession writes the session note in the background and answers 202 at once, so
@@ -782,7 +776,7 @@ func (h *Handler) listCommitments(c *gin.Context) {
 }
 
 // commitmentTransitions is the commitment lifecycle; any other status change is rejected.
-var commitmentTransitions = map[string][]string{
+var commitmentTransitions = map[database.CommitmentStatus][]database.CommitmentStatus{
 	"proposed": {"proposed", "active", "dropped"},
 	"active":   {"active", "done", "dropped"},
 	"done":     {"done"},
@@ -850,12 +844,12 @@ func (h *Handler) patchCommitment(c *gin.Context) {
 		return
 	}
 	var in struct {
-		Description *string                `json:"description"`
-		DueOn       Optional[database.Day] `json:"due_on"`
-		Status      *string                `json:"status"`
-		OutcomeMd   Optional[string]       `json:"outcome_md"`
-		Helpfulness Optional[int16]        `json:"helpfulness"`
-		GoalID      Optional[int64]        `json:"goal_id"`
+		Description *string                    `json:"description"`
+		DueOn       Optional[database.Day]     `json:"due_on"`
+		Status      *database.CommitmentStatus `json:"status"`
+		OutcomeMd   Optional[string]           `json:"outcome_md"`
+		Helpfulness Optional[int16]            `json:"helpfulness"`
+		GoalID      Optional[int64]            `json:"goal_id"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		badRequest(c, err.Error())

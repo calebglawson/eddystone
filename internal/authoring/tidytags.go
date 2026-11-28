@@ -227,7 +227,7 @@ func TidyTags(ctx context.Context, store *database.Store, targets []TidyTarget, 
 			From: TagSet{t.Skill.Framework, t.Skill.Tags}, To: TagSet{framework, tags}, where: t.Path,
 		}
 		if t.Row != nil {
-			ch.where = "db:" + t.Row.Status
+			ch.where = "db:" + string(t.Row.Status)
 		}
 		changes = append(changes, ch)
 		if !apply {

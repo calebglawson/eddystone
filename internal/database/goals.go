@@ -19,14 +19,14 @@ var ErrResolved = errors.New("suggestion was already resolved")
 // --- goals
 
 type Goal struct {
-	ID        int64     `alias:"goal.id" json:"id"`
-	SessionID *int64    `alias:"goal.session_id" json:"session_id"`
-	Title     string    `alias:"goal.title" json:"title"`
-	WhyMd     string    `alias:"goal.why_md" json:"why_md"`
-	Status    string    `alias:"goal.status" json:"status"`
-	TargetOn  *Day      `alias:"goal.target_on" json:"target_on"`
-	CreatedAt time.Time `alias:"goal.created_at" json:"created_at"`
-	UpdatedAt time.Time `alias:"goal.updated_at" json:"updated_at"`
+	ID        int64      `alias:"goal.id" json:"id"`
+	SessionID *int64     `alias:"goal.session_id" json:"session_id"`
+	Title     string     `alias:"goal.title" json:"title"`
+	WhyMd     string     `alias:"goal.why_md" json:"why_md"`
+	Status    GoalStatus `alias:"goal.status" json:"status"`
+	TargetOn  *Day       `alias:"goal.target_on" json:"target_on"`
+	CreatedAt time.Time  `alias:"goal.created_at" json:"created_at"`
+	UpdatedAt time.Time  `alias:"goal.updated_at" json:"updated_at"`
 }
 
 var goalCols = ColumnList{tbl.Goal.ID, tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn, tbl.Goal.CreatedAt, tbl.Goal.UpdatedAt}
@@ -35,7 +35,7 @@ var goalCols = ColumnList{tbl.Goal.ID, tbl.Goal.SessionID, tbl.Goal.Title, tbl.G
 func (s *Store) CreateGoal(ctx context.Context, g Goal) (Goal, error) {
 	var out Goal
 	err := tbl.Goal.INSERT(tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn).
-		MODEL(model.Goal{SessionID: g.SessionID, Title: g.Title, WhyMd: g.WhyMd, Status: g.Status, TargetOn: timePtr(g.TargetOn)}).
+		MODEL(model.Goal{SessionID: g.SessionID, Title: g.Title, WhyMd: g.WhyMd, Status: string(g.Status), TargetOn: timePtr(g.TargetOn)}).
 		RETURNING(goalCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
@@ -70,7 +70,7 @@ func (s *Store) UpdateGoal(ctx context.Context, g Goal) (Goal, error) {
 	err := tbl.Goal.UPDATE().SET(
 		tbl.Goal.Title.SET(String(g.Title)),
 		tbl.Goal.WhyMd.SET(String(g.WhyMd)),
-		tbl.Goal.Status.SET(String(g.Status)),
+		tbl.Goal.Status.SET(String(string(g.Status))),
 		tbl.Goal.TargetOn.SET(dateOrNull(g.TargetOn)),
 		tbl.Goal.UpdatedAt.SET(TimestampzExp(NOW())),
 	).WHERE(tbl.Goal.ID.EQ(Int64(g.ID))).RETURNING(goalCols).QueryContext(ctx, s.db, &out)
@@ -85,22 +85,22 @@ func (s *Store) DeleteGoal(ctx context.Context, id int64) error {
 // --- profile suggestions
 
 type ProfileSuggestion struct {
-	ID          int64  `alias:"profile_suggestion.id" json:"id"`
-	SessionID   *int64 `alias:"profile_suggestion.session_id" json:"session_id"`
-	DocumentID  *int64 `alias:"profile_suggestion.document_id" json:"document_id"`
-	Kind        string `alias:"profile_suggestion.kind" json:"kind"` // about | timeline | identity | person
-	AboutText   string `alias:"profile_suggestion.about_text" json:"about_text"`
-	OccurredOn  *Day   `alias:"profile_suggestion.occurred_on" json:"occurred_on"`
-	PeriodLabel string `alias:"profile_suggestion.period_label" json:"period_label"`
-	Title       string `alias:"profile_suggestion.title" json:"title"`
-	BodyMd      string `alias:"profile_suggestion.body_md" json:"body_md"`
-	Category    string `alias:"profile_suggestion.category" json:"category"`
+	ID          int64          `alias:"profile_suggestion.id" json:"id"`
+	SessionID   *int64         `alias:"profile_suggestion.session_id" json:"session_id"`
+	DocumentID  *int64         `alias:"profile_suggestion.document_id" json:"document_id"`
+	Kind        SuggestionKind `alias:"profile_suggestion.kind" json:"kind"` // about | timeline | identity | person
+	AboutText   string         `alias:"profile_suggestion.about_text" json:"about_text"`
+	OccurredOn  *Day           `alias:"profile_suggestion.occurred_on" json:"occurred_on"`
+	PeriodLabel string         `alias:"profile_suggestion.period_label" json:"period_label"`
+	Title       string         `alias:"profile_suggestion.title" json:"title"`
+	BodyMd      string         `alias:"profile_suggestion.body_md" json:"body_md"`
+	Category    string         `alias:"profile_suggestion.category" json:"category"`
 	// Fields holds an identity or person suggestion's proposed values (Identity or PersonFields).
-	Fields    json.RawMessage `alias:"profile_suggestion.fields" json:"fields"`
-	PersonID  *int64          `alias:"profile_suggestion.person_id" json:"person_id"` // nil: a new person
-	Reason    string          `alias:"profile_suggestion.reason" json:"reason"`
-	Status    string          `alias:"profile_suggestion.status" json:"status"`
-	CreatedAt time.Time       `alias:"profile_suggestion.created_at" json:"created_at"`
+	Fields    json.RawMessage  `alias:"profile_suggestion.fields" json:"fields"`
+	PersonID  *int64           `alias:"profile_suggestion.person_id" json:"person_id"` // nil: a new person
+	Reason    string           `alias:"profile_suggestion.reason" json:"reason"`
+	Status    SuggestionStatus `alias:"profile_suggestion.status" json:"status"`
+	CreatedAt time.Time        `alias:"profile_suggestion.created_at" json:"created_at"`
 }
 
 var suggestionCols = ColumnList{tbl.ProfileSuggestion.ID, tbl.ProfileSuggestion.SessionID, tbl.ProfileSuggestion.DocumentID, tbl.ProfileSuggestion.Kind,
@@ -115,7 +115,7 @@ func (s *Store) CreateSuggestion(ctx context.Context, p ProfileSuggestion) (Prof
 		fields = "{}"
 	}
 	err := t.INSERT(t.SessionID, t.DocumentID, t.Kind, t.AboutText, t.OccurredOn, t.PeriodLabel, t.Title, t.BodyMd, t.Category, t.Fields, t.PersonID, t.Reason).
-		MODEL(model.ProfileSuggestion{SessionID: p.SessionID, DocumentID: p.DocumentID, Kind: p.Kind, AboutText: p.AboutText, OccurredOn: timePtr(p.OccurredOn),
+		MODEL(model.ProfileSuggestion{SessionID: p.SessionID, DocumentID: p.DocumentID, Kind: string(p.Kind), AboutText: p.AboutText, OccurredOn: timePtr(p.OccurredOn),
 			PeriodLabel: p.PeriodLabel, Title: p.Title, BodyMd: p.BodyMd, Category: p.Category, Fields: fields, PersonID: p.PersonID, Reason: p.Reason}).
 		RETURNING(suggestionCols).QueryContext(ctx, s.db, &out)
 	return out, err
@@ -170,7 +170,7 @@ func (s *Store) ResolveSuggestion(ctx context.Context, p ProfileSuggestion) (Pro
 		t.BodyMd.SET(String(p.BodyMd)),
 		t.Category.SET(String(p.Category)),
 		t.Fields.SET(Json(string(p.Fields))),
-		t.Status.SET(String(p.Status)),
+		t.Status.SET(String(string(p.Status))),
 	).WHERE(t.ID.EQ(Int64(p.ID)).AND(t.Status.EQ(String("proposed")))).RETURNING(suggestionCols).QueryContext(ctx, tx, &out)
 	if err != nil {
 		if errors.Is(notFound(err), ErrNotFound) {

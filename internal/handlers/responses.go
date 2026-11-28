@@ -1,0 +1,93 @@
+package handlers
+
+import (
+	"eddystone/internal/assistant"
+	"eddystone/internal/authoring"
+	"eddystone/internal/database"
+)
+
+// Response bodies that aren't a database row. The UI's TypeScript types are generated
+// from these (make types), so every JSON shape the API sends has a Go type.
+
+type AppInfo struct {
+	NoticeVersion   string `json:"notice_version"`
+	Acknowledged    bool   `json:"acknowledged"`
+	CrisisResources string `json:"crisis_resources"`
+}
+
+// SessionDetail is a session with everything shown on its page.
+type SessionDetail struct {
+	Session     database.Session             `json:"session"`
+	Messages    []database.Message           `json:"messages"`
+	Note        *database.Note               `json:"note"`
+	Commitments []database.Commitment        `json:"commitments"`
+	Goals       []database.Goal              `json:"goals"`
+	Suggestions []database.ProfileSuggestion `json:"suggestions"`
+	Offers      []database.Offer             `json:"offers"`
+	// Context is the latest context size; null until a reply since the API started.
+	Context     *assistant.ContextUse `json:"context"`
+	NotePending bool                  `json:"note_pending"`
+	NoteError   string                `json:"note_error"`
+}
+
+type DiscardResult struct {
+	Removed int64 `json:"removed"`
+}
+
+type Patterns struct {
+	Skills   []database.SkillHelpfulness `json:"skills"`
+	Themes   []database.ThemeCount       `json:"themes"`
+	Feelings []database.FeelingPoint     `json:"feelings"`
+}
+
+type Explanation struct {
+	ExplanationMd string `json:"explanation_md"`
+}
+
+// Transcription is the text of a dictation or a recording segment.
+type Transcription struct {
+	Text string `json:"text"`
+}
+
+type TranscriptSpeakers struct {
+	Speakers []string `json:"speakers"`
+}
+
+type VoiceStatus struct {
+	Dictation    bool   `json:"dictation"`
+	Speech       bool   `json:"speech"`
+	DefaultVoice string `json:"default_voice"`
+}
+
+type BooksState struct {
+	Enabled bool `json:"enabled"`
+	// Hint says how to turn book drafting on, when it's off.
+	Hint       string              `json:"hint,omitempty"`
+	BatchPages int                 `json:"batch_pages"`
+	Books      []database.Book     `json:"books"`
+	Jobs       []database.DraftJob `json:"jobs"`
+}
+
+type Estimate struct {
+	Pages            int    `json:"pages"`
+	EstimatedTokens  int    `json:"estimated_tokens"`
+	Batches          int    `json:"batches"`
+	BatchPages       int    `json:"batch_pages"`
+	FirstPagePreview string `json:"first_page_preview"`
+	PreviewPage      int    `json:"preview_page"`
+}
+
+type TidyTagsPreview struct {
+	Map     authoring.TagMap      `json:"map"`
+	Changes []authoring.TagChange `json:"changes"`
+}
+
+type TidyTagsResult struct {
+	Changed int `json:"changed"`
+}
+
+// RetiredSkill is the 410 body for a skill that was removed; MergedInto is "" unless it was merged.
+type RetiredSkill struct {
+	Error      string `json:"error"`
+	MergedInto string `json:"merged_into"`
+}

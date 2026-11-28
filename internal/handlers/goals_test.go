@@ -10,7 +10,7 @@ import (
 func TestGoalTransitions(t *testing.T) {
 	str := func(s string) *string { return &s }
 	cases := []struct {
-		from, to string
+		from, to database.GoalStatus
 		ok       bool
 	}{
 		{"proposed", "active", true},
@@ -21,7 +21,7 @@ func TestGoalTransitions(t *testing.T) {
 	}
 	for _, c := range cases {
 		g := database.Goal{Status: c.from, Title: "x"}
-		err := goalInput{Status: str(c.to)}.apply(&g)
+		err := goalInput{Status: &c.to}.apply(&g)
 		if (err == nil) != c.ok {
 			t.Errorf("%s -> %s: err = %v", c.from, c.to, err)
 		}

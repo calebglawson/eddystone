@@ -340,7 +340,7 @@ func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, inp
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
 	}
-	p := database.ProfileSuggestion{SessionID: &sessionID, Kind: in.Kind, Reason: strings.TrimSpace(in.Reason)}
+	p := database.ProfileSuggestion{SessionID: &sessionID, Kind: database.SuggestionKind(in.Kind), Reason: strings.TrimSpace(in.Reason)}
 	switch in.Kind {
 	case "about":
 		p.AboutText = strings.TrimSpace(in.AboutText)

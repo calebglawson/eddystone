@@ -82,7 +82,7 @@ func (h *Handler) addSegment(c *gin.Context) {
 			return
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"text": text})
+	c.JSON(http.StatusOK, Transcription{Text: text})
 }
 
 func (h *Handler) finishRecording(c *gin.Context) {

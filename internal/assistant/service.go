@@ -23,7 +23,7 @@ var (
 const maxToolRounds = 4
 
 type Event struct {
-	Type       string                      `json:"type"` // text | commitment | goal | suggestion | tool | error | done
+	Type       string                      `json:"type"` // text | commitment | goal | suggestion | offer | tool | usage | error | done
 	Text       string                      `json:"text,omitempty"`
 	Commitment *database.Commitment        `json:"commitment,omitempty"`
 	Goal       *database.Goal              `json:"goal,omitempty"`
@@ -157,7 +157,7 @@ func mergeTurns(msgs []database.Message, opening string) []Turn {
 		turns = append(turns, userText(opening))
 	}
 	for _, m := range msgs {
-		if n := len(turns); n > 0 && turns[n-1].Role == m.Role {
+		if n := len(turns); n > 0 && turns[n-1].Role == string(m.Role) {
 			var a, b []json.RawMessage
 			if json.Unmarshal(turns[n-1].Blocks, &a) == nil && json.Unmarshal(m.Blocks, &b) == nil {
 				joined, _ := json.Marshal(append(a, b...))
@@ -165,7 +165,7 @@ func mergeTurns(msgs []database.Message, opening string) []Turn {
 				continue
 			}
 		}
-		turns = append(turns, Turn{Role: m.Role, Blocks: m.Blocks})
+		turns = append(turns, Turn{Role: string(m.Role), Blocks: m.Blocks})
 	}
 	return turns
 }

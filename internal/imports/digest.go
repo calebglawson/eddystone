@@ -119,7 +119,7 @@ func (p *Processor) process(ctx context.Context, id int64) error {
 		when = doc.OccurredOn.Format("2006-01-02")
 	}
 	prompt := fmt.Sprintf("Document: %q (%s, %s)\n\n<document>\n%s\n</document>\n\nSummarize it in the requested JSON.",
-		doc.Title, strings.ReplaceAll(doc.Kind, "_", " "), when, body)
+		doc.Title, strings.ReplaceAll(string(doc.Kind), "_", " "), when, body)
 	digest, err := p.Model.Structured(ctx, assistant.Request{Kind: "import_digest", System: []assistant.SystemBlock{{Text: digestSystem, Label: "instructions"}}}, prompt, digestSchema)
 	if err != nil {
 		return err

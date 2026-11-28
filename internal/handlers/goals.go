@@ -16,7 +16,7 @@ import (
 // --- goals
 
 // goalTransitions is the goal lifecycle; any other status change is rejected.
-var goalTransitions = map[string][]string{
+var goalTransitions = map[database.GoalStatus][]database.GoalStatus{
 	"proposed": {"proposed", "active", "dropped"},
 	"active":   {"active", "achieved", "dropped"},
 	"achieved": {"achieved", "active"},
@@ -40,7 +40,7 @@ type goalInput struct {
 	Title    *string                `json:"title"`
 	WhyMd    *string                `json:"why_md"`
 	TargetOn Optional[database.Day] `json:"target_on"`
-	Status   *string                `json:"status"`
+	Status   *database.GoalStatus   `json:"status"`
 }
 
 // apply copies the set fields onto g, checking the status transition from g's current status.
@@ -158,13 +158,13 @@ func (h *Handler) patchSuggestion(c *gin.Context) {
 		return
 	}
 	var in struct {
-		Status      string                 `json:"status"`
-		AboutText   *string                `json:"about_text"`
-		OccurredOn  Optional[database.Day] `json:"occurred_on"`
-		PeriodLabel *string                `json:"period_label"`
-		Title       *string                `json:"title"`
-		BodyMd      *string                `json:"body_md"`
-		Category    *string                `json:"category"`
+		Status      database.SuggestionStatus `json:"status"`
+		AboutText   *string                   `json:"about_text"`
+		OccurredOn  Optional[database.Day]    `json:"occurred_on"`
+		PeriodLabel *string                   `json:"period_label"`
+		Title       *string                   `json:"title"`
+		BodyMd      *string                   `json:"body_md"`
+		Category    *string                   `json:"category"`
 		// Fields replaces an identity or person suggestion's proposed values (edited by the user).
 		Fields json.RawMessage `json:"fields"`
 	}

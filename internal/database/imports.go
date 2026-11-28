@@ -14,16 +14,16 @@ import (
 )
 
 type Document struct {
-	ID         int64   `alias:"document.id" json:"id"`
-	Kind       string  `alias:"document.kind" json:"kind"`
-	Title      string  `alias:"document.title" json:"title"`
-	OccurredOn *Day    `alias:"document.occurred_on" json:"occurred_on"`
-	Filename   string  `alias:"document.filename" json:"filename"`
-	SelfLabel  *string `alias:"document.self_label" json:"self_label"`
-	Status     string  `alias:"document.status" json:"status"`
-	Error      *string `alias:"document.error" json:"error"`
-	Digest     *Digest `alias:"document.digest" json:"digest"`
-	OtherLabel *string `alias:"document.other_label" json:"other_label"`
+	ID         int64          `alias:"document.id" json:"id"`
+	Kind       DocumentKind   `alias:"document.kind" json:"kind"`
+	Title      string         `alias:"document.title" json:"title"`
+	OccurredOn *Day           `alias:"document.occurred_on" json:"occurred_on"`
+	Filename   string         `alias:"document.filename" json:"filename"`
+	SelfLabel  *string        `alias:"document.self_label" json:"self_label"`
+	Status     DocumentStatus `alias:"document.status" json:"status"`
+	Error      *string        `alias:"document.error" json:"error"`
+	Digest     *Digest        `alias:"document.digest" json:"digest"`
+	OtherLabel *string        `alias:"document.other_label" json:"other_label"`
 	// ConsentConfirmedAt is when the user confirmed everyone agreed to be recorded (transcripts only).
 	ConsentConfirmedAt *time.Time `alias:"document.consent_confirmed_at" json:"consent_confirmed_at"`
 	CreatedAt          time.Time  `alias:"document.created_at" json:"created_at"`

@@ -1,0 +1,91 @@
+package database
+
+// String enums matching the database's CHECK constraints. The UI gets them as unions.
+
+type SessionKind string
+
+const (
+	SessionKindRegular SessionKind = "regular"
+	SessionKindSetup   SessionKind = "setup"
+)
+
+type OfferKind string
+
+const (
+	OfferKindVoice         OfferKind = "voice"
+	OfferKindQuestionnaire OfferKind = "questionnaire"
+)
+
+type MessageRole string
+
+const (
+	MessageRoleUser      MessageRole = "user"
+	MessageRoleAssistant MessageRole = "assistant"
+)
+
+type CommitmentStatus string
+
+const (
+	CommitmentStatusProposed CommitmentStatus = "proposed"
+	CommitmentStatusActive   CommitmentStatus = "active"
+	CommitmentStatusDone     CommitmentStatus = "done"
+	CommitmentStatusDropped  CommitmentStatus = "dropped"
+)
+
+type GoalStatus string
+
+const (
+	GoalStatusProposed GoalStatus = "proposed"
+	GoalStatusActive   GoalStatus = "active"
+	GoalStatusAchieved GoalStatus = "achieved"
+	GoalStatusDropped  GoalStatus = "dropped"
+)
+
+type SuggestionKind string
+
+const (
+	SuggestionKindAbout    SuggestionKind = "about"
+	SuggestionKindTimeline SuggestionKind = "timeline"
+	SuggestionKindIdentity SuggestionKind = "identity"
+	SuggestionKindPerson   SuggestionKind = "person"
+)
+
+type SuggestionStatus string
+
+const (
+	SuggestionStatusProposed  SuggestionStatus = "proposed"
+	SuggestionStatusAccepted  SuggestionStatus = "accepted"
+	SuggestionStatusDismissed SuggestionStatus = "dismissed"
+)
+
+type DocumentKind string
+
+const (
+	DocumentKindTranscript   DocumentKind = "transcript"
+	DocumentKindPersonalNote DocumentKind = "personal_note"
+)
+
+type DocumentStatus string
+
+const (
+	DocumentStatusRecording DocumentStatus = "recording"
+	DocumentStatusPending   DocumentStatus = "pending"
+	DocumentStatusDigested  DocumentStatus = "digested"
+	DocumentStatusFailed    DocumentStatus = "failed"
+)
+
+type DraftJobStatus string
+
+const (
+	DraftJobStatusPending DraftJobStatus = "pending"
+	DraftJobStatusDone    DraftJobStatus = "done"
+	DraftJobStatusFailed  DraftJobStatus = "failed"
+)
+
+type SkillStatus string
+
+const (
+	SkillStatusDraft    SkillStatus = "draft"
+	SkillStatusApproved SkillStatus = "approved"
+	SkillStatusRetired  SkillStatus = "retired"
+)

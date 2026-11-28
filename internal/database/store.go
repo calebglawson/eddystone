@@ -65,16 +65,16 @@ type QuestionnaireResponse struct {
 }
 
 type Session struct {
-	ID        int64      `alias:"session.id" json:"id"`
-	Title     string     `alias:"session.title" json:"title"`
-	StartedAt time.Time  `alias:"session.started_at" json:"started_at"`
-	EndedAt   *time.Time `alias:"session.ended_at" json:"ended_at"`
-	Kind      string     `alias:"session.kind" json:"kind"` // regular | setup
+	ID        int64       `alias:"session.id" json:"id"`
+	Title     string      `alias:"session.title" json:"title"`
+	StartedAt time.Time   `alias:"session.started_at" json:"started_at"`
+	EndedAt   *time.Time  `alias:"session.ended_at" json:"ended_at"`
+	Kind      SessionKind `alias:"session.kind" json:"kind"` // regular | setup
 }
 
 type Message struct {
 	ID        int64           `alias:"message.id" json:"id"`
-	Role      string          `alias:"message.role" json:"role"`
+	Role      MessageRole     `alias:"message.role" json:"role"`
 	Text      string          `alias:"message.text" json:"text"`
 	Blocks    json.RawMessage `alias:"message.blocks" json:"-"`
 	CreatedAt time.Time       `alias:"message.created_at" json:"created_at"`
@@ -90,17 +90,17 @@ type Note struct {
 }
 
 type Commitment struct {
-	ID           int64      `alias:"commitment.id" json:"id"`
-	SessionID    *int64     `alias:"commitment.session_id" json:"session_id"` // nil for ones the user added
-	SkillSlug    *string    `alias:"commitment.skill_slug" json:"skill_slug"`
-	Description  string     `alias:"commitment.description" json:"description"`
-	DueOn        *Day       `alias:"commitment.due_on" json:"due_on"`
-	Status       string     `alias:"commitment.status" json:"status"`
-	OutcomeMd    *string    `alias:"commitment.outcome_md" json:"outcome_md"`
-	Helpfulness  *int16     `alias:"commitment.helpfulness" json:"helpfulness"`
-	FollowedUpAt *time.Time `alias:"commitment.followed_up_at" json:"followed_up_at"`
-	GoalID       *int64     `alias:"commitment.goal_id" json:"goal_id"`
-	CreatedAt    time.Time  `alias:"commitment.created_at" json:"created_at"`
+	ID           int64            `alias:"commitment.id" json:"id"`
+	SessionID    *int64           `alias:"commitment.session_id" json:"session_id"` // nil for ones the user added
+	SkillSlug    *string          `alias:"commitment.skill_slug" json:"skill_slug"`
+	Description  string           `alias:"commitment.description" json:"description"`
+	DueOn        *Day             `alias:"commitment.due_on" json:"due_on"`
+	Status       CommitmentStatus `alias:"commitment.status" json:"status"`
+	OutcomeMd    *string          `alias:"commitment.outcome_md" json:"outcome_md"`
+	Helpfulness  *int16           `alias:"commitment.helpfulness" json:"helpfulness"`
+	FollowedUpAt *time.Time       `alias:"commitment.followed_up_at" json:"followed_up_at"`
+	GoalID       *int64           `alias:"commitment.goal_id" json:"goal_id"`
+	CreatedAt    time.Time        `alias:"commitment.created_at" json:"created_at"`
 }
 
 // --- profile & timeline
@@ -230,7 +230,7 @@ func (s *Store) HasEndedSession(ctx context.Context) (bool, error) {
 // Offer is a card Eddy showed in a session: choose a voice, or take a questionnaire (Code).
 type Offer struct {
 	ID        int64     `alias:"session_offer.id" json:"id"`
-	Kind      string    `alias:"session_offer.kind" json:"kind"` // voice | questionnaire
+	Kind      OfferKind `alias:"session_offer.kind" json:"kind"` // voice | questionnaire
 	Code      string    `alias:"session_offer.code" json:"code"`
 	CreatedAt time.Time `alias:"session_offer.created_at" json:"created_at"`
 }
@@ -442,7 +442,7 @@ func (s *Store) UpdateCommitment(ctx context.Context, c Commitment) (Commitment,
 	err := tbl.Commitment.UPDATE().SET(
 		tbl.Commitment.Description.SET(String(c.Description)),
 		tbl.Commitment.DueOn.SET(dateOrNull(c.DueOn)),
-		tbl.Commitment.Status.SET(String(c.Status)),
+		tbl.Commitment.Status.SET(String(string(c.Status))),
 		tbl.Commitment.OutcomeMd.SET(stringOrNull(c.OutcomeMd)),
 		tbl.Commitment.Helpfulness.SET(IntExp(int16OrNull(c.Helpfulness))),
 		tbl.Commitment.GoalID.SET(IntExp(int64OrNull(c.GoalID))),
