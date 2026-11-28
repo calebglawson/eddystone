@@ -223,8 +223,11 @@ func retag(ctx context.Context, store *database.Store, model imports.Structurer,
 			return fmt.Errorf("%s: %w", mapPath, err)
 		}
 	}
-	n, err := authoring.Retag(ctx, store, targets, m, mapPath != "", os.Stderr)
+	changes, err := authoring.Retag(ctx, store, targets, m, mapPath != "", os.Stderr)
+	for _, ch := range changes {
+		fmt.Fprintln(os.Stderr, ch)
+	}
 	verb := map[bool]string{true: "changed", false: "would change"}[mapPath != ""]
-	fmt.Fprintf(os.Stderr, "%s %d skills\n", verb, n)
+	fmt.Fprintf(os.Stderr, "%s %d skills\n", verb, len(changes))
 	return err
 }

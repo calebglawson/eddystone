@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -447,4 +448,55 @@ func (h *Handler) mergeSkills(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, res)
+}
+
+// previewRetag asks Claude to consolidate the frameworks and tags in use and returns
+// the rename map with every skill it would change. Nothing is saved.
+func (h *Handler) previewRetag(c *gin.Context) {
+	targets, err := authoring.LiveTargets(c, h.Store, h.Library.Get())
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	skills := make([]library.Skill, len(targets))
+	for i, t := range targets {
+		skills[i] = t.Skill
+	}
+	m, err := authoring.ProposeTagMap(c, h.Drafter.Model, skills)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	changes, err := authoring.Retag(c, h.Store, targets, m, false, io.Discard)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"map": m, "changes": changes})
+}
+
+// applyRetag saves a rename map from previewRetag to every skill and draft it changes.
+func (h *Handler) applyRetag(c *gin.Context) {
+	var in struct {
+		Map authoring.TagMap `json:"map"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	targets, err := authoring.LiveTargets(c, h.Store, h.Library.Get())
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	changes, err := authoring.Retag(c, h.Store, targets, in.Map, true, io.Discard)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Library.Reload(c); err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"changed": len(changes)})
 }

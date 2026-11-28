@@ -168,38 +168,91 @@ func RewriteFrontMatter(markdown, framework string, tags []string) (string, erro
 	return out, nil
 }
 
-// Retag reports every target the map changes and, with apply, saves it. Running it
-// again with the same map changes nothing.
-func Retag(ctx context.Context, store *database.Store, targets []RetagTarget, m TagMap, apply bool, w io.Writer) (changed int, err error) {
+// TagSet is a skill's framework and tags.
+type TagSet struct {
+	Framework string   `json:"framework"`
+	Tags      []string `json:"tags"`
+}
+
+// TagChange is one skill whose framework or tags a map changes.
+type TagChange struct {
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+	Draft bool   `json:"draft"`
+	From  TagSet `json:"from"`
+	To    TagSet `json:"to"`
+	where string // the file path, or db:<status>
+}
+
+// LiveTargets lists what the app can retag: every skill in the live library and every draft.
+// A built-in skill without a row gets one when retagged, the same as editing it in the app,
+// so it can be restored to the shipped file.
+func LiveTargets(ctx context.Context, store *database.Store, lib *library.Library) ([]RetagTarget, error) {
+	rows, err := store.Skills(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	bySlug := map[string]*database.SkillRow{}
+	var out []RetagTarget
+	for i := range rows {
+		bySlug[rows[i].Slug] = &rows[i]
+		if rows[i].Status != "draft" {
+			continue
+		}
+		if s, err := library.Validate(rows[i].Markdown); err == nil {
+			out = append(out, RetagTarget{Skill: s, Row: &rows[i]})
+		}
+	}
+	for _, s := range lib.All() {
+		row := bySlug[s.Slug]
+		if row == nil || row.Status != "approved" {
+			row = &database.SkillRow{Slug: s.Slug, Status: "approved"}
+		}
+		out = append(out, RetagTarget{Skill: s, Row: row})
+	}
+	return out, nil
+}
+
+// Retag returns every target the map changes and, with apply, saves it. Running it
+// again with the same map changes nothing. w gets notes about files it couldn't write.
+func Retag(ctx context.Context, store *database.Store, targets []RetagTarget, m TagMap, apply bool, w io.Writer) ([]TagChange, error) {
+	changes := []TagChange{}
 	for _, t := range targets {
 		framework, tags := m.Apply(t.Skill)
 		if framework == t.Skill.Framework && slices.Equal(tags, t.Skill.Tags) {
 			continue
 		}
-		where := t.Path
-		if t.Row != nil {
-			where = "db:" + t.Row.Status
+		ch := TagChange{
+			Slug: t.Skill.Slug, Title: t.Skill.Title, Draft: t.Row != nil && t.Row.Status == "draft",
+			From: TagSet{t.Skill.Framework, t.Skill.Tags}, To: TagSet{framework, tags}, where: t.Path,
 		}
-		fmt.Fprintf(w, "%s (%s)\n  %s [%s]\n  -> %s [%s]\n", t.Skill.Slug, where,
-			t.Skill.Framework, strings.Join(t.Skill.Tags, ", "), framework, strings.Join(tags, ", "))
-		changed++
+		if t.Row != nil {
+			ch.where = "db:" + t.Row.Status
+		}
+		changes = append(changes, ch)
 		if !apply {
 			continue
 		}
 		md, err := RewriteFrontMatter(t.Skill.Markdown, framework, tags)
 		if err != nil {
-			return changed, fmt.Errorf("%s: %w", t.Skill.Slug, err)
+			return changes, fmt.Errorf("%s: %w", t.Skill.Slug, err)
 		}
 		if t.Row != nil {
-			if err := store.UpdateSkill(ctx, t.Row.Slug, t.Row.Slug, md, t.Row.Status); err != nil {
-				return changed, fmt.Errorf("%s: %w", t.Skill.Slug, err)
+			if err := store.PutSkill(ctx, t.Row.Slug, md, t.Row.Status, nil); err != nil {
+				return changes, fmt.Errorf("%s: %w", t.Skill.Slug, err)
 			}
 		} else if err := os.WriteFile(t.Path, []byte(md), 0o644); err != nil {
 			// A deployed library dir is often read-only; its files are retagged in the repo instead.
-			fmt.Fprintf(w, "  skipped file: %v\n", err)
+			fmt.Fprintf(w, "%s: skipped file: %v\n", t.Skill.Slug, err)
 		}
 	}
-	return changed, nil
+	return changes, nil
+}
+
+// String is the change as the CLI prints it.
+func (c TagChange) String() string {
+	return fmt.Sprintf("%s (%s)\n  %s [%s]\n  -> %s [%s]", c.Slug, c.where,
+		c.From.Framework, strings.Join(c.From.Tags, ", "), c.To.Framework, strings.Join(c.To.Tags, ", "))
 }
 
 type count struct {

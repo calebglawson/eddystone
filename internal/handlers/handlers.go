@@ -71,6 +71,8 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/library/overlaps", h.findOverlaps)
 	r.POST("/library/overlaps/:id/dismiss", h.dismissOverlap)
 	r.POST("/library/merge", h.mergeSkills)
+	r.POST("/library/retag/preview", h.previewRetag)
+	r.POST("/library/retag/apply", h.applyRetag)
 	r.GET("/library/:slug", h.getSkill)
 	r.PUT("/library/:slug", h.editSkill)
 	r.DELETE("/library/:slug", h.retireSkill)
