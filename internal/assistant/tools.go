@@ -226,10 +226,7 @@ func (s *Service) getMeasures(ctx context.Context, _ int64, input json.RawMessag
 		}
 		fmt.Fprintf(&b, "%s\n", d.Name)
 		for i, r := range rs {
-			var res instruments.Result
-			if err := json.Unmarshal(r.Scores, &res); err != nil {
-				return "", err
-			}
+			res := r.Scores.Result
 			label := "latest"
 			if i == 1 {
 				label = "previous"

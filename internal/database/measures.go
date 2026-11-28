@@ -44,7 +44,7 @@ func (s *Store) LatestResponses(ctx context.Context, code string, n int64) ([]Qu
 // ScorePoint is one completed response's scores, as stored.
 type ScorePoint struct {
 	Date   time.Time
-	Scores json.RawMessage
+	Scores Scores
 }
 
 // ScoreHistory lists every response's scores by instrument, oldest first.

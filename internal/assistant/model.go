@@ -6,6 +6,8 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+
+	"eddystone/internal/database"
 )
 
 // Turn is one API message as stored: Blocks is the wire-format content array,
@@ -61,11 +63,7 @@ type Reply struct {
 	ContextTokens int64
 }
 
-type Feeling struct {
-	Name      string `json:"name"`
-	About     string `json:"about"` // who or what it's about, or ""
-	Intensity int    `json:"intensity"`
-}
+type Feeling = database.Feeling
 
 type NoteDraft struct {
 	Title           string    `json:"title"`

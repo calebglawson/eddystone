@@ -15,7 +15,7 @@ func TestSessionsListIncludesNotes(t *testing.T) {
 	open, _ := store.CreateSession(ctx)
 	done, _ := store.CreateSession(ctx)
 	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM session WHERE id IN ($1, $2)", open.ID, done.ID) })
-	if err := store.EndSession(ctx, done.ID, "Boss", Note{SummaryMd: "Talked about saying no.", Themes: []string{"boundaries"}, Feelings: json.RawMessage(`[]`), SkillsDiscussed: []string{}}); err != nil {
+	if err := store.EndSession(ctx, done.ID, "Boss", Note{SummaryMd: "Talked about saying no.", Themes: []string{"boundaries"}, SkillsDiscussed: []string{}}); err != nil {
 		t.Fatal(err)
 	}
 	list, err := store.Sessions(ctx)
@@ -61,7 +61,7 @@ func TestDeleteSessionCascades(t *testing.T) {
 	if _, err := store.AddMessages(ctx, s.ID, NewMessage{Role: "user", Text: "hi", Blocks: json.RawMessage(`[]`)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.EndSession(ctx, s.ID, "t", Note{Feelings: json.RawMessage(`[]`), Themes: []string{}, SkillsDiscussed: []string{}}); err != nil {
+	if err := store.EndSession(ctx, s.ID, "t", Note{Themes: []string{}, SkillsDiscussed: []string{}}); err != nil {
 		t.Fatal(err)
 	}
 	hadNote, err := store.DeleteSession(ctx, s.ID)

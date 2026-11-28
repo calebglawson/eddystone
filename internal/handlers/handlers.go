@@ -317,13 +317,8 @@ func (h *Handler) listQuestionnaires(c *gin.Context) {
 	for _, d := range h.Instruments.All() {
 		s := questionnaireSummary{Code: d.Code, Name: d.Name, CadenceDays: d.CadenceDays, History: []scorePoint{}}
 		for _, p := range history[d.Code] {
-			var r instruments.Result
-			if err := json.Unmarshal(p.Scores, &r); err != nil {
-				fail(c, err)
-				return
-			}
 			top := []instruments.Scored{}
-			for _, sc := range r.Scores {
+			for _, sc := range p.Scores.Scores {
 				if sc.Parent == "" {
 					top = append(top, sc)
 				}

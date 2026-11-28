@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"eddystone/internal/database"
-	"eddystone/internal/instruments"
 )
 
 const rolePrompt = `You are {{NAME}}, the reflection partner inside Eddystone, a private app one person uses to think through their life the way they would in a therapy session: situations, feelings, relationships, patterns, several tangled things at once. You are not their therapist and do not present yourself as one; you work alongside any therapy they do.
@@ -210,8 +209,8 @@ func aceText(r *database.QuestionnaireResponse) string {
 	if r == nil {
 		return "(Not taken.)\n"
 	}
-	var s instruments.Result
-	if err := json.Unmarshal(r.Scores, &s); err != nil || len(s.Scores) == 0 {
+	s := r.Scores.Result
+	if len(s.Scores) == 0 {
 		return "(Score unavailable.)\n"
 	}
 	var b strings.Builder
@@ -228,8 +227,8 @@ func bigFiveText(r *database.QuestionnaireResponse) string {
 	if r == nil {
 		return "(Not taken yet.)\n"
 	}
-	var s instruments.Result
-	if err := json.Unmarshal(r.Scores, &s); err != nil || len(s.Scores) == 0 {
+	s := r.Scores.Result
+	if len(s.Scores) == 0 {
 		return "(Scores unavailable.)\n"
 	}
 	var b strings.Builder

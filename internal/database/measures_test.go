@@ -73,7 +73,7 @@ func TestPatterns(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.EndSession(ctx, sess.ID, "t", Note{SummaryMd: "s", Themes: []string{"ZZ Boundaries", "zz boundaries "}, Feelings: json.RawMessage(`[{"name":"Anxious","intensity":6}]`), SkillsDiscussed: []string{}}); err != nil {
+	if err := store.EndSession(ctx, sess.ID, "t", Note{SummaryMd: "s", Themes: []string{"ZZ Boundaries", "zz boundaries "}, Feelings: Feelings{{Name: "Anxious", Intensity: 6}}, SkillsDiscussed: []string{}}); err != nil {
 		t.Fatal(err)
 	}
 

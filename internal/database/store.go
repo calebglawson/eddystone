@@ -57,11 +57,11 @@ type TimelineEvent struct {
 }
 
 type QuestionnaireResponse struct {
-	ID                int64           `alias:"instrument_response.id" json:"id"`
-	QuestionnaireCode string          `alias:"instrument_response.instrument_code" json:"questionnaire_code"`
-	Scores            json.RawMessage `alias:"instrument_response.scores" json:"scores"`
-	CompletedAt       time.Time       `alias:"instrument_response.completed_at" json:"completed_at"`
-	ExplanationMd     *string         `alias:"instrument_response.explanation_md" json:"explanation_md"`
+	ID                int64     `alias:"instrument_response.id" json:"id"`
+	QuestionnaireCode string    `alias:"instrument_response.instrument_code" json:"questionnaire_code"`
+	Scores            Scores    `alias:"instrument_response.scores" json:"scores"`
+	CompletedAt       time.Time `alias:"instrument_response.completed_at" json:"completed_at"`
+	ExplanationMd     *string   `alias:"instrument_response.explanation_md" json:"explanation_md"`
 }
 
 type Session struct {
@@ -81,12 +81,12 @@ type Message struct {
 }
 
 type Note struct {
-	SessionID       int64           `alias:"session_note.session_id" json:"session_id"`
-	SummaryMd       string          `alias:"session_note.summary_md" json:"summary_md"`
-	Themes          pq.StringArray  `alias:"session_note.themes" json:"themes"`
-	Feelings        json.RawMessage `alias:"session_note.feelings" json:"feelings"`
-	SkillsDiscussed pq.StringArray  `alias:"session_note.skills_discussed" json:"skills_discussed"`
-	CreatedAt       time.Time       `alias:"session_note.created_at" json:"created_at"`
+	SessionID       int64          `alias:"session_note.session_id" json:"session_id"`
+	SummaryMd       string         `alias:"session_note.summary_md" json:"summary_md"`
+	Themes          pq.StringArray `alias:"session_note.themes" json:"themes"`
+	Feelings        Feelings       `alias:"session_note.feelings" json:"feelings"`
+	SkillsDiscussed pq.StringArray `alias:"session_note.skills_discussed" json:"skills_discussed"`
+	CreatedAt       time.Time      `alias:"session_note.created_at" json:"created_at"`
 }
 
 type Commitment struct {
@@ -335,12 +335,19 @@ func (s *Store) EndSession(ctx context.Context, id int64, title string, n Note) 
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
+	if n.Feelings == nil {
+		n.Feelings = Feelings{}
+	}
+	feelings, err := json.Marshal(n.Feelings)
+	if err != nil {
+		return err
+	}
 	if _, err := tbl.Session.UPDATE(tbl.Session.Title, tbl.Session.EndedAt).SET(String(title), NOW()).
 		WHERE(tbl.Session.ID.EQ(Int64(id))).ExecContext(ctx, tx); err != nil {
 		return err
 	}
 	if _, err := tbl.SessionNote.INSERT(tbl.SessionNote.SessionID, tbl.SessionNote.SummaryMd, tbl.SessionNote.Themes, tbl.SessionNote.Feelings, tbl.SessionNote.SkillsDiscussed).
-		VALUES(id, n.SummaryMd, n.Themes, string(n.Feelings), n.SkillsDiscussed).
+		VALUES(id, n.SummaryMd, n.Themes, string(feelings), n.SkillsDiscussed).
 		ON_CONFLICT(tbl.SessionNote.SessionID).DO_UPDATE(SET(
 		tbl.SessionNote.SummaryMd.SET(tbl.SessionNote.EXCLUDED.SummaryMd),
 		tbl.SessionNote.Themes.SET(tbl.SessionNote.EXCLUDED.Themes),

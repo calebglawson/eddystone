@@ -135,8 +135,8 @@ func TestSessionFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if note.SummaryMd != "You explored..." || !strings.Contains(string(note.Feelings), `"intensity": 10`) && !strings.Contains(string(note.Feelings), `"intensity":10`) {
-		t.Errorf("note = %+v feelings=%s", note, note.Feelings)
+	if note.SummaryMd != "You explored..." || len(note.Feelings) != 1 || note.Feelings[0].Intensity != 10 {
+		t.Errorf("note = %+v feelings=%v", note, note.Feelings)
 	}
 	ended, _ := store.Session(ctx, sess.ID)
 	if ended.EndedAt == nil || ended.Title != "Snapping at partner" {

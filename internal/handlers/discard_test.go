@@ -35,7 +35,7 @@ func TestDiscardReplyAPI(t *testing.T) {
 	if code := post(`{"text":"hi"}`); code != http.StatusOK {
 		t.Errorf("discard = %d", code)
 	}
-	if err := store.EndSession(ctx, sess.ID, "t", database.Note{Themes: []string{}, SkillsDiscussed: []string{}, Feelings: []byte("[]")}); err != nil {
+	if err := store.EndSession(ctx, sess.ID, "t", database.Note{Themes: []string{}, SkillsDiscussed: []string{}}); err != nil {
 		t.Fatal(err)
 	}
 	if code := post(`{"text":"hi"}`); code != http.StatusConflict {

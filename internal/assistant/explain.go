@@ -77,10 +77,7 @@ func (s *Service) Explain(ctx context.Context, d *instruments.Definition, respon
 	}
 	b.WriteString("</instrument>\n\n<results oldest_first=\"true\">\n")
 	for i, r := range history[:idx+1] {
-		var res instruments.Result
-		if err := json.Unmarshal(r.Scores, &res); err != nil {
-			return "", err
-		}
+		res := r.Scores.Result
 		marker := ""
 		if i == idx {
 			marker = " (the result to explain)"

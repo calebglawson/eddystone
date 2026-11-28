@@ -321,13 +321,9 @@ func (s *Service) End(ctx context.Context, sessionID int64) (*database.Note, err
 	for i := range draft.Feelings {
 		draft.Feelings[i].Intensity = min(max(draft.Feelings[i].Intensity, 0), 10)
 	}
-	feelings, err := json.Marshal(nonNil(draft.Feelings))
-	if err != nil {
-		return nil, err
-	}
 	n := database.Note{
 		SessionID: sessionID, SummaryMd: draft.SummaryMd, Themes: nonNil(draft.Themes),
-		Feelings: feelings, SkillsDiscussed: nonNil(draft.SkillsDiscussed),
+		Feelings: database.Feelings(nonNil(draft.Feelings)), SkillsDiscussed: nonNil(draft.SkillsDiscussed),
 	}
 	if err := s.store.EndSession(ctx, sessionID, draft.Title, n); err != nil {
 		return nil, err

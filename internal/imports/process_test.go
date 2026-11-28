@@ -71,7 +71,7 @@ func TestProcessAndSearch(t *testing.T) {
 	if err := db.QueryRow("SELECT count(*) FROM document_chunk WHERE document_id = $1", doc.ID).Scan(&chunks); err != nil || chunks != 1 {
 		t.Fatalf("chunks = %d, %v", chunks, err)
 	}
-	if d, _ := store.Document(ctx, doc.ID); d.Status != "digested" || !strings.Contains(string(d.Digest), "coworker") {
+	if d, _ := store.Document(ctx, doc.ID); d.Status != "digested" || d.Digest == nil || !strings.Contains(d.Digest.SummaryMd, "coworker") {
 		t.Fatalf("after success: %+v", d)
 	}
 
