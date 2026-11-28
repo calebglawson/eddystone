@@ -66,7 +66,7 @@ The bundled skills are short descriptions, in our own words, of techniques that 
 
 **Recording.** History → Record a session captures both sides of a call that runs in another browser tab (desktop Chrome or Edge, which can share tab audio; the page needs HTTPS or localhost). Click Start, allow the microphone, then pick the call's tab and tick "Share tab audio". Wear headphones so the mic hears only you. The mic is labelled You and the tab audio gets the name you enter. Each side's speech is cut into utterances in the browser (Silero VAD), sent to local Whisper one at a time, and stored as text as it arrives; audio is never stored. Stop & save (or ending the share) waits for the last utterances, then the transcript is saved as Vibe-format JSON and summarized. If the page closes mid-call, the text so far is kept and History offers Finish.
 
-**Transcript upload.** For other browsers, or calls you didn't record in eddy: History → Upload a transcript takes Zoom, Teams or Google Meet captions (`.vtt`), a Vibe export (`.json` or text), or "Name: text" lines. eddy lists the speakers, you pick which one is you, confirm consent, and it's summarized like a recording.
+**Transcript upload.** For other browsers, or calls you didn't record in eddy: History → Upload a transcript takes Zoom, Teams or Google Meet captions (`.vtt`) or "Name: text" lines. Only upload conversations everyone in them agreed to have transcribed. eddy lists the speakers, you pick which one is you, confirm consent, and it's summarized like a recording.
 
 **Notes.** History → Import notes takes Markdown or text files.
 

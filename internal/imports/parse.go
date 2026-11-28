@@ -20,7 +20,7 @@ type Turn struct {
 	Text    string
 }
 
-var ErrNoSpeakers = errors.New("no speaker labels found; turn on speaker labels in Vibe's export")
+var ErrNoSpeakers = errors.New("no speaker labels found; use captions with speaker names (.vtt) or lines like \"Name: what they said\"")
 
 var (
 	colonTurn  = regexp.MustCompile(`^([A-Z][\w .'-]{0,30}):\s+(.*)$`)
