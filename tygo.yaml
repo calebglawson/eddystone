@@ -1,0 +1,59 @@
+# Generates the UI's API types from the Go types the API sends: make types
+# Output goes to the sibling eddystone-ui checkout.
+type_mappings:
+  time.Time: "string /* RFC 3339 */"
+  pq.StringArray: "string[]"
+  json.RawMessage: "unknown"
+  database.Day: "database.Day"
+  database.Session: "database.Session"
+  database.Message: "database.Message"
+  database.Note: "database.Note"
+  database.Commitment: "database.Commitment"
+  database.Goal: "database.Goal"
+  database.ProfileSuggestion: "database.ProfileSuggestion"
+  database.Offer: "database.Offer"
+  database.SkillHelpfulness: "database.SkillHelpfulness"
+  database.ThemeCount: "database.ThemeCount"
+  database.FeelingPoint: "database.FeelingPoint"
+  database.Book: "database.Book"
+  database.DraftJob: "database.DraftJob"
+  database.SkillRow: "database.SkillRow"
+  instruments.Result: "instruments.Result"
+  instruments.Scored: "instruments.Scored"
+  library.Skill: "library.Skill"
+  authoring.TagMap: "authoring.TagMap"
+  authoring.TagChange: "authoring.TagChange"
+  assistant.ContextUse: "{ tokens: number; window: number }"
+packages:
+  - path: "eddystone/internal/database"
+    output_path: "../eddystone-ui/src/api/generated/database.ts"
+    exclude_files: ["date.go", "migrate.go"]
+    enum_style: "union"
+    optional_type: "null"
+    frontmatter: |
+      import type * as instruments from "./instruments";
+      /** A calendar day, YYYY-MM-DD. */
+      export type Day = string;
+  - path: "eddystone/internal/handlers"
+    output_path: "../eddystone-ui/src/api/generated/handlers.ts"
+    include_files: ["responses.go"]
+    optional_type: "null"
+    frontmatter: |
+      import type * as authoring from "./authoring";
+      import type * as database from "./database";
+      import type * as instruments from "./instruments";
+  - path: "eddystone/internal/instruments"
+    output_path: "../eddystone-ui/src/api/generated/instruments.ts"
+  - path: "eddystone/internal/library"
+    output_path: "../eddystone-ui/src/api/generated/library.ts"
+    include_files: ["library.go"]
+  - path: "eddystone/internal/authoring"
+    output_path: "../eddystone-ui/src/api/generated/authoring.ts"
+    include_files: ["tidytags.go", "merge.go"]
+    optional_type: "null"
+    frontmatter: |
+      import type * as database from "./database";
+      import type * as library from "./library";
+  - path: "eddystone/internal/assistant"
+    output_path: "../eddystone-ui/src/api/generated/assistant.ts"
+    include_files: ["profilehelp.go"]

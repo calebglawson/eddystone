@@ -10,7 +10,9 @@ import (
 // Typed jsonb columns. Each scans from the stored JSON, so callers never unmarshal by hand.
 
 // Scores is a questionnaire result as stored. It marshals as the embedded instruments.Result.
-type Scores struct{ instruments.Result }
+type Scores struct {
+	instruments.Result `tstype:",extends"`
+}
 
 func (s *Scores) Scan(src any) error { return scanJSON(src, &s.Result) }
 

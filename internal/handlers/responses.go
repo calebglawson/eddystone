@@ -1,9 +1,12 @@
 package handlers
 
 import (
+	"time"
+
 	"eddystone/internal/assistant"
 	"eddystone/internal/authoring"
 	"eddystone/internal/database"
+	"eddystone/internal/instruments"
 )
 
 // Response bodies that aren't a database row. The UI's TypeScript types are generated
@@ -61,8 +64,8 @@ type VoiceStatus struct {
 
 type BooksState struct {
 	Enabled bool `json:"enabled"`
-	// Hint says how to turn book drafting on, when it's off.
-	Hint       string              `json:"hint,omitempty"`
+	// Hint says how to turn book drafting on; "" when it's on.
+	Hint       string              `json:"hint"`
 	BatchPages int                 `json:"batch_pages"`
 	Books      []database.Book     `json:"books"`
 	Jobs       []database.DraftJob `json:"jobs"`
@@ -90,4 +93,21 @@ type TidyTagsResult struct {
 type RetiredSkill struct {
 	Error      string `json:"error"`
 	MergedInto string `json:"merged_into"`
+}
+
+type QuestionnaireSummary struct {
+	Code          string     `json:"code"`
+	Name          string     `json:"name"`
+	CadenceDays   int        `json:"cadence_days"`
+	LastCompleted *time.Time `json:"last_completed"`
+	// Active is whether the user does this questionnaire; one that is off is never due.
+	Active bool `json:"active"`
+	Due    bool `json:"due"`
+	// History is each past result's top-level scores, oldest first, for the Insights charts.
+	History []ScorePoint `json:"history"`
+}
+
+type ScorePoint struct {
+	Date   time.Time            `json:"date"`
+	Scores []instruments.Scored `json:"scores"`
 }

@@ -32,8 +32,8 @@ func notFound(err error) error {
 // Rows are scanned straight into these API shapes via jet's alias tags.
 
 type Profile struct {
-	AboutMd string `alias:"profile.about_md" json:"about_md"`
-	Identity
+	AboutMd   string `alias:"profile.about_md" json:"about_md"`
+	Identity  `tstype:",extends"`
 	UpdatedAt time.Time `alias:"profile.updated_at" json:"updated_at"`
 }
 
@@ -253,8 +253,8 @@ func (s *Store) Offers(ctx context.Context, sessionID int64) ([]Offer, error) {
 
 // SessionListItem is a session with its note's themes and summary, when it has a note.
 type SessionListItem struct {
-	Session
-	Themes  pq.StringArray `alias:"session_note.themes" json:"themes"`
+	Session `tstype:",extends"`
+	Themes  pq.StringArray `alias:"session_note.themes" json:"themes" tstype:"string[] | null"` // null without a note
 	Summary *string        `alias:"session_note.summary_md" json:"summary_md"`
 }
 

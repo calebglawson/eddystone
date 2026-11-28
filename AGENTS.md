@@ -26,6 +26,7 @@ Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice (be
 ## Working on the code
 
 - Tests: `make test` with `EDDYSTONE_TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5434/eddystone_test?sslmode=disable"` (create the DB once: `docker exec eddystone-db psql -U postgres -c 'CREATE DATABASE eddystone_test'`). Packages share the DB, so tests run with `-p 1`.
+- After changing a JSON type the API sends, run `make types` to regenerate the UI's types (`../eddystone-ui/src/api/generated`, config in `tygo.yaml`) and commit them in the UI repo; `make types-check` fails when they're stale. Names follow the glossary in CONTRIBUTING.md.
 - Schema: add a goose migration in `migrations/`, run `go run ./cmd/eddystone-api -config .eddystone_config.json -migrate-only`, then regenerate `.gen/` with jet (command in README). Never edit `.gen/` by hand. Migrations must not rewrite or drop existing user data.
 - Questionnaires live in `internal/instruments/defs/` and must carry `citation`, `source_url` and `license_note`. Add one only with terms that allow it; mark non-commercial terms with `"noncommercial": true`, and update THIRD_PARTY_NOTICES.md.
 - Skills live in `library/skills/`; describe techniques in your own words and cite the source (library/README.md).

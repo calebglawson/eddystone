@@ -18,23 +18,33 @@ import (
 type Source struct {
 	Author   string `yaml:"author" json:"author"`
 	Title    string `yaml:"title" json:"title"`
-	Location string `yaml:"location" json:"location,omitempty"`
+	Location string `yaml:"location,omitempty" json:"location,omitempty"`
 }
 
 type Skill struct {
-	Slug      string   `yaml:"slug" json:"slug"`
-	Title     string   `yaml:"title" json:"title"`
-	Framework string   `yaml:"framework" json:"framework"`
-	Tags      []string `yaml:"tags" json:"tags"`
-	WhenToUse string   `yaml:"when_to_use" json:"when_to_use"`
-	Sources   []Source `yaml:"sources" json:"sources"`
-	Body      string   `yaml:"-" json:"body"`
+	Slug      string   `json:"slug"`
+	Title     string   `json:"title"`
+	Framework string   `json:"framework"`
+	Tags      []string `json:"tags"`
+	WhenToUse string   `json:"when_to_use"`
+	Sources   []Source `json:"sources"`
+	Body      string   `json:"body"`
 	// Authored marks skills written in the app rather than shipped as files.
-	Authored bool `yaml:"-" json:"authored"`
+	Authored bool `json:"authored"`
 	// Edited marks a built-in skill whose text was changed in the app.
-	Edited bool `yaml:"-" json:"edited"`
+	Edited bool `json:"edited"`
 	// Markdown is the full source text, front-matter included, for editing.
-	Markdown string `yaml:"-" json:"-"`
+	Markdown string `json:"-"`
+}
+
+// frontMatter is a skill file's YAML header.
+type frontMatter struct {
+	Slug      string   `yaml:"slug"`
+	Title     string   `yaml:"title"`
+	Framework string   `yaml:"framework"`
+	Tags      []string `yaml:"tags"`
+	WhenToUse string   `yaml:"when_to_use"`
+	Sources   []Source `yaml:"sources"`
 }
 
 type Library struct {
@@ -113,12 +123,16 @@ func Validate(markdown string) (Skill, error) {
 	if !ok {
 		return Skill{}, fmt.Errorf("unterminated front-matter")
 	}
-	var s Skill
+	var fm frontMatter
 	dec := yaml.NewDecoder(bytes.NewReader(front))
 	dec.KnownFields(true)
-	if err := dec.Decode(&s); err != nil {
+	if err := dec.Decode(&fm); err != nil {
 		return Skill{}, fmt.Errorf("bad front-matter: %w", err)
 	}
+	if fm.Tags == nil {
+		fm.Tags = []string{}
+	}
+	s := Skill{Slug: fm.Slug, Title: fm.Title, Framework: fm.Framework, Tags: fm.Tags, WhenToUse: fm.WhenToUse, Sources: fm.Sources}
 	s.Body = strings.TrimSpace(string(body))
 	s.Markdown = string(data)
 	switch {

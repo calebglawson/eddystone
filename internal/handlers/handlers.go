@@ -285,23 +285,6 @@ func (h *Handler) deleteTimeline(c *gin.Context) {
 
 // --- questionnaires
 
-type QuestionnaireSummary struct {
-	Code          string     `json:"code"`
-	Name          string     `json:"name"`
-	CadenceDays   int        `json:"cadence_days"`
-	LastCompleted *time.Time `json:"last_completed"`
-	// Active is whether the user does this questionnaire; one that is off is never due.
-	Active bool `json:"active"`
-	Due    bool `json:"due"`
-	// History is each past result's top-level scores, oldest first, for the Insights charts.
-	History []ScorePoint `json:"history"`
-}
-
-type ScorePoint struct {
-	Date   time.Time            `json:"date"`
-	Scores []instruments.Scored `json:"scores"`
-}
-
 func (h *Handler) listQuestionnaires(c *gin.Context) {
 	history, err := h.Store.ScoreHistory(c)
 	if err != nil {
