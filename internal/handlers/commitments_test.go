@@ -46,6 +46,9 @@ func TestCreateCommitment(t *testing.T) {
 	if w.Code != http.StatusCreated {
 		t.Fatalf("code %d: %s", w.Code, w.Body)
 	}
+	if !strings.Contains(w.Body.String(), `"due_on":"2030-01-02"`) {
+		t.Errorf("due_on should be a bare day: %s", w.Body)
+	}
 	var c database.Commitment
 	_ = json.Unmarshal(w.Body.Bytes(), &c)
 	if c.Status != "active" || c.SessionID != nil || c.GoalID != nil || c.DueOn == nil {

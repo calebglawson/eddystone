@@ -17,7 +17,7 @@ type Document struct {
 	ID         int64           `alias:"document.id" json:"id"`
 	Kind       string          `alias:"document.kind" json:"kind"`
 	Title      string          `alias:"document.title" json:"title"`
-	OccurredOn *time.Time      `alias:"document.occurred_on" json:"occurred_on"`
+	OccurredOn *Day            `alias:"document.occurred_on" json:"occurred_on"`
 	Filename   string          `alias:"document.filename" json:"filename"`
 	SelfLabel  *string         `alias:"document.self_label" json:"self_label"`
 	Status     string          `alias:"document.status" json:"status"`
@@ -35,7 +35,7 @@ var documentCols = ColumnList{tbl.Document.ID, tbl.Document.Kind, tbl.Document.T
 type NewDocument struct {
 	Kind       string
 	Title      string
-	OccurredOn *time.Time
+	OccurredOn *Day
 	Filename   string
 	Content    string
 	SelfLabel  *string
@@ -171,7 +171,7 @@ type DocumentIndexEntry struct {
 	ID         int64
 	Kind       string
 	Title      string
-	OccurredOn *time.Time
+	OccurredOn *Day
 	Themes     []string
 }
 

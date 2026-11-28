@@ -162,7 +162,7 @@ func TestSessionFlow(t *testing.T) {
 }
 
 func TestBuildSystemOrder(t *testing.T) {
-	due := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	due := database.NewDay(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC))
 	blocks := BuildSystem("- stop | STOP | DBT | when: Urges. | tags: distress\n", Context{
 		Profile:         database.Profile{AboutMd: "I am a software engineer."},
 		Timeline:        []database.TimelineEvent{{Title: "Moved to Denver", PeriodLabel: "2019"}},

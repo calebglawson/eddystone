@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"eddystone/internal/database"
 	"eddystone/internal/instruments"
@@ -294,11 +293,11 @@ func (s *Service) proposeCommitment(ctx context.Context, sessionID int64, input 
 	return fmt.Sprintf("Shown to the user as commitment #%d. They can accept, edit or dismiss it.", c.ID), nil
 }
 
-func parseDay(v *string, field string) (*time.Time, error) {
+func parseDay(v *string, field string) (*database.Day, error) {
 	if v == nil || *v == "" {
 		return nil, nil
 	}
-	d, err := time.Parse("2006-01-02", *v)
+	d, err := database.ParseDay(*v)
 	if err != nil {
 		return nil, fmt.Errorf("%s must be YYYY-MM-DD or null", field)
 	}

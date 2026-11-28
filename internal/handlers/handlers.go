@@ -154,7 +154,7 @@ func idParam(c *gin.Context) (int64, bool) {
 }
 
 // date is a YYYY-MM-DD JSON string, or null.
-type date struct{ t *time.Time }
+type date struct{ t *database.Day }
 
 func (d *date) UnmarshalJSON(b []byte) error {
 	if string(b) == "null" || string(b) == `""` {
@@ -164,9 +164,9 @@ func (d *date) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return err
 	}
-	t, err := time.Parse("2006-01-02", s)
+	t, err := database.ParseDay(s)
 	if err != nil {
-		return fmt.Errorf("dates must be YYYY-MM-DD")
+		return err
 	}
 	d.t = &t
 	return nil
@@ -824,7 +824,7 @@ func (h *Handler) createCommitment(c *gin.Context) {
 		badRequest(c, "description is required")
 		return
 	}
-	var due *time.Time
+	var due *database.Day
 	if in.DueOn != nil {
 		due = in.DueOn.t
 	}

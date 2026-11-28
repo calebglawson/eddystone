@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"time"
 
 	tbl "eddystone/.gen/eddystone/public/table"
 
@@ -31,7 +30,7 @@ type Segment struct {
 // CreateRecording starts a transcript document that stays out of the import queue
 // (status 'recording') until FinishRecording.
 // The caller has confirmed that everyone on the call agreed to be recorded.
-func (s *Store) CreateRecording(ctx context.Context, title string, occurredOn *time.Time, otherLabel string) (Document, error) {
+func (s *Store) CreateRecording(ctx context.Context, title string, occurredOn *Day, otherLabel string) (Document, error) {
 	t := tbl.Document
 	var out Document
 	err := t.INSERT(t.Kind, t.Title, t.OccurredOn, t.Filename, t.Content, t.SelfLabel, t.Status, t.OtherLabel, t.ConsentConfirmedAt).

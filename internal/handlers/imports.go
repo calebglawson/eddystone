@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"eddystone/internal/database"
 	"eddystone/internal/imports"
@@ -71,14 +70,14 @@ func (h *Handler) createDocuments(c *gin.Context) {
 		badRequest(c, "kind must be personal_note or transcript")
 		return
 	}
-	var date *time.Time
+	var date *database.Day
 	if v := c.PostForm("occurred_on"); v != "" {
-		t, err := time.Parse("2006-01-02", v)
+		d, err := database.ParseDay(v)
 		if err != nil {
 			badRequest(c, "occurred_on must be YYYY-MM-DD")
 			return
 		}
-		date = &t
+		date = &d
 	}
 	files := form.File["files"]
 	if len(files) == 0 {
@@ -105,8 +104,8 @@ func (h *Handler) createDocuments(c *gin.Context) {
 			SelfLabel: selfLabel, ConsentConfirmed: kind == "transcript"}
 		if d.OccurredOn == nil {
 			if m := dateInName.FindString(fh.Filename); m != "" {
-				if t, err := time.Parse("2006-01-02", m); err == nil {
-					d.OccurredOn = &t
+				if day, err := database.ParseDay(m); err == nil {
+					d.OccurredOn = &day
 				}
 			}
 		}
