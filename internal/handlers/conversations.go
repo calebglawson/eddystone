@@ -24,7 +24,7 @@ const (
 	maxChatJSONBytes     = 64 << 20
 )
 
-const errNotParticipant = "confirm that you took part in this conversation"
+const errNotParticipant = "confirm that you took part in this conversation and have the right to share it"
 
 // chatUpload is a conversation file: its name and text, and from a zip, its media.
 type chatUpload struct {
