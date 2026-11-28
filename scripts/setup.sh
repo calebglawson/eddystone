@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Sets up eddy for local use. Safe to re-run: it keeps an existing config, token and models.
-#   scripts/setup.sh           config, Postgres, eddy-ui checkout and npm install
+# Sets up Eddystone for local use. Safe to re-run: it keeps an existing config, token and models.
+#   scripts/setup.sh           config, Postgres, eddystone-ui checkout and npm install
 #   scripts/setup.sh --voice   also local dictation (Whisper) and spoken replies (Kokoro)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT=$PWD
-UI="$ROOT/../eddy-ui"
-UI_REPO=${EDDY_UI_REPO:-https://github.com/calebglawson/eddy-ui.git}
-CONFIG=.eddy_config.json
+UI="$ROOT/../eddystone-ui"
+UI_REPO=${EDDYSTONE_UI_REPO:-https://github.com/calebglawson/eddystone-ui.git}
+CONFIG=.eddystone_config.json
 VOICE=0
 for arg in "$@"; do
   case $arg in
@@ -57,19 +57,19 @@ else
 fi
 TOKEN=$(cfg_get api_token)
 [[ ${#TOKEN} -ge 32 ]] || { echo "api_token in $CONFIG is missing or too short; set it with: openssl rand -hex 32" >&2; exit 1; }
-env_set .env EDDY_API_TOKEN "$TOKEN"   # for `docker compose --profile full`
+env_set .env EDDYSTONE_API_TOKEN "$TOKEN"   # for `docker compose --profile full`
 chmod 600 .env
 
 step "Postgres"
 docker compose up -d --wait postgres
 
-step "eddy-ui"
+step "eddystone-ui"
 if [[ -d $UI/.git ]]; then
   echo "found $UI"
 else
   git clone "$UI_REPO" "$UI"
 fi
-env_set "$UI/.env.local" EDDY_DEV_API_TOKEN "$TOKEN"
+env_set "$UI/.env.local" EDDYSTONE_DEV_API_TOKEN "$TOKEN"
 chmod 600 "$UI/.env.local"
 (cd "$UI" && npm ci --no-audit --no-fund)
 
@@ -105,7 +105,7 @@ if [[ $VOICE == 1 ]]; then
   [[ -s $sample ]] || curl -fsL -o "$sample" https://github.com/ggml-org/whisper.cpp/raw/refs/heads/master/samples/jfk.wav
   curl -fs 127.0.0.1:8178/inference -F file=@"$sample" -F response_format=json | grep -qi "country" && echo "dictation works"
   curl -fs 127.0.0.1:8880/v1/audio/speech -H 'Content-Type: application/json' \
-    -d '{"model":"kokoro","input":"Hello from eddy.","voice":"af_heart","response_format":"mp3"}' -o /dev/null && echo "spoken replies work"
+    -d '{"model":"kokoro","input":"Hello from Eddy.","voice":"af_heart","response_format":"mp3"}' -o /dev/null && echo "spoken replies work"
 fi
 
 step "Done"
@@ -114,5 +114,5 @@ if [[ -z $(cfg_get anthropic_api_key) && -z ${ANTHROPIC_API_KEY:-} ]]; then
 fi
 cat <<MSG
 Start the API:   make dev
-Start the UI:    cd ../eddy-ui && npm run dev    (then open http://localhost:5173)
+Start the UI:    cd ../eddystone-ui && npm run dev    (then open http://localhost:5173)
 MSG

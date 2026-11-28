@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 )
 
 // A session proposes a goal, links a commitment to it and suggests profile additions;

@@ -3,7 +3,7 @@ package imports
 import (
 	"strings"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 )
 
 const (

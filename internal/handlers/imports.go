@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"eddy/internal/database"
-	"eddy/internal/imports"
+	"eddystone/internal/database"
+	"eddystone/internal/imports"
 
 	"github.com/gin-gonic/gin"
 )

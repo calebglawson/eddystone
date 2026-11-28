@@ -6,7 +6,7 @@ import (
 	"os"
 )
 
-const DefaultPath = ".eddy_config.json"
+const DefaultPath = ".eddystone_config.json"
 
 const DefaultCrisisResources = "In the US, call or text 988 (Suicide & Crisis Lifeline) any time. If you are in immediate danger, call 911 or go to the nearest emergency room."
 
@@ -21,7 +21,7 @@ type Config struct {
 	AnthropicAPIKey string `json:"anthropic_api_key"`
 	Model           string `json:"model"`
 	// Calls overrides model and/or effort per kind of call (chat, note, memory,
-	// import_digest, ...); unset kinds use Model and eddy's per-kind effort.
+	// import_digest, ...); unset kinds use Model and Eddystone's per-kind effort.
 	Calls      map[string]Call `json:"calls"`
 	LibraryDir string          `json:"library_dir"`
 	// ExtraLibraryDirs and ExtraInstrumentsDir load your own skill files and
@@ -64,10 +64,10 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("failed to parse config file %s: %w", path, err)
 	}
 	// The environment wins over the file, so containers can share one config file.
-	if v := os.Getenv("EDDY_DATABASE_URL"); v != "" {
+	if v := os.Getenv("EDDYSTONE_DATABASE_URL"); v != "" {
 		c.DatabaseURL = v
 	}
-	if v := os.Getenv("EDDY_API_TOKEN"); v != "" {
+	if v := os.Getenv("EDDYSTONE_API_TOKEN"); v != "" {
 		c.APIToken = v
 	}
 	if c.DatabaseURL == "" {

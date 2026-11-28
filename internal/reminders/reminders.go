@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"eddy/internal/database"
-	"eddy/internal/instruments"
+	"eddystone/internal/database"
+	"eddystone/internal/instruments"
 )
 
 // Ntfy posts to one topic on an ntfy server.
@@ -135,7 +135,7 @@ func (r *Daily) SendNow(ctx context.Context) (bool, error) {
 	if r.AppURL != "" {
 		click = strings.TrimRight(r.AppURL, "/") + path
 	}
-	return true, r.Ntfy.Send(ctx, "eddy", body, click)
+	return true, r.Ntfy.Send(ctx, "Eddystone", body, click)
 }
 
 // Run sends the digest every day at At until ctx ends.

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"eddy/internal/assistant"
-	"eddy/internal/database"
+	"eddystone/internal/assistant"
+	"eddystone/internal/database"
 
 	_ "github.com/lib/pq"
 )
@@ -25,9 +25,9 @@ func (f fakeStructurer) Structured(context.Context, assistant.Request, string, m
 }
 
 func testDB(t *testing.T) (*sql.DB, *database.Store) {
-	dsn := os.Getenv("EDDY_TEST_DATABASE_URL")
+	dsn := os.Getenv("EDDYSTONE_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("EDDY_TEST_DATABASE_URL not set")
+		t.Skip("EDDYSTONE_TEST_DATABASE_URL not set")
 	}
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {

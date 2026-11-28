@@ -1,5 +1,5 @@
 {
-  "database_url": "postgresql://postgres:postgres@localhost:5434/eddy?sslmode=disable",
+  "database_url": "postgresql://postgres:postgres@localhost:5434/eddystone?sslmode=disable",
   "port": 8090,
   "api_token": "generate with: openssl rand -hex 32",
   "anthropic_api_key": "",

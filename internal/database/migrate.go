@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"eddy/migrations"
+	"eddystone/migrations"
 	"log/slog"
 
 	"github.com/pressly/goose/v3"

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	tbl "eddy/.gen/eddy/public/table"
+	tbl "eddystone/.gen/eddystone/public/table"
 
 	. "github.com/go-jet/jet/v2/postgres"
 )

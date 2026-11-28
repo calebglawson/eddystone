@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 )
 
-// background renders what eddy knows about the user beyond About me, for the
+// background renders what Eddy knows about the user beyond About me, for the
 // one-off profile helpers below.
 func (s *Service) background(ctx context.Context) (string, []database.Person, error) {
 	var b strings.Builder
@@ -130,7 +130,7 @@ type Reshaped struct {
 	Notes string `json:"notes"`
 }
 
-// ReshapeAbout rewrites text per instruction. With fillGaps, eddy's background
+// ReshapeAbout rewrites text per instruction. With fillGaps, Eddy's background
 // material is included so missing facts can be added from it.
 func (s *Service) ReshapeAbout(ctx context.Context, text, instruction string, fillGaps bool) (Reshaped, error) {
 	var prompt strings.Builder

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"eddy/internal/database"
-	"eddy/internal/instruments"
-	"eddy/internal/library"
+	"eddystone/internal/database"
+	"eddystone/internal/instruments"
+	"eddystone/internal/library"
 )
 
 // searchResultLimit caps one search_history result (~2k tokens), since tool
@@ -141,7 +141,7 @@ func (s *Service) tools() []Tool {
 		},
 		{
 			Name: "search_history",
-			Description: "Full-text search of the user's imported therapy transcripts, personal therapy notes, and past eddy sessions. " +
+			Description: "Full-text search of the user's imported therapy transcripts, personal therapy notes, and past Eddystone sessions. " +
 				"Use it when they refer to the past or a pattern seems familiar. Keyword search: use the specific words likely to appear, " +
 				"and try synonyms in a second search if the first finds nothing.",
 			Schema: map[string]any{
@@ -412,7 +412,7 @@ func FormatHits(hits []database.SearchHit, limit int) string {
 	per := limit / len(hits)
 	var b strings.Builder
 	for _, h := range hits {
-		label := map[string]string{"transcript": "Therapy transcript", "personal_note": "Personal note", "session": "eddy session"}[h.Source]
+		label := map[string]string{"transcript": "Therapy transcript", "personal_note": "Personal note", "session": "Eddystone session"}[h.Source]
 		head := fmt.Sprintf("[%s #%d %q", label, h.RefID, h.Title)
 		if h.Date != nil {
 			head += " " + h.Date.Format("2006-01-02")

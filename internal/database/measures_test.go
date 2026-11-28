@@ -11,9 +11,9 @@ import (
 )
 
 func testStore(t *testing.T) (*sql.DB, *Store) {
-	dsn := os.Getenv("EDDY_TEST_DATABASE_URL")
+	dsn := os.Getenv("EDDYSTONE_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("EDDY_TEST_DATABASE_URL not set")
+		t.Skip("EDDYSTONE_TEST_DATABASE_URL not set")
 	}
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {

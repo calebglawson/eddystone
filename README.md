@@ -1,8 +1,8 @@
-# eddy
+# Eddystone
 
-> **Not medical care.** eddy is a personal self-reflection journal with an AI companion. It is not therapy, counseling, medical or mental-health care, and not for emergencies. It doesn't diagnose or treat anything. If you might be in danger, call or text 988 in the US, or your local emergency number. See [DISCLAIMER.md](DISCLAIMER.md).
+> **Not medical care.** Eddystone is a personal self-reflection journal with an AI companion. It is not therapy, counseling, medical or mental-health care, and not for emergencies. It doesn't diagnose or treat anything. If you might be in danger, call or text 988 in the US, or your local emergency number. See [DISCLAIMER.md](DISCLAIMER.md).
 
-A self-hosted reflection app: talk through whatever you want to reflect on with Claude, including what comes up in your own therapy. It knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a small library of widely taught skills (NVC, DBT, ACT), suggests small commitments, and follows up on them later. Frontend: [`eddy-ui`](https://github.com/calebglawson/eddy-ui).
+A self-hosted reflection app: talk through whatever you want to reflect on with Claude, including what comes up in your own therapy. It knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a small library of widely taught skills (NVC, DBT, ACT), suggests small commitments, and follows up on them later. Frontend: [`eddystone-ui`](https://github.com/calebglawson/eddystone-ui).
 
 This is a personal, source-available project. It's free for personal and non-commercial use under the [PolyForm Noncommercial License](LICENSE).
 
@@ -11,12 +11,12 @@ This is a personal, source-available project. It's free for personal and non-com
 You need Docker, Go 1.27+, Node 20+, and an [Anthropic API key](https://console.anthropic.com/).
 
 ```sh
-git clone https://github.com/calebglawson/eddy.git
-cd eddy
-scripts/setup.sh            # writes .eddy_config.json, starts Postgres, clones and installs eddy-ui next to this repo
-# put your key in .eddy_config.json ("anthropic_api_key"), or export ANTHROPIC_API_KEY
+git clone https://github.com/calebglawson/eddystone.git
+cd eddystone
+scripts/setup.sh            # writes .eddystone_config.json, starts Postgres, clones and installs eddystone-ui next to this repo
+# put your key in .eddystone_config.json ("anthropic_api_key"), or export ANTHROPIC_API_KEY
 make dev                    # runs the API on 127.0.0.1:8090
-cd ../eddy-ui && npm run dev   # in a second terminal; open http://localhost:5173
+cd ../eddystone-ui && npm run dev   # in a second terminal; open http://localhost:5173
 ```
 
 `scripts/setup.sh --voice` also sets up dictation and spoken replies (see [Voice](#voice)). Re-running setup is safe: it keeps what's already there.
@@ -29,29 +29,29 @@ cd ../eddy-ui && npm run dev   # in a second terminal; open http://localhost:517
 
 ```sh
 docker compose up -d                      # Postgres on :5434
-cp config.example.json .eddy_config.json  # set api_token (openssl rand -hex 32) and anthropic_api_key
-go run ./cmd/eddy-api -config .eddy_config.json
+cp config.example.json .eddystone_config.json  # set api_token (openssl rand -hex 32) and anthropic_api_key
+go run ./cmd/eddystone-api -config .eddystone_config.json
 ```
 
 `anthropic_api_key` may be left empty if `ANTHROPIC_API_KEY` is set in the environment. Migrations run at startup. The API binds `127.0.0.1` only.
 
-In `../eddy-ui`, put `EDDY_DEV_API_TOKEN=<same api_token>` in `.env.local`, then `npm run dev`. The Vite proxy adds the bearer token.
+In `../eddystone-ui`, put `EDDYSTONE_DEV_API_TOKEN=<same api_token>` in `.env.local`, then `npm run dev`. The Vite proxy adds the bearer token.
 
 ## Tests
 
 ```sh
-docker exec eddy-db psql -U postgres -c 'CREATE DATABASE eddy_test'   # once
-EDDY_TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5434/eddy_test?sslmode=disable" make test
+docker exec eddystone-db psql -U postgres -c 'CREATE DATABASE eddystone_test'   # once
+EDDYSTONE_TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5434/eddystone_test?sslmode=disable" make test
 ```
 
-Tests that need Postgres skip when `EDDY_TEST_DATABASE_URL` is unset.
+Tests that need Postgres skip when `EDDYSTONE_TEST_DATABASE_URL` is unset.
 
 ## Schema changes
 
-Add a goose migration under `migrations/`, apply it (`go run ./cmd/eddy-api -migrate-only`), then regenerate `.gen/` (never edit it by hand):
+Add a goose migration under `migrations/`, apply it (`go run ./cmd/eddystone-api -migrate-only`), then regenerate `.gen/` (never edit it by hand):
 
 ```sh
-$(go env GOPATH)/bin/jet -dsn="postgresql://postgres:postgres@localhost:5434/eddy?sslmode=disable" -schema=public -path=.gen -ignore-tables=goose_db_version
+$(go env GOPATH)/bin/jet -dsn="postgresql://postgres:postgres@localhost:5434/eddystone?sslmode=disable" -schema=public -path=.gen -ignore-tables=goose_db_version
 ```
 
 ## Skill library
@@ -62,11 +62,11 @@ The bundled skills are short descriptions, in our own words, of techniques that 
 
 ## Recording sessions, notes and search
 
-**Consent.** Before every recording and every transcript upload, eddy asks you to confirm that everyone in the conversation agreed to be recorded and transcribed, and stores when you confirmed. Many US states and many countries require everyone's consent. Ask each time.
+**Consent.** Before every recording and every transcript upload, Eddystone asks you to confirm that everyone in the conversation agreed to be recorded and transcribed, and stores when you confirmed. Many US states and many countries require everyone's consent. Ask each time.
 
 **Recording.** History → Record a session captures both sides of a call that runs in another browser tab (desktop Chrome or Edge, which can share tab audio; the page needs HTTPS or localhost). Click Start, allow the microphone, then pick the call's tab and tick "Share tab audio". Wear headphones so the mic hears only you. The mic is labelled You and the tab audio gets the name you enter. Each side's speech is cut into utterances in the browser (Silero VAD), sent to local Whisper one at a time, and stored as text as it arrives; audio is never stored. Stop & save (or ending the share) waits for the last utterances, then the transcript is saved as Vibe-format JSON and summarized. If the page closes mid-call, the text so far is kept and History offers Finish.
 
-**Transcript upload.** For other browsers, or calls you didn't record in eddy: History → Upload a transcript takes Zoom, Teams or Google Meet captions (`.vtt`) or "Name: text" lines. Only upload conversations everyone in them agreed to have transcribed. eddy lists the speakers, you pick which one is you, confirm consent, and it's summarized like a recording.
+**Transcript upload.** For other browsers, or calls you didn't record in Eddystone: History → Upload a transcript takes Zoom, Teams or Google Meet captions (`.vtt`) or "Name: text" lines. Only upload conversations everyone in them agreed to have transcribed. Eddystone lists the speakers, you pick which one is you, confirm consent, and it's summarized like a recording.
 
 **Notes.** History → Import notes takes Markdown or text files.
 
@@ -82,9 +82,9 @@ The Goals page holds longer-term goals; active ones go into each session's conte
 
 ## Memory, greeting and safety
 
-**Client memory.** After a session ends, a second Claude call rewrites one Markdown memory: recurring patterns, active topics, insights and shifts, open threads, and an Attention section for risk signals. It holds the working state of the reflection work only. Lasting facts stay in About me and the timeline, and goals and commitments stay in their own tables. Sessions see the memory plus the last 3 session notes. It shows on Profile, where you can edit it. To build it from existing notes: `go run ./cmd/eddy-api -config <cfg> -backfill-memory`.
+**Client memory.** After a session ends, a second Claude call rewrites one Markdown memory: recurring patterns, active topics, insights and shifts, open threads, and an Attention section for risk signals. It holds the working state of the reflection work only. Lasting facts stay in About me and the timeline, and goals and commitments stay in their own tables. Sessions see the memory plus the last 3 session notes. It shows on Profile, where you can edit it. To build it from existing notes: `go run ./cmd/eddystone-api -config <cfg> -backfill-memory`.
 
-**Greeting.** A new session opens with eddy inviting you to bring whatever you want. It may offer one open thread as an option, and follows whatever you bring instead. A session with only a greeting can't be ended and gets no note.
+**Greeting.** A new session opens with Eddy inviting you to bring whatever you want. It may offer one open thread as an option, and follows whatever you bring instead. A session with only a greeting can't be ended and gets no note.
 
 **Safety.** On by default. The system prompt tells Claude to respond to risk signals with care and to share crisis resources, and memory keeps an Attention section. A PHQ-9 answer above "not at all" on its self-harm question shows crisis resources on the result and flags it to Claude. The resources default to the US (988, 911); outside the US set `crisis_resources` in the config to your local lines. The app also shows a "Not medical care · Crisis help" link on every page and asks you to accept the notice in [DISCLAIMER.md](DISCLAIMER.md) before first use. Safety can't be turned off.
 
@@ -108,7 +108,7 @@ A session's Delete removes its messages, note, commitments and pending cards for
 
 ## Reminders
 
-With `ntfy_url` and `ntfy_topic` set, eddy-api posts one ntfy notification a day at `reminder_time` (local, default 09:00) when check-ins or commitments are due, using the same rules as Progress and Trying. Nothing is sent on days with nothing due. `ntfy_token` is sent as a bearer token. `app_url` is the link the notification opens. To send one now and exit: `go run ./cmd/eddy-api -config <cfg> -remind-now`.
+With `ntfy_url` and `ntfy_topic` set, eddystone-api posts one ntfy notification a day at `reminder_time` (local, default 09:00) when check-ins or commitments are due, using the same rules as Progress and Trying. Nothing is sent on days with nothing due. `ntfy_token` is sent as a bearer token. `app_url` is the link the notification opens. To send one now and exit: `go run ./cmd/eddystone-api -config <cfg> -remind-now`.
 
 ## Voice
 
@@ -129,12 +129,12 @@ Both are optional and unset by default. `extra_library_dirs` is a list of folder
 
 ## Deploy (self-hosted, over VPN)
 
-1. Build: `go build -o /usr/local/bin/eddy-api ./cmd/eddy-api`; copy `library/` to `/opt/eddy/library` (the unit's working directory); run `npm run build` in `eddy-ui`.
-2. Put the config at `/etc/eddy/eddy_config.json`, with `"data_dir": "/var/lib/eddy"` (the unit's `StateDirectory`). Install poppler for book uploads.
-3. Install `deploy/eddy-api.service` and `deploy/eddy-backup.{service,timer}`, filling in `REPLACE_WITH_SERVICE_USER`.
+1. Build: `go build -o /usr/local/bin/eddystone-api ./cmd/eddystone-api`; copy `library/` to `/opt/eddystone/library` (the unit's working directory); run `npm run build` in `eddystone-ui`.
+2. Put the config at `/etc/eddystone/eddystone_config.json`, with `"data_dir": "/var/lib/eddystone"` (the unit's `StateDirectory`). Install poppler for book uploads.
+3. Install `deploy/eddystone-api.service` and `deploy/eddystone-backup.{service,timer}`, filling in `REPLACE_WITH_SERVICE_USER`.
 4. Use `deploy/Caddyfile`: Caddy asks for your login (basic auth) and injects the bearer token on `/api/*`.
 
-Backups: the timer runs `pg_dump -Fc` nightly and keeps 30 dumps. Test a restore with `createdb eddy_restore && pg_restore -d eddy_restore <dump>`.
+Backups: the timer runs `pg_dump -Fc` nightly and keeps 30 dumps. Test a restore with `createdb eddystone_restore && pg_restore -d eddystone_restore <dump>`.
 
 ## License
 

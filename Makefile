@@ -7,4 +7,4 @@ test:
 .PHONY: dev
 # Runs the API with the local config; scripts/setup.sh creates it.
 dev:
-	go run ./cmd/eddy-api -config .eddy_config.json
+	go run ./cmd/eddystone-api -config .eddystone_config.json

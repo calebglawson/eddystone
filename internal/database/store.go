@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"eddy/.gen/eddy/public/model"
-	tbl "eddy/.gen/eddy/public/table"
+	"eddystone/.gen/eddystone/public/model"
+	tbl "eddystone/.gen/eddystone/public/table"
 
 	. "github.com/go-jet/jet/v2/postgres"
 	"github.com/go-jet/jet/v2/qrm"
@@ -37,7 +37,7 @@ type Profile struct {
 	UpdatedAt time.Time `alias:"profile.updated_at" json:"updated_at"`
 }
 
-// Identity is who the user is and what they call eddy. SayAs is a sounds-like
+// Identity is who the user is and what they call Eddy. SayAs is a sounds-like
 // respelling of Name for the read-aloud voice.
 type Identity struct {
 	Name           string `alias:"profile.name" json:"name"`
@@ -120,7 +120,7 @@ func (s *Store) UpdateProfile(ctx context.Context, about string) (Profile, error
 	return p, err
 }
 
-// UpdateIdentity replaces the identity fields; an empty assistant name means eddy.
+// UpdateIdentity replaces the identity fields; an empty assistant name means Eddy.
 func (s *Store) UpdateIdentity(ctx context.Context, id Identity) (Profile, error) {
 	id = id.Clean()
 	t := tbl.Profile
@@ -131,11 +131,11 @@ func (s *Store) UpdateIdentity(ctx context.Context, id Identity) (Profile, error
 	return p, err
 }
 
-// Clean trims every field and defaults the assistant's name to eddy.
+// Clean trims every field and defaults the assistant's name to Eddy.
 func (id Identity) Clean() Identity {
 	id.Name, id.SayAs, id.Pronouns, id.GenderIdentity = strings.TrimSpace(id.Name), strings.TrimSpace(id.SayAs), strings.TrimSpace(id.Pronouns), strings.TrimSpace(id.GenderIdentity)
 	if id.AssistantName = strings.TrimSpace(id.AssistantName); id.AssistantName == "" {
-		id.AssistantName = "eddy"
+		id.AssistantName = "Eddy"
 	}
 	return id
 }
@@ -227,7 +227,7 @@ func (s *Store) HasEndedSession(ctx context.Context) (bool, error) {
 	return ok, err
 }
 
-// Offer is a card eddy showed in a session: choose a voice, or take a questionnaire (Code).
+// Offer is a card Eddy showed in a session: choose a voice, or take a questionnaire (Code).
 type Offer struct {
 	ID        int64     `alias:"session_offer.id" json:"id"`
 	Kind      string    `alias:"session_offer.kind" json:"kind"` // voice | measure

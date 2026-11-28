@@ -15,7 +15,7 @@ type Claude struct {
 	client anthropic.Client
 	model  string
 	// calls overrides model and effort per Request.Kind.
-	calls map[string]CallSettings
+	calls  map[string]CallSettings
 	window int64
 	// Debug, when set, keeps recent calls with their context parts (debug_usage).
 	Debug   *UsageLog

@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"strings"
 
-	"eddy/internal/database"
-	"eddy/internal/instruments"
+	"eddystone/internal/database"
+	"eddystone/internal/instruments"
 )
 
-const explainSystem = `You explain one person's questionnaire results to them inside eddy, a private reflection app. You are not a clinician and never diagnose.
+const explainSystem = `You explain one person's questionnaire results to them inside Eddystone, a private reflection app. You are not a clinician and never diagnose.
 
 Write in second person, warm and plain, in Markdown with short paragraphs (about 200-350 words). Cover:
 - What the instrument measures, in a sentence.

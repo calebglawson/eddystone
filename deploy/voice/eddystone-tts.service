@@ -1,0 +1,15 @@
+# The Kokoro text-to-speech container. Started only by eddystone-tts-proxy.service.
+
+[Unit]
+Description=Eddystone Kokoro text-to-speech container
+Requires=docker.service
+After=docker.service
+StopWhenUnneeded=yes
+
+[Service]
+ExecStartPre=-/usr/bin/docker rm -f eddystone-tts
+ExecStart=/usr/bin/docker run --rm --name eddystone-tts --gpus all -p 127.0.0.1:18880:8880 ghcr.io/remsky/kokoro-fastapi-gpu:latest
+# Report "started" only once the model has loaded, so the proxy never forwards too early.
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 240); do curl -s -o /dev/null http://127.0.0.1:18880/v1/audio/voices && exit 0; sleep 0.5; done; exit 1'
+ExecStop=/usr/bin/docker stop eddystone-tts
+TimeoutStartSec=180

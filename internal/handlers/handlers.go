@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"eddy/internal/assistant"
-	"eddy/internal/authoring"
-	"eddy/internal/database"
-	"eddy/internal/instruments"
-	"eddy/internal/library"
-	"eddy/internal/worker"
+	"eddystone/internal/assistant"
+	"eddystone/internal/authoring"
+	"eddystone/internal/database"
+	"eddystone/internal/instruments"
+	"eddystone/internal/library"
+	"eddystone/internal/worker"
 
 	"github.com/gin-gonic/gin"
 )
@@ -625,7 +625,7 @@ func (h *Handler) greet(c *gin.Context) {
 		Voice bool `json:"voice"`
 	}
 	_ = c.ShouldBindJSON(&in)
-	h.stream(c, id, "eddy couldn't open the session. Start wherever you like.", func(ctx context.Context, emit func(assistant.Event)) error {
+	h.stream(c, id, "Eddy couldn't open the session. Start wherever you like.", func(ctx context.Context, emit func(assistant.Event)) error {
 		return h.Assistant.Greet(ctx, id, in.Voice, emit)
 	})
 }
@@ -739,7 +739,7 @@ func (h *Handler) endSession(c *gin.Context) {
 			defer cancel()
 			if _, err := h.Assistant.End(ctx, id); err != nil {
 				slog.Error("session note failed", "session", id, "error", err)
-				h.notes.finish(id, "eddy couldn't write the session note. Try ending the session again.")
+				h.notes.finish(id, "Eddy couldn't write the session note. Try ending the session again.")
 				return
 			}
 			h.notes.finish(id, "")

@@ -32,7 +32,7 @@ func Available() bool {
 	return e1 == nil && e2 == nil
 }
 
-const InstallHint = "Book uploads need poppler on the server: pacman -S poppler (Arch) or apt install poppler-utils (Debian/Ubuntu), then restart eddy."
+const InstallHint = "Book uploads need poppler on the server: pacman -S poppler (Arch) or apt install poppler-utils (Debian/Ubuntu), then restart Eddystone."
 
 var pagesRe = regexp.MustCompile(`(?m)^Pages:\s+(\d+)`)
 

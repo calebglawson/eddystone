@@ -1,6 +1,6 @@
 .git
-.eddy_config.json
+.eddystone_config.json
 .env
 /data
-/eddy-api
+/eddystone-api
 .idea

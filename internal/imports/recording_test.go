@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 )
 
 // A live recording finishes into a Vibe JSON transcript the normal pipeline digests.

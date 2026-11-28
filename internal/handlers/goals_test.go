@@ -3,7 +3,7 @@ package handlers
 import (
 	"testing"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 )
 
 func TestGoalTransitions(t *testing.T) {

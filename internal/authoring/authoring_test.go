@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"eddy/internal/assistant"
-	"eddy/internal/database"
-	"eddy/internal/library"
+	"eddystone/internal/assistant"
+	"eddystone/internal/database"
+	"eddystone/internal/library"
 
 	_ "github.com/lib/pq"
 )
@@ -64,9 +64,9 @@ func TestDraftJob(t *testing.T) {
 	if !Available() {
 		t.Skip("poppler not installed")
 	}
-	dsn := os.Getenv("EDDY_TEST_DATABASE_URL")
+	dsn := os.Getenv("EDDYSTONE_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("EDDY_TEST_DATABASE_URL not set")
+		t.Skip("EDDYSTONE_TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
 	db, err := sql.Open("postgres", dsn)
@@ -167,9 +167,9 @@ func TestDraftJobBatches(t *testing.T) {
 	if !Available() {
 		t.Skip("poppler not installed")
 	}
-	dsn := os.Getenv("EDDY_TEST_DATABASE_URL")
+	dsn := os.Getenv("EDDYSTONE_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("EDDY_TEST_DATABASE_URL not set")
+		t.Skip("EDDYSTONE_TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
 	db, err := sql.Open("postgres", dsn)

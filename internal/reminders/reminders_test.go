@@ -36,7 +36,7 @@ func TestDigestAndSend(t *testing.T) {
 		gotBody = string(b)
 	}))
 	defer srv.Close()
-	if err := (Ntfy{URL: srv.URL + "/", Topic: "eddy", Token: "tk"}).Send(context.Background(), "eddy", "hi", "https://app/progress"); err != nil {
+	if err := (Ntfy{URL: srv.URL + "/", Topic: "eddy", Token: "tk"}).Send(context.Background(), "Eddystone", "hi", "https://app/progress"); err != nil {
 		t.Fatal(err)
 	}
 	if got.URL.Path != "/eddy" || got.Header.Get("Authorization") != "Bearer tk" || got.Header.Get("Click") != "https://app/progress" || gotBody != "hi" {

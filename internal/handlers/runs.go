@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"eddy/internal/assistant"
+	"eddystone/internal/assistant"
 )
 
 // A reply outlives the request that asked for it: a phone locking its screen or

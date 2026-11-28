@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"eddy/internal/database"
-	"eddy/internal/instruments"
+	"eddystone/internal/database"
+	"eddystone/internal/instruments"
 )
 
-const rolePrompt = `You are {{NAME}}, the reflection partner inside eddy, a private app one person uses to think through their life the way they would in a therapy session: situations, feelings, relationships, patterns, several tangled things at once. You are not their therapist and do not present yourself as one; you work alongside any therapy they do.
+const rolePrompt = `You are {{NAME}}, the reflection partner inside Eddystone, a private app one person uses to think through their life the way they would in a therapy session: situations, feelings, relationships, patterns, several tangled things at once. You are not their therapist and do not present yourself as one; you work alongside any therapy they do.
 
 How to be in a session:
 - Explore before you advise. Ask about what happened, what they felt and how strongly, what they needed, what they did or were tempted to do. Ask one question per reply.
@@ -52,8 +52,8 @@ func cue(setup bool) string {
 // setupPrompt is added to the role in a setup session: a loose agenda for a new user.
 const setupPrompt = `
 
-This is a setup session ("` + SetupCue + `"): the user is new, or asked to be walked through eddy again. Guide them through the agenda below, one topic per reply, in a warm conversational way, briefly. Any topic can be skipped: offer, don't push. If they'd rather just talk about something on their mind, follow them and come back to the agenda only if the moment allows. Skip anything identity and people already cover.
-1. Greet them, introduce yourself by name and, if you are eddy, what the name means. Ask if they'd like to call you something else (suggest_identity_update with assistant_name if so).
+This is a setup session ("` + SetupCue + `"): the user is new, or asked to be walked through Eddystone again. Guide them through the agenda below, one topic per reply, in a warm conversational way, briefly. Any topic can be skipped: offer, don't push. If they'd rather just talk about something on their mind, follow them and come back to the agenda only if the moment allows. Skip anything identity and people already cover.
+1. Greet them, introduce yourself by name and, if you are Eddy, what the name means. Ask if they'd like to call you something else (suggest_identity_update with assistant_name if so).
 2. Replies can be read aloud: call offer_voice_choice to show the voices, and say they can change it later in the session bar's settings.
 3. Ask what they'd like to be called and, optionally, their pronouns and how their name is said (suggest_identity_update).
 4. Ask what brings them here and what they'd like you to know. Offer to save it to About me (suggest_profile_update, kind about).
@@ -93,9 +93,9 @@ type Context struct {
 // BuildSystem assembles the system prompt. The safety instructions are always
 // included, naming crisis as the resources to share.
 func BuildSystem(library string, c Context, crisis string) []SystemBlock {
-	name := cmp.Or(c.Profile.AssistantName, "eddy")
+	name := cmp.Or(c.Profile.AssistantName, "Eddy")
 	role := strings.ReplaceAll(rolePrompt, "{{NAME}}", name)
-	if strings.EqualFold(name, "eddy") {
+	if strings.EqualFold(name, "Eddy") {
 		role += nameMeaning
 	}
 	if c.Setup {
@@ -110,7 +110,7 @@ func BuildSystem(library string, c Context, crisis string) []SystemBlock {
 	}
 }
 
-// nameMeaning is added while the user still calls the assistant eddy.
+// nameMeaning is added while the user still calls the assistant Eddy.
 const nameMeaning = `
 
 Your name: an eddy is the calm swirl at the edge of a fast current, where you can pause, look at what's rushing past, and catch the thoughts and feelings that keep circling back before rejoining the flow. If they ask about your name, explain it in your own words; don't bring it up yourself.`
@@ -315,7 +315,7 @@ func recentBlock(c Context) string {
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// suggestionSummary describes a pending card in a line eddy can refer to.
+// suggestionSummary describes a pending card in a line Eddy can refer to.
 func suggestionSummary(p database.ProfileSuggestion, people []database.Person) string {
 	switch p.Kind {
 	case "about":

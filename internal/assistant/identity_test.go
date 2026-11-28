@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 )
 
 func TestBuildSystemIdentityAndPeople(t *testing.T) {
 	c := Context{
-		Profile: database.Profile{Identity: database.Identity{Name: "Aoife", SayAs: "EE-fa", Pronouns: "she/her", AssistantName: "eddy"}},
+		Profile: database.Profile{Identity: database.Identity{Name: "Aoife", SayAs: "EE-fa", Pronouns: "she/her", AssistantName: "Eddy"}},
 		People:  []database.Person{{ID: 3, Name: "Priya", Aliases: []string{"Pri"}, Relationship: "sister", Pronouns: "she/her"}},
 	}
 	var all strings.Builder
@@ -21,7 +21,7 @@ func TestBuildSystemIdentityAndPeople(t *testing.T) {
 		all.WriteString(b.Text)
 	}
 	text := all.String()
-	for _, want := range []string{"You are eddy,", "calm swirl", `Name: Aoife (said like "EE-fa")`, "Pronouns: she/her", "- #3 Priya (also Pri) | sister | she/her"} {
+	for _, want := range []string{"You are Eddy,", "calm swirl", `Name: Aoife (said like "EE-fa")`, "Pronouns: she/her", "- #3 Priya (also Pri) | sister | she/her"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}
@@ -44,7 +44,7 @@ func TestSetupSessionCueAndAgenda(t *testing.T) {
 		t.Fatal(err)
 	}
 	model := &fakeModel{replies: []Reply{
-		{Text: "Hi, I'm eddy.", Blocks: json.RawMessage(`[{"type":"text","text":"Hi, I'm eddy."}]`), StopReason: "end_turn"},
+		{Text: "Hi, I'm Eddy.", Blocks: json.RawMessage(`[{"type":"text","text":"Hi, I'm Eddy."}]`), StopReason: "end_turn"},
 		{Text: "Nice to meet you.", Blocks: json.RawMessage(`[{"type":"text","text":"Nice to meet you."}]`), StopReason: "end_turn"},
 	}}
 	svc := NewService(store, testLibrary(t), testInstruments(t), model)

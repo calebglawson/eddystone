@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 
 	"github.com/gin-gonic/gin"
 )
@@ -37,7 +37,7 @@ type exportBook struct {
 	Title string `json:"title"`
 }
 
-// export is everything the user has put into eddy or eddy wrote about them.
+// export is everything the user has put into Eddystone or Eddy wrote about them.
 // Left out: config and keys, book PDFs (titles only), usage logs, model thinking.
 type export struct {
 	ExportedAt          time.Time                     `json:"exported_at"`
@@ -163,7 +163,7 @@ func sessionMarkdown(s exportSession) string {
 	for _, m := range s.Messages {
 		who := "You"
 		if m.Role == "assistant" {
-			who = "eddy"
+			who = "Eddy"
 		}
 		fmt.Fprintf(&b, "**%s:** %s\n\n", who, m.Text)
 	}
@@ -183,7 +183,7 @@ func (h *Handler) exportData(c *gin.Context) {
 		return
 	}
 	c.Header("Content-Type", "application/zip")
-	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="eddy-export-%s.zip"`, e.ExportedAt.Format("2006-01-02")))
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="eddystone-export-%s.zip"`, e.ExportedAt.Format("2006-01-02")))
 	c.Status(http.StatusOK)
 	z := zip.NewWriter(c.Writer)
 	files := []struct{ name, body string }{{"export.json", string(data)}, {"memory.md", e.Memory.BodyMd}}

@@ -1,5 +1,5 @@
-# Builds eddy-ui and serves it with Caddy, which also proxies /api to eddy-api with the token.
-# Build context: the eddy-ui checkout (see docker-compose.yml).
+# Builds eddystone-ui and serves it with Caddy, which also proxies /api to eddystone-api with the token.
+# Build context: the eddystone-ui checkout (see docker-compose.yml).
 FROM node:22 AS build
 WORKDIR /ui
 COPY package.json package-lock.json ./

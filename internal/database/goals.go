@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"eddy/.gen/eddy/public/model"
-	tbl "eddy/.gen/eddy/public/table"
+	"eddystone/.gen/eddystone/public/model"
+	tbl "eddystone/.gen/eddystone/public/table"
 
 	. "github.com/go-jet/jet/v2/postgres"
 )

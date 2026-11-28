@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"eddy/internal/assistant"
-	"eddy/internal/database"
-	"eddy/internal/imports"
-	"eddy/internal/library"
+	"eddystone/internal/assistant"
+	"eddystone/internal/database"
+	"eddystone/internal/imports"
+	"eddystone/internal/library"
 )
 
 type Drafter struct {

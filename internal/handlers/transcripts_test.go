@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"eddy/internal/worker"
+	"eddystone/internal/worker"
 
 	"github.com/gin-gonic/gin"
 )

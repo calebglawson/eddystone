@@ -1,0 +1,22 @@
+# Install to /etc/systemd/system/eddystone-api.service, then:
+#   systemctl daemon-reload && systemctl enable --now eddystone-api
+#
+# eddystone-api binds 127.0.0.1 unconditionally, so this unit is never reachable
+# from the network on its own; Caddy (see deploy/Caddyfile) is the listener that
+# fronts it and terminates TLS.
+
+[Unit]
+Description=Eddystone API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=REPLACE_WITH_SERVICE_USER
+StateDirectory=eddystone
+WorkingDirectory=/opt/eddystone
+ExecStart=/usr/local/bin/eddystone-api -config /etc/eddystone/eddystone_config.json
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

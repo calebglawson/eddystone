@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"strings"
 
-	"eddy/internal/assistant"
-	"eddy/internal/database"
+	"eddystone/internal/assistant"
+	"eddystone/internal/database"
 )
 
 // Structurer is the part of the Claude client imports need.

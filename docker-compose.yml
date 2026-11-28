@@ -1,14 +1,14 @@
-# Default: Postgres only, for running eddy-api with `go run` (see README).
+# Default: Postgres only, for running eddystone-api with `go run` (see README).
 # --profile voice: local Whisper and Kokoro; scripts/setup.sh --voice picks CPU or GPU images.
-# --profile full: the whole app in containers at https://localhost:8443 (needs ../eddy-ui).
+# --profile full: the whole app in containers at https://localhost:8443 (needs ../eddystone-ui).
 services:
   postgres:
     image: postgres:16
-    container_name: eddy-db
+    container_name: eddystone-db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: eddy
+      POSTGRES_DB: eddystone
     ports:
       - "127.0.0.1:5434:5432"
     volumes:
@@ -21,7 +21,7 @@ services:
 
   whisper:
     profiles: [voice]
-    image: ${EDDY_WHISPER_IMAGE:-ghcr.io/ggml-org/whisper.cpp:main}
+    image: ${EDDYSTONE_WHISPER_IMAGE:-ghcr.io/ggml-org/whisper.cpp:main}
     command: ["whisper-server --host 0.0.0.0 --port 8080 -m /models/ggml-large-v3-turbo.bin -l en --vad -vm /models/ggml-silero-v6.2.0.bin"]
     ports:
       - "127.0.0.1:8178:8080"
@@ -30,7 +30,7 @@ services:
 
   tts:
     profiles: [voice]
-    image: ${EDDY_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:latest}
+    image: ${EDDYSTONE_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:latest}
     ports:
       - "127.0.0.1:8880:8880"
 
@@ -38,10 +38,10 @@ services:
     profiles: [full]
     build: .
     environment:
-      EDDY_API_TOKEN: ${EDDY_API_TOKEN:-}   # scripts/setup.sh writes it to .env
+      EDDYSTONE_API_TOKEN: ${EDDYSTONE_API_TOKEN:-}   # scripts/setup.sh writes it to .env
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
-      - eddy-data:/var/lib/eddy
+      - eddystone-data:/var/lib/eddystone
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,10 +49,10 @@ services:
   web:
     profiles: [full]
     build:
-      context: ../eddy-ui
-      dockerfile: ../eddy/deploy/docker/ui.Dockerfile
+      context: ../eddystone-ui
+      dockerfile: ../eddystone/deploy/docker/ui.Dockerfile
     environment:
-      EDDY_API_TOKEN: ${EDDY_API_TOKEN:-}
+      EDDYSTONE_API_TOKEN: ${EDDYSTONE_API_TOKEN:-}
     ports:
       - "127.0.0.1:8443:8443"
     volumes:
@@ -62,5 +62,5 @@ services:
 
 volumes:
   postgres-data:
-  eddy-data:
+  eddystone-data:
   caddy-data:

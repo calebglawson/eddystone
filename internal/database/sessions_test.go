@@ -34,7 +34,7 @@ func TestSessionsListIncludesNotes(t *testing.T) {
 	}
 }
 
-// Search finds a session by words only eddy said, and returns a highlighted passage.
+// Search finds a session by words only Eddy said, and returns a highlighted passage.
 func TestSearchSessionsMatchesMessages(t *testing.T) {
 	ctx := context.Background()
 	db, store := testStore(t)

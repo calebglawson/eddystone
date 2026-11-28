@@ -104,4 +104,4 @@ The skills in `library/skills/` are short descriptions, written for this project
 
 ## Software
 
-npm and Go dependencies keep their own licenses; see `package-lock.json` in eddy-ui and `go.sum` here.
+npm and Go dependencies keep their own licenses; see `package-lock.json` in eddystone-ui and `go.sum` here.

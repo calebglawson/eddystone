@@ -14,18 +14,18 @@ import (
 	"strconv"
 	"time"
 
-	"eddy/internal/assistant"
-	"eddy/internal/authoring"
-	"eddy/internal/config"
-	"eddy/internal/database"
-	"eddy/internal/handlers"
-	"eddy/internal/imports"
-	"eddy/internal/instruments"
-	"eddy/internal/library"
-	"eddy/internal/reminders"
-	"eddy/internal/speech"
-	"eddy/internal/transcribe"
-	"eddy/internal/worker"
+	"eddystone/internal/assistant"
+	"eddystone/internal/authoring"
+	"eddystone/internal/config"
+	"eddystone/internal/database"
+	"eddystone/internal/handlers"
+	"eddystone/internal/imports"
+	"eddystone/internal/instruments"
+	"eddystone/internal/library"
+	"eddystone/internal/reminders"
+	"eddystone/internal/speech"
+	"eddystone/internal/transcribe"
+	"eddystone/internal/worker"
 
 	"github.com/gin-gonic/gin"
 
@@ -33,7 +33,7 @@ import (
 )
 
 func main() {
-	configPath := flag.String("config", config.DefaultPath, "path to eddy config file")
+	configPath := flag.String("config", config.DefaultPath, "path to Eddystone config file")
 	migrateOnly := flag.Bool("migrate-only", false, "apply migrations and exit")
 	backfillMemory := flag.Bool("backfill-memory", false, "rebuild the client memory from all session notes and exit")
 	retagSkills := flag.Bool("retag-skills", false, "ask Claude to consolidate skill frameworks and tags; print the rename map as JSON and a preview, change nothing, and exit")

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"eddy/internal/assistant"
+	"eddystone/internal/assistant"
 )
 
 func texts(r *run) string {

@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"eddy/internal/database"
-	"eddy/internal/instruments"
-	"eddy/internal/library"
+	"eddystone/internal/database"
+	"eddystone/internal/instruments"
+	"eddystone/internal/library"
 )
 
 var (

@@ -1,5 +1,5 @@
-/eddy-api
-.eddy_config.json
+/eddystone-api
+.eddystone_config.json
 .env
 /data
 .idea/

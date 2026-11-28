@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 
 	"github.com/gin-gonic/gin"
 )

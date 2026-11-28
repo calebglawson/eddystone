@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"eddy/internal/assistant"
-	"eddy/internal/database"
-	"eddy/internal/library"
+	"eddystone/internal/assistant"
+	"eddystone/internal/database"
+	"eddystone/internal/library"
 )
 
 // --- finding overlaps

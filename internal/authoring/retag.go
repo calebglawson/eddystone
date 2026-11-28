@@ -12,10 +12,10 @@ import (
 	"sort"
 	"strings"
 
-	"eddy/internal/assistant"
-	"eddy/internal/database"
-	"eddy/internal/imports"
-	"eddy/internal/library"
+	"eddystone/internal/assistant"
+	"eddystone/internal/database"
+	"eddystone/internal/imports"
+	"eddystone/internal/library"
 )
 
 // TagMap renames frameworks and tags to canonical names. A tag mapped to "" is dropped.

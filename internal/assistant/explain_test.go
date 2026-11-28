@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"eddy/internal/database"
+	"eddystone/internal/database"
 )
 
 func TestExplainStoresAndUsesInterpretation(t *testing.T) {

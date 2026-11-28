@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"eddy/internal/database"
-	"eddy/internal/transcribe"
+	"eddystone/internal/database"
+	"eddystone/internal/transcribe"
 
 	"github.com/gin-gonic/gin"
 )

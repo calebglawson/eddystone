@@ -1,0 +1,13 @@
+# Eddystone Kokoro text-to-speech, started on first connection. eddystone-api connects here
+# (whisper_url / tts_url in its config); the container starts on demand.
+#   systemctl enable --now eddystone-tts.socket
+
+[Unit]
+Description=Eddystone Kokoro text-to-speech socket
+
+[Socket]
+ListenStream=127.0.0.1:8880
+Service=eddystone-tts-proxy.service
+
+[Install]
+WantedBy=sockets.target

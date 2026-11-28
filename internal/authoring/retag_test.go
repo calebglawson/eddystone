@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"eddy/internal/library"
+	"eddystone/internal/library"
 )
 
 const retagSkill = `---

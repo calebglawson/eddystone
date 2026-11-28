@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Installs the on-demand voice services on a systemd server (steps 1-4 of README.md here).
 # Safe to re-run: existing models, units and config values are kept unless --force is given.
-#   sudo deploy/voice/install.sh [--config /etc/eddy/eddy_config.json] [--force]
+#   sudo deploy/voice/install.sh [--config /etc/eddystone/eddystone_config.json] [--force]
 set -euo pipefail
 
 cd "$(dirname "$0")"
-CONFIG=/etc/eddy/eddy_config.json
+CONFIG=/etc/eddystone/eddystone_config.json
 FORCE=0
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -19,7 +19,7 @@ done
 [[ $EUID -eq 0 ]] || { echo "run as root (sudo)" >&2; exit 1; }
 
 step() { printf '\n==> %s\n' "$*"; }
-MODELS=/var/lib/eddy-voice/whisper
+MODELS=/var/lib/eddystone-voice/whisper
 
 step "1. Docker with GPU access"
 command -v docker >/dev/null || { echo "install Docker first" >&2; exit 1; }
@@ -42,7 +42,7 @@ docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda
 docker pull ghcr.io/remsky/kokoro-fastapi-gpu:latest
 
 step "3. systemd units"
-for unit in eddy-*.socket eddy-*.service; do
+for unit in eddystone-*.socket eddystone-*.service; do
   if [[ -f /etc/systemd/system/$unit && $FORCE == 0 ]] && ! cmp -s "$unit" "/etc/systemd/system/$unit"; then
     echo "keeping your changed /etc/systemd/system/$unit (use --force to replace)"
   else
@@ -50,7 +50,7 @@ for unit in eddy-*.socket eddy-*.service; do
   fi
 done
 systemctl daemon-reload
-systemctl enable --now eddy-whisper.socket eddy-tts.socket
+systemctl enable --now eddystone-whisper.socket eddystone-tts.socket
 
 step "4. Config ($CONFIG)"
 if [[ -f $CONFIG ]]; then
@@ -64,7 +64,7 @@ if [[ -f $CONFIG ]]; then
       echo "set $key=$value"
     fi
   done
-  echo "Restart eddy-api to pick up the change: systemctl restart eddy-api"
+  echo "Restart eddystone-api to pick up the change: systemctl restart eddystone-api"
 else
   echo "no config at $CONFIG; set whisper_url and tts_url yourself"
 fi

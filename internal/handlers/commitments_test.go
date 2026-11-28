@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"eddy/internal/database"
-	"eddy/internal/library"
+	"eddystone/internal/database"
+	"eddystone/internal/library"
 
 	"github.com/gin-gonic/gin"
 )

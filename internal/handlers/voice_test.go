@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"eddy/internal/speech"
-	"eddy/internal/transcribe"
+	"eddystone/internal/speech"
+	"eddystone/internal/transcribe"
 
 	"github.com/gin-gonic/gin"
 )

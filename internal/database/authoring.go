@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	tbl "eddy/.gen/eddy/public/table"
-	"eddy/internal/library"
+	tbl "eddystone/.gen/eddystone/public/table"
+	"eddystone/internal/library"
 
 	"github.com/lib/pq"
 

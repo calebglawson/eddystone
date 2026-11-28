@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"eddy/internal/authoring"
-	"eddy/internal/database"
-	"eddy/internal/library"
+	"eddystone/internal/authoring"
+	"eddystone/internal/database"
+	"eddystone/internal/library"
 
 	"github.com/gin-gonic/gin"
 )

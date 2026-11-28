@@ -467,7 +467,7 @@ func thirds(raw, lo, hi float64) string {
 var DefaultActive = map[string]bool{"phq-9": true, "gad-7": true, "who-5": true}
 
 // Background questionnaires describe who someone is rather than how things are
-// changing. They are always on: there is nothing to switch, eddy may offer them,
+// changing. They are always on: there is nothing to switch, Eddy may offer them,
 // and the Big Five's yearly retake still comes due.
 var Background = map[string]bool{"ace": true, "ipip-neo-120": true}
 
