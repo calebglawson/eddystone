@@ -2,7 +2,7 @@
 
 > **Not medical care.** Eddystone is a personal self-reflection journal with an AI companion. It is not therapy, counseling, medical or mental-health care, and not for emergencies. It doesn't diagnose or treat anything. If you might be in danger, call or text 988 in the US, or your local emergency number. See [DISCLAIMER.md](DISCLAIMER.md).
 
-A self-hosted reflection app: talk through whatever you want to reflect on with Claude, including what comes up in your own therapy. It knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a small library of widely taught skills (NVC, DBT, ACT), suggests small commitments, and follows up on them later. Frontend: [`eddystone-ui`](https://github.com/calebglawson/eddystone-ui).
+A self-hosted reflection app: talk through whatever you want to reflect on with Eddy, an AI companion powered by Claude, including what comes up in your own therapy. Eddy knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a small library of widely taught skills (NVC, DBT, ACT), suggests small commitments, and follows up on them later. Frontend: [`eddystone-ui`](https://github.com/calebglawson/eddystone-ui).
 
 ## Screenshots
 
@@ -113,7 +113,7 @@ The bundled skills are short descriptions, in our own words, of techniques that 
 
 **Notes.** History → Import notes takes Markdown or text files.
 
-Filler, stutters and Whisper artifacts are stripped, then each document is chunked for Postgres full-text search and summarized once by Claude. Sessions see only a one-line index, and Claude pulls details with the `search_history` and `read_import` tools (results capped at about 2k tokens). The original text is kept, so "Summarize again" reprocesses it.
+Filler, stutters and Whisper artifacts are stripped, then each document is chunked for Postgres full-text search and summarized once by Claude. Sessions see only a one-line index, and Eddy pulls details with the `search_history` and `read_import` tools (results capped at about 2k tokens). The original text is kept, so "Summarize again" reprocesses it.
 
 **Debriefs.** After a recorded or uploaded therapy session, or a new conversation, the next session's greeting offers to talk it through (each one is offered once, within 7 days). You can also just ask ("let's go over Tuesday's session"). A debrief session carries the summary and the full text, up to 200,000 characters; a conversation's full text is used when it has at most 2,000 messages or spans at most 7 days. Past those limits Eddy works from the summary and search. If you turn down three offers in a row, Eddy asks whether to keep offering; you can also tell it to stop or start any time.
 
@@ -125,7 +125,7 @@ On the Library page, upload a PDF you own, choose a page range (the whole book b
 
 ## Goals and profile suggestions
 
-The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal. In a session Claude can call `propose_goal` when you state a goal, and `suggest_profile_update` when you share a lasting fact your About me or timeline lacks. Both appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me or adds a timeline event. Import digests' About-me suggestions use the same cards, on the import's page and at the top of Profile.
+The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal. In a session Eddy can call `propose_goal` when you state a goal, and `suggest_profile_update` when you share a lasting fact your About me or timeline lacks. Both appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me or adds a timeline event. Import digests' About-me suggestions use the same cards, on the import's page and at the top of Profile.
 
 ## Memory, greeting and safety
 
