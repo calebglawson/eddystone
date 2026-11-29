@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	tbl "eddystone/.gen/eddystone/public/table"
@@ -138,17 +139,20 @@ type ThemeCount struct {
 	ByMonth map[string]int `json:"by_month"`
 }
 
-// ThemeCounts counts themes (case-insensitive) across session notes and import
-// digests by month, returning the most frequent.
+// ThemeCounts counts themes (case-insensitive, after theme_alias) across session
+// notes and import digests by month, returning the most frequent.
 func (s *Store) ThemeCounts(ctx context.Context, limit int) ([]ThemeCount, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		WITH t AS (
+		WITH raw AS (
 			SELECT lower(trim(theme)) AS theme, to_char(s.started_at, 'YYYY-MM') AS month
 			FROM session_note n JOIN session s ON s.id = n.session_id, unnest(n.themes) AS theme
 			UNION ALL
 			SELECT lower(trim(theme)), to_char(COALESCE(d.occurred_on::timestamptz, d.created_at), 'YYYY-MM')
 			FROM document d, jsonb_array_elements_text(d.digest->'themes') AS theme
 			WHERE d.status = 'digested'
+		), t AS (
+			SELECT COALESCE(lower(trim(a.canonical)), raw.theme) AS theme, raw.month
+			FROM raw LEFT JOIN theme_alias a ON a.theme = raw.theme
 		), top AS (
 			SELECT theme FROM t GROUP BY theme ORDER BY count(*) DESC, theme LIMIT $1
 		)
@@ -187,12 +191,35 @@ func (s *Store) ThemeCounts(ctx context.Context, limit int) ([]ThemeCount, error
 	return out, rows.Err()
 }
 
+// SetThemeAliases records which themes count as another (theme -> canonical),
+// replacing any earlier alias for the same theme. Notes are left as written.
+func (s *Store) SetThemeAliases(ctx context.Context, aliases map[string]string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	for theme, canonical := range aliases {
+		theme, canonical = strings.ToLower(strings.TrimSpace(theme)), strings.TrimSpace(canonical)
+		if theme == "" || canonical == "" || theme == strings.ToLower(canonical) {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO theme_alias (theme, canonical) VALUES ($1, $2)
+			ON CONFLICT (theme) DO UPDATE SET canonical = EXCLUDED.canonical`, theme, canonical); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 type FeelingPoint struct {
 	Date      time.Time `json:"date"`
 	SessionID int64     `json:"session_id"`
 	Name      string    `json:"name"`
 	About     string    `json:"about"` // who or what it was about, or ""
-	Intensity int       `json:"intensity"`
+	// PersonID is who About refers to, when it matches someone in people (see MatchPerson).
+	PersonID  *int64 `json:"person_id"`
+	Intensity int    `json:"intensity"`
 }
 
 func (s *Store) Feelings(ctx context.Context) ([]FeelingPoint, error) {

@@ -1,6 +1,6 @@
 -- +goose Up
--- Feelings named with a target ("anger toward daniel") become a plain feeling and
--- who it's about ({"name": "anger", "about": "daniel"}), so the chart has one line
+-- Feelings named with a target ("anger toward niamh") become a plain feeling and
+-- who it's about ({"name": "anger", "about": "niamh"}), so the chart has one line
 -- per feeling. Feelings that already have "about" are left alone, so this is idempotent.
 UPDATE session_note n SET feelings = (
     SELECT coalesce(jsonb_agg(

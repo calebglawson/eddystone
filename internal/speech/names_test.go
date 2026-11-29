@@ -16,3 +16,16 @@ func TestReplaceWords(t *testing.T) {
 		}
 	}
 }
+
+func TestSayAsKeys(t *testing.T) {
+	for _, tc := range []struct{ name, sayAs, in, want string }{
+		{"Siobhan Kelly", "shi-VAWN KEL-ee", "Siobhan Kelly and Kelly, then Siobhan.", "shi-VAWN KEL-ee and KEL-ee, then shi-VAWN."},
+		{"Siobhan Kelly", "shi-VAWN", "Siobhan Kelly called Siobhan.", "shi-VAWN Kelly called shi-VAWN."},
+		{"Mary Ann Byrne", "MAIR-ee-ann BURN", "Mary Ann Byrne met Mary.", "MAIR-ee-ann BURN met Mary."},
+		{"Aoife", "EE-fa", "Aoife's here.", "EE-fa's here."},
+	} {
+		if got := ReplaceWords(tc.in, SayAsKeys(tc.name, tc.sayAs)); got != tc.want {
+			t.Errorf("%s / %s: %q, want %q", tc.name, tc.sayAs, got, tc.want)
+		}
+	}
+}

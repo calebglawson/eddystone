@@ -137,6 +137,15 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.PendingSuggestions, err = s.store.Suggestions(ctx, database.SuggestionFilter{Status: "proposed"}); err != nil {
 		return Request{}, err
 	}
+	ours, err := s.store.Suggestions(ctx, database.SuggestionFilter{SessionID: sessionID})
+	if err != nil {
+		return Request{}, err
+	}
+	for _, p := range ours {
+		if p.Status != database.SuggestionStatusProposed {
+			c.ResolvedThisSession = append(c.ResolvedThisSession, p)
+		}
+	}
 	if c.Imports, err = s.store.DocumentIndex(ctx); err != nil {
 		return Request{}, err
 	}
@@ -328,7 +337,11 @@ func (s *Service) End(ctx context.Context, sessionID int64) (*database.Note, err
 		return nil, ErrEmptySession
 	}
 	req.Kind = "note"
-	raw, err := s.model.Structured(ctx, req, "[Session ended] Write the session note for this conversation now. Use only what was actually said.", noteSchema)
+	themes, err := s.store.ThemeCounts(ctx, 50)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := s.model.Structured(ctx, req, "[Session ended] Write the session note for this conversation now. Use only what was actually said."+ThemesInUse(themes), noteSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -336,8 +349,16 @@ func (s *Service) End(ctx context.Context, sessionID int64) (*database.Note, err
 	if err := json.Unmarshal(raw, &draft); err != nil {
 		return nil, fmt.Errorf("parse note: %w", err)
 	}
+	people, err := s.store.People(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for i := range draft.Feelings {
 		draft.Feelings[i].Intensity = min(max(draft.Feelings[i].Intensity, 0), 10)
+		// Store who a feeling was about exactly as people spells them, so Insights groups it.
+		if p := database.MatchPerson(people, draft.Feelings[i].About); p != nil {
+			draft.Feelings[i].About = p.Name
+		}
 	}
 	n := database.Note{
 		SessionID: sessionID, SummaryMd: draft.SummaryMd, Themes: nonNil(draft.Themes),
@@ -354,4 +375,17 @@ func nonNil[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+// ThemesInUse lists the most common existing themes for a note or digest
+// request, so a recurring pattern keeps one wording.
+func ThemesInUse(themes []database.ThemeCount) string {
+	if len(themes) == 0 {
+		return ""
+	}
+	names := make([]string, len(themes))
+	for i, t := range themes {
+		names[i] = t.Theme
+	}
+	return "\n\nThemes already used: " + strings.Join(names, "; ") + ". When one fits, reuse its exact wording; add a new theme only for something different."
 }

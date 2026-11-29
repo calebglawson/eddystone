@@ -151,6 +151,11 @@ func (p *Processor) process(ctx context.Context, id int64) error {
 	}
 	prompt := fmt.Sprintf("Document: %q (%s, %s)\n\n<document>\n%s\n</document>\n\nSummarize it in the requested JSON.",
 		doc.Title, strings.ReplaceAll(string(doc.Kind), "_", " "), when, body)
+	themes, err := p.Store.ThemeCounts(ctx, 50)
+	if err != nil {
+		return err
+	}
+	prompt += assistant.ThemesInUse(themes)
 	system := digestSystem
 	if doc.Kind == "conversation" {
 		system = conversationDigestSystem

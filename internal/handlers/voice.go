@@ -186,8 +186,12 @@ func (h *Handler) names(ctx context.Context) names {
 		if name == "" {
 			return
 		}
-		if sayAs != "" {
-			n.sayAs[name] = sayAs
+		// The full name always wins; a single word goes to whoever claimed it
+		// first, so two people sharing a first name don't overwrite each other.
+		for k, v := range speech.SayAsKeys(name, sayAs) {
+			if _, taken := n.sayAs[k]; !taken || k == name {
+				n.sayAs[k] = v
+			}
 		}
 		if len(n.written) < maxPromptNames {
 			n.written = append(n.written, name)

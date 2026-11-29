@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -188,4 +189,54 @@ func applyPerson(ctx context.Context, tx *sql.Tx, personID *int64, raw json.RawM
 		return notFound(err)
 	}
 	return updatePerson(ctx, tx, f.Merge(cur))
+}
+
+// trailingQualifier is a parenthetical or possessive after a name: "Niamh (lately)", "Niamh's".
+var trailingQualifier = regexp.MustCompile(`\s*\([^)]*\)\s*$|['’]s$`)
+
+// MatchPerson finds who text (a feeling's "about", say) refers to. Rules run in
+// order, and the first that picks out exactly one person wins: the name, an
+// alias or a misheard spelling; the same without a trailing qualifier; the first
+// word of a name; the relationship. Text that fits two people matches no one.
+func MatchPerson(people []Person, text string) *Person {
+	text = strings.ToLower(strings.TrimSpace(text))
+	if text == "" {
+		return nil
+	}
+	bare := strings.TrimSpace(trailingQualifier.ReplaceAllString(text, ""))
+	relation := strings.TrimPrefix(bare, "my ")
+	rules := []func(p Person) bool{
+		func(p Person) bool { return knownAs(p, text) },
+		func(p Person) bool { return bare != text && knownAs(p, bare) },
+		func(p Person) bool {
+			w := strings.Fields(strings.ToLower(p.Name))
+			return len(w) > 1 && w[0] == bare
+		},
+		func(p Person) bool {
+			return relation != "" && strings.EqualFold(strings.TrimSpace(p.Relationship), relation)
+		},
+	}
+	for _, rule := range rules {
+		var found *Person
+		n := 0
+		for i := range people {
+			if rule(people[i]) {
+				found = &people[i]
+				n++
+			}
+		}
+		if n == 1 {
+			return found
+		}
+		if n > 1 {
+			return nil
+		}
+	}
+	return nil
+}
+
+func knownAs(p Person, text string) bool {
+	return slices.ContainsFunc(append(append([]string{p.Name}, p.Aliases...), p.HeardAs...), func(n string) bool {
+		return strings.EqualFold(strings.TrimSpace(n), text)
+	})
 }

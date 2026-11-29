@@ -82,7 +82,7 @@ var noteSchema = map[string]any{
 			"type": "object", "additionalProperties": false, "required": []string{"name", "about", "intensity"},
 			"properties": map[string]any{
 				"name":      map[string]any{"type": "string", "description": "One plain feeling, lowercase, without who or what it's about: anger, guilt, shame, sadness, fear, anxiety, relief, hope, affirmed, ambivalent, lonely."},
-				"about":     map[string]any{"type": "string", "description": "Who or what the feeling is about, using the names in people (e.g. Priya), or empty."},
+				"about":     map[string]any{"type": "string", "description": "Who or what the feeling is about: a person's name exactly as written in people (e.g. Priya), never a nickname, relationship or description; otherwise a short topic, or empty."},
 				"intensity": map[string]any{"type": "integer", "description": "0-10 as the user expressed or rated it"},
 			},
 		}, "description": "Each feeling once; the same feeling about two people is two entries."},

@@ -96,6 +96,20 @@ func TestPatterns(t *testing.T) {
 			t.Errorf("theme counts should merge case and spacing: %+v", th)
 		}
 	}
+	// An alias counts one wording as another; the note keeps its own.
+	if _, err := db.Exec(`UPDATE session_note SET themes = themes || '{zz boundary-setting}' WHERE session_id = $1`, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM theme_alias WHERE theme = 'zz boundary-setting'`) })
+	if err := store.SetThemeAliases(ctx, map[string]string{"ZZ Boundary-Setting": "zz boundaries"}); err != nil {
+		t.Fatal(err)
+	}
+	themes, _ = store.ThemeCounts(ctx, 50)
+	for _, th := range themes {
+		if th.Theme == "zz boundary-setting" || (th.Theme == "zz boundaries" && th.Total != 3) {
+			t.Errorf("aliased theme not merged: %+v", th)
+		}
+	}
 	feelings, _ := store.Feelings(ctx)
 	if len(feelings) == 0 || feelings[len(feelings)-1].Name != "anxious" {
 		t.Errorf("feelings = %+v", feelings)

@@ -14,17 +14,22 @@ import (
 func TestBuildSystemIdentityAndPeople(t *testing.T) {
 	c := Context{
 		Profile: database.Profile{Identity: database.Identity{Name: "Aoife", SayAs: "EE-fa", Pronouns: "she/her", AssistantName: "Eddy"}},
-		People:  []database.Person{{ID: 3, Name: "Priya", Aliases: []string{"Pri"}, Relationship: "sister", Pronouns: "she/her"}},
+		People: []database.Person{{ID: 3, Name: "Priya", Aliases: []string{"Pri"}, Relationship: "sister", Pronouns: "she/her"},
+			{ID: 4, Name: "Siobhan Kelly", SayAs: "shi-VAWN"}},
 	}
 	var all strings.Builder
 	for _, b := range BuildSystem("", c, "") {
 		all.WriteString(b.Text)
 	}
 	text := all.String()
-	for _, want := range []string{"You are Eddy,", "calm swirl", `Name: Aoife (said like "EE-fa")`, "Pronouns: she/her", "- #3 Priya (also Pri) | sister | she/her"} {
+	for _, want := range []string{"You are Eddy,", "calm swirl", `Name: Aoife (said like "EE-fa")`, "Pronouns: she/her", "- #3 Priya (also Pri) | sister | she/her", "- #4 Siobhan Kelly | pronunciation saved"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}
+	}
+
+	if strings.Contains(text, "shi-VAWN") {
+		t.Error("a person's respelling reached the prompt")
 	}
 
 	c.Profile.AssistantName = "River"
@@ -122,5 +127,45 @@ func TestPendingCardsNoIDsAndOrigin(t *testing.T) {
 	}
 	if strings.Contains(text, "#41") || strings.Contains(text, "#42") {
 		t.Error("pending cards show their ids")
+	}
+}
+
+// A card the user accepted this session reads as just saved, not as an old
+// entry that the card would duplicate.
+func TestResolvedCardsThisSession(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card, err := store.CreateSuggestion(ctx, database.ProfileSuggestion{SessionID: &sess.ID, Kind: "person",
+		Fields: json.RawMessage(`{"name":"Marisol","relationship":"aunt"}`), Status: "proposed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	card.Status = "accepted"
+	if _, err := store.ResolveSuggestion(ctx, card); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { // other packages' tests share the database and expect no one in people
+		people, _ := store.People(ctx)
+		for _, p := range people {
+			if p.Name == "Marisol" {
+				_ = store.DeletePerson(ctx, p.ID)
+			}
+		}
+	})
+	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})
+	req, err := svc.request(ctx, sess.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := req.System[len(req.System)-1].Text
+	if !strings.Contains(last, "<cards_resolved_this_session>") || !strings.Contains(last, "person, new: name Marisol; relationship aunt, accepted") {
+		t.Errorf("last block lacks the accepted card:\n%s", last)
+	}
+	if strings.Count(last, "Marisol") != 1 {
+		t.Error("accepted card still listed as pending")
 	}
 }

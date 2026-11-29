@@ -38,6 +38,8 @@ func main() {
 	backfillMemory := flag.Bool("backfill-memory", false, "rebuild the client memory from all session notes and exit")
 	tidyTags := flag.Bool("tidy-tags", false, "ask Claude to consolidate skill frameworks and tags; print the rename map as JSON and a preview, change nothing, and exit")
 	tidyTagsApply := flag.String("tidy-tags-apply", "", "apply a rename map file from -tidy-tags to skill rows and library files, and exit")
+	tidyThemes := flag.Bool("tidy-themes", false, "ask Claude which session themes are near-duplicates; print the alias map as JSON, change nothing, and exit")
+	tidyThemesApply := flag.String("tidy-themes-apply", "", "save an alias map file from -tidy-themes so Insights counts those themes as one (notes are not changed), and exit")
 	remindNow := flag.Bool("remind-now", false, "send the daily reminder now if anything is due, and exit")
 	flag.Parse()
 
@@ -117,6 +119,12 @@ func main() {
 	if *tidyTags || *tidyTagsApply != "" {
 		if err := tidyTagsCLI(ctx, store, claude, cfg.LibraryDir, *tidyTagsApply); err != nil {
 			fatal("tidy tags failed", err)
+		}
+		return
+	}
+	if *tidyThemes || *tidyThemesApply != "" {
+		if err := tidyThemesCLI(ctx, store, claude, *tidyThemesApply); err != nil {
+			fatal("tidy themes failed", err)
 		}
 		return
 	}
@@ -238,4 +246,38 @@ func tidyTagsCLI(ctx context.Context, store *database.Store, model imports.Struc
 	verb := map[bool]string{true: "changed", false: "would change"}[mapPath != ""]
 	fmt.Fprintf(os.Stderr, "%s %d skills\n", verb, len(changes))
 	return err
+}
+
+// tidyThemesCLI proposes theme aliases (mapPath empty) or saves a reviewed map.
+func tidyThemesCLI(ctx context.Context, store *database.Store, model imports.Structurer, mapPath string) error {
+	if mapPath != "" {
+		data, err := os.ReadFile(mapPath)
+		if err != nil {
+			return err
+		}
+		var m map[string]string
+		if err := json.Unmarshal(data, &m); err != nil {
+			return fmt.Errorf("%s: %w", mapPath, err)
+		}
+		if err := store.SetThemeAliases(ctx, m); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "saved %d theme aliases\n", len(m))
+		return nil
+	}
+	themes, err := store.ThemeCounts(ctx, 500)
+	if err != nil {
+		return err
+	}
+	m, err := authoring.ProposeThemeAliases(ctx, model, themes)
+	if err != nil {
+		return err
+	}
+	out, _ := json.MarshalIndent(m, "", "  ")
+	fmt.Println(string(out))
+	for from, to := range m {
+		fmt.Fprintf(os.Stderr, "%q -> %q\n", from, to)
+	}
+	fmt.Fprintf(os.Stderr, "would merge %d themes; save the JSON to a file and pass it to -tidy-themes-apply\n", len(m))
+	return nil
 }

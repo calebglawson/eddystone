@@ -44,3 +44,24 @@ func TestAcceptPersonSuggestions(t *testing.T) {
 		t.Fatalf("got %+v", p)
 	}
 }
+
+func TestMatchPerson(t *testing.T) {
+	people := []Person{
+		{ID: 1, Name: "Niamh Byrne", Aliases: []string{"Nee"}, Relationship: "aunt"},
+		{ID: 2, Name: "Sam Ortiz", Relationship: "friend"},
+		{ID: 3, Name: "Sam Lee", HeardAs: []string{"Psalm"}, Relationship: "friend"},
+		{ID: 4, Name: "Priya"},
+	}
+	for text, want := range map[string]int64{
+		"Niamh Byrne": 1, "nee": 1, "Niamh": 1, "Niamh (lately)": 1, "Niamh's": 1, "my aunt": 1,
+		"Psalm": 3, "Sam": 0, "friend": 0, "Priya": 4, "work": 0, "": 0,
+	} {
+		var got int64
+		if p := MatchPerson(people, text); p != nil {
+			got = p.ID
+		}
+		if got != want {
+			t.Errorf("MatchPerson(%q) = %d, want %d", text, got, want)
+		}
+	}
+}

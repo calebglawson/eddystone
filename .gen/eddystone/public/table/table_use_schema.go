@@ -33,5 +33,6 @@ func UseSchema(schema string) {
 	Skill = Skill.FromSchema(schema)
 	SkillDraftJob = SkillDraftJob.FromSchema(schema)
 	SkillMergeSuggestion = SkillMergeSuggestion.FromSchema(schema)
+	ThemeAlias = ThemeAlias.FromSchema(schema)
 	TimelineEvent = TimelineEvent.FromSchema(schema)
 }

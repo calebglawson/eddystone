@@ -32,4 +32,5 @@ Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice (be
 - Skills live in `library/skills/`; describe techniques in your own words and cite the source (library/README.md).
 - Keep the safety behavior on: crisis prompt, PHQ-9 item 9 flag, consent before recording or transcript upload, and the first-use notice.
 - Never log message content or transcripts. Never commit `.eddystone_config.json`, `.env` or `data/`.
+- Invent example data. Names, relationships, workplaces and other details in code, tests, prompts, docs and commit messages are made up; never copy them from the user's sessions, screenshots, database or anything else they share.
 - Releases: both repos get the same `vX.Y.Z` tag and `UI_VERSION` names the UI tag; see README "Releasing". `scripts/update.sh` moves a checkout pair to a release.

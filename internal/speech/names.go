@@ -58,3 +58,27 @@ func boundary(s string, i int, before bool) bool {
 	}
 	return !unicode.IsLetter(r) && !unicode.IsNumber(r)
 }
+
+// SayAsKeys maps a name and its words to a sounds-like respelling for
+// ReplaceWords. A respelling with one word per name word respells each word
+// wherever it appears; a one-word respelling of a longer name is the first
+// name's, so the full name keeps its other words. Any other shape respells only
+// the full name.
+func SayAsKeys(name, sayAs string) map[string]string {
+	name, sayAs = strings.TrimSpace(name), strings.TrimSpace(sayAs)
+	if name == "" || sayAs == "" {
+		return nil
+	}
+	w, s := strings.Fields(name), strings.Fields(sayAs)
+	keys := map[string]string{name: sayAs}
+	switch {
+	case len(w) > 1 && len(s) == len(w):
+		for i := range w {
+			keys[w[i]] = s[i]
+		}
+	case len(w) > 1 && len(s) == 1:
+		keys[w[0]] = s[0]
+		keys[name] = strings.Join(append([]string{s[0]}, w[1:]...), " ")
+	}
+	return keys
+}

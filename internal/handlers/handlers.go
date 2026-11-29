@@ -426,6 +426,16 @@ func (h *Handler) patterns(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	people, err := h.Store.People(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	for i := range feelings {
+		if p := database.MatchPerson(people, feelings[i].About); p != nil {
+			feelings[i].PersonID = &p.ID
+		}
+	}
 	c.JSON(http.StatusOK, Patterns{Skills: skills, Themes: themes, Feelings: feelings})
 }
 

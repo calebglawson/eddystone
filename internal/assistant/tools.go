@@ -114,7 +114,7 @@ func (s *Service) tools() []Tool {
 					"name":            map[string]any{"type": "string", "description": "The name as the user spells it. Required for someone new; for an update, only to correct it, else empty."},
 					"aliases":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Other names the user uses for them (nicknames, 'my sister') to add."},
 					"heard_as":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Wrong spellings of their name you or dictation used, to add so they get corrected."},
-					"say_as":          map[string]any{"type": "string", "description": "A sounds-like respelling if the user told you how the name is pronounced (e.g. 'shi-VAWN'), else empty."},
+					"say_as":          map[string]any{"type": "string", "description": "A sounds-like respelling if the user told you how the name is pronounced, word by word in the same order as the name; if only the first name is tricky, just its sounds-like (e.g. 'shi-VAWN'). Else empty."},
 					"relationship":    map[string]any{"type": "string", "description": "Who they are to the user (e.g. 'older sister', 'manager'), or empty to leave as is."},
 					"pronouns":        map[string]any{"type": "string", "description": "Only if the user said them, else empty."},
 					"gender_identity": map[string]any{"type": "string", "description": "Only if the user said it, else empty."},
@@ -132,7 +132,7 @@ func (s *Service) tools() []Tool {
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"name":            map[string]any{"type": "string", "description": "What they'd like to be called, or empty to leave as is."},
-					"say_as":          map[string]any{"type": "string", "description": "A sounds-like respelling if they told you how it's said, else empty."},
+					"say_as":          map[string]any{"type": "string", "description": "A sounds-like respelling if they told you how it's said, word by word in the same order as the name; if only the first name is tricky, just its sounds-like. Else empty."},
 					"pronouns":        map[string]any{"type": "string", "description": "Only as they said them, else empty."},
 					"gender_identity": map[string]any{"type": "string", "description": "Only as they said it, else empty."},
 					"assistant_name":  map[string]any{"type": "string", "description": "A new name for you, only if they asked to call you something else, else empty."},
