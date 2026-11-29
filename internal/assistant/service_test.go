@@ -496,3 +496,36 @@ func TestGetMeasuresPassesNormsAndReading(t *testing.T) {
 		}
 	}
 }
+
+// Commitment cards from this session reach Eddy with what the user did with
+// them; open_commitments lists only earlier sessions' ones.
+func TestCommitmentsThisSession(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accepted, err := store.CreateCommitment(ctx, sess.ID, nil, "Send a sticker in the book club chat", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accepted.Status = database.CommitmentStatusActive
+	if _, err := store.UpdateCommitment(ctx, accepted); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateCommitment(ctx, sess.ID, nil, "Walk after lunch", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})
+	req, err := svc.request(ctx, sess.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := req.System[len(req.System)-1].Text
+	for _, want := range []string{"<commitments_this_session>", "- Send a sticker in the book club chat: accepted, now an open commitment", "- Walk after lunch: waiting for the user to accept"} {
+		if !strings.Contains(last, want) {
+			t.Errorf("last block lacks %q:\n%s", want, last)
+		}
+	}
+}

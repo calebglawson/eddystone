@@ -84,7 +84,10 @@ type Context struct {
 	// ResolvedThisSession is this session's cards the user has accepted or
 	// dismissed, so Eddy doesn't mistake what they saved for an old entry.
 	ResolvedThisSession []database.ProfileSuggestion
-	Imports             []database.DocumentIndexEntry
+	// CommitmentsThisSession are commitment cards from this session in any
+	// status, which open_commitments leaves out, so Eddy sees what was accepted.
+	CommitmentsThisSession []database.Commitment
+	Imports                []database.DocumentIndexEntry
 	// Debrief is the transcript or conversation this session talks through, if any.
 	Debrief *Debrief
 	// OfferedDebrief is what this session's greeting offered to talk through, until taken up.
@@ -291,21 +294,7 @@ func recentBlock(c Context) string {
 		b.WriteString("(None.)\n")
 	}
 	for _, cm := range c.OpenCommitments {
-		fmt.Fprintf(&b, "- %s", cm.Description)
-		if cm.SkillSlug != nil {
-			fmt.Fprintf(&b, " [skill: %s]", *cm.SkillSlug)
-		}
-		if cm.GoalID != nil {
-			fmt.Fprintf(&b, " [goal #%d]", *cm.GoalID)
-		}
-		if cm.DueOn != nil {
-			due := "due"
-			if cm.DueOn.Before(c.Today.Truncate(24 * time.Hour)) {
-				due = "overdue since"
-			}
-			fmt.Fprintf(&b, " (%s %s)", due, cm.DueOn.Format("2006-01-02"))
-		}
-		b.WriteString("\n")
+		b.WriteString("- " + commitmentLine(cm, c.Today) + "\n")
 	}
 	b.WriteString("</open_commitments>\n\n<active_goals>\n")
 	if len(c.Goals) == 0 {
@@ -336,9 +325,43 @@ func recentBlock(c Context) string {
 		}
 		b.WriteString("</cards_resolved_this_session>")
 	}
+	if len(c.CommitmentsThisSession) > 0 {
+		b.WriteString("\n\n<commitments_this_session>\nCommitment cards from this session and what the user did with each.\n")
+		for _, cm := range c.CommitmentsThisSession {
+			fmt.Fprintf(&b, "- %s: %s\n", commitmentLine(cm, c.Today), commitmentStatusNote[cm.Status])
+		}
+		b.WriteString("</commitments_this_session>")
+	}
 	b.WriteString(debriefNotes(c))
 	if c.Voice {
 		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji.</reply_mode>")
+	}
+	return b.String()
+}
+
+var commitmentStatusNote = map[database.CommitmentStatus]string{
+	database.CommitmentStatusProposed: "waiting for the user to accept",
+	database.CommitmentStatusActive:   "accepted, now an open commitment",
+	database.CommitmentStatusDropped:  "dismissed; don't suggest it again",
+	database.CommitmentStatusDone:     "already marked done",
+}
+
+// commitmentLine describes a commitment: what it is, its skill and goal, and when it's due.
+func commitmentLine(cm database.Commitment, today time.Time) string {
+	var b strings.Builder
+	b.WriteString(cm.Description)
+	if cm.SkillSlug != nil {
+		fmt.Fprintf(&b, " [skill: %s]", *cm.SkillSlug)
+	}
+	if cm.GoalID != nil {
+		fmt.Fprintf(&b, " [goal #%d]", *cm.GoalID)
+	}
+	if cm.DueOn != nil {
+		due := "due"
+		if cm.DueOn.Before(today.Truncate(24 * time.Hour)) {
+			due = "overdue since"
+		}
+		fmt.Fprintf(&b, " (%s %s)", due, cm.DueOn.Format("2006-01-02"))
 	}
 	return b.String()
 }

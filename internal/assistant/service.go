@@ -131,6 +131,9 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.OpenCommitments, err = s.store.OpenCommitments(ctx, sessionID); err != nil {
 		return Request{}, err
 	}
+	if c.CommitmentsThisSession, err = s.store.Commitments(ctx, sessionID); err != nil {
+		return Request{}, err
+	}
 	if c.Goals, err = s.store.Goals(ctx, 0, "active"); err != nil {
 		return Request{}, err
 	}
