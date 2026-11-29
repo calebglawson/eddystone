@@ -502,3 +502,43 @@ func (h *Handler) applyTidyTags(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, TidyTagsResult{Changed: len(changes)})
 }
+
+func (h *Handler) previewTidyThemes(c *gin.Context) {
+	themes, err := h.Store.ThemeCounts(c, 500)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	aliases, err := authoring.ProposeThemeAliases(c, h.Drafter.Model, themes)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	named := map[string]bool{}
+	for from, to := range aliases {
+		named[from], named[to] = true, true
+	}
+	counts := map[string]int{}
+	for _, t := range themes {
+		if named[t.Theme] {
+			counts[t.Theme] = t.Total
+		}
+	}
+	c.JSON(http.StatusOK, TidyThemesPreview{Aliases: aliases, Counts: counts})
+}
+
+// applyTidyThemes saves the aliases the user reviewed. Notes keep their own wording.
+func (h *Handler) applyTidyThemes(c *gin.Context) {
+	var in struct {
+		Aliases map[string]string `json:"aliases"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if err := h.Store.SetThemeAliases(c, in.Aliases); err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, TidyThemesResult{Saved: len(in.Aliases)})
+}

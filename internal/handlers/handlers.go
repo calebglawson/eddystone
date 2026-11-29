@@ -63,6 +63,8 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/questionnaires/:code/responses", h.listResponses)
 	r.POST("/questionnaires/:code/responses/:id/explain", h.explainResponse)
 	r.GET("/insights/patterns", h.patterns)
+	r.POST("/insights/tidy-themes/preview", h.previewTidyThemes)
+	r.POST("/insights/tidy-themes/apply", h.applyTidyThemes)
 	r.GET("/voice/status", h.voiceStatus)
 	r.POST("/voice/warm", h.warmVoice)
 	r.POST("/transcribe", h.transcribe)

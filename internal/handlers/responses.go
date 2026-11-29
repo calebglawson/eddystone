@@ -99,6 +99,17 @@ type TidyTagsResult struct {
 	Changed int `json:"changed"`
 }
 
+// TidyThemesPreview is the proposed theme -> canonical map, with how often
+// each theme in it comes up, for the user to review before saving.
+type TidyThemesPreview struct {
+	Aliases map[string]string `json:"aliases"`
+	Counts  map[string]int    `json:"counts"`
+}
+
+type TidyThemesResult struct {
+	Saved int `json:"saved"`
+}
+
 // RetiredSkill is the 410 body for a skill that was removed; MergedInto is "" unless it was merged.
 type RetiredSkill struct {
 	Error      string `json:"error"`
