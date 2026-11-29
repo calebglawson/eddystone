@@ -45,6 +45,8 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/debug/usage", h.debugUsage)
 	r.GET("/app", h.getApp)
 	r.POST("/app/acknowledge", h.acknowledge)
+	r.GET("/settings", h.getSettings)
+	r.PATCH("/settings", h.patchSettings)
 	r.GET("/profile", h.getProfile)
 	r.PUT("/profile", h.putProfile)
 	r.GET("/export", h.exportData)

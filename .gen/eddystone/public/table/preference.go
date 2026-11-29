@@ -20,6 +20,11 @@ type preferenceTable struct {
 	ID                   postgres.ColumnInteger
 	DebriefOffers        postgres.ColumnBool
 	DebriefOffersAskedAt postgres.ColumnTimestampz
+	Theme                postgres.ColumnString
+	VoiceMode            postgres.ColumnString
+	ReadAloud            postgres.ColumnBool
+	Voice                postgres.ColumnString
+	Headphones           postgres.ColumnBool
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -64,9 +69,14 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		IDColumn                   = postgres.IntegerColumn("id")
 		DebriefOffersColumn        = postgres.BoolColumn("debrief_offers")
 		DebriefOffersAskedAtColumn = postgres.TimestampzColumn("debrief_offers_asked_at")
-		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn}
-		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn}
-		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn}
+		ThemeColumn                = postgres.StringColumn("theme")
+		VoiceModeColumn            = postgres.StringColumn("voice_mode")
+		ReadAloudColumn            = postgres.BoolColumn("read_aloud")
+		VoiceColumn                = postgres.StringColumn("voice")
+		HeadphonesColumn           = postgres.BoolColumn("headphones")
+		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn}
+		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn}
+		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn}
 	)
 
 	return preferenceTable{
@@ -76,6 +86,11 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		ID:                   IDColumn,
 		DebriefOffers:        DebriefOffersColumn,
 		DebriefOffersAskedAt: DebriefOffersAskedAtColumn,
+		Theme:                ThemeColumn,
+		VoiceMode:            VoiceModeColumn,
+		ReadAloud:            ReadAloudColumn,
+		Voice:                VoiceColumn,
+		Headphones:           HeadphonesColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

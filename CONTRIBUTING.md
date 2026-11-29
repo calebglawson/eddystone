@@ -14,6 +14,7 @@ The UI's words are the API's words. Database tables keep their original names, b
 | **Trying**: goals, and commitments ("things to try") | `/goals`, `/commitments` | `Goal`, `Commitment` | `goal`, `commitment` |
 | A commitment's **due date** (never "check-in") | `due_on` | `DueOn` | `due_on` |
 | **Import and Export** (was History): recordings, transcripts, conversations, notes; adding a file is **import**, never upload or add | `/documents`, `/recordings` | `database.Document`, package `imports` | `document` |
+| **Settings** (You tab): appearance, voice, debrief offers | `/settings` | `database.Settings` | `preference` |
 | **Summarize** (again) | `POST /documents/:id/summarize`; the result is the `digest` field, status `digested` | `imports.Processor` | `document.digest` |
 | **Tidy tags & frameworks** | `/library/tidy-tags/preview`, `/apply` | `authoring.TidyTags`; config call key `skill_retag` (kept so existing configs work) | `skill` |
 | **Restore** an edited built-in skill | `POST /library/:slug/restore` | `restoreSkill` | deletes the `skill` row |

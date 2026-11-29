@@ -15,4 +15,9 @@ type Preference struct {
 	ID                   int16 `sql:"primary_key"`
 	DebriefOffers        bool
 	DebriefOffersAskedAt *time.Time
+	Theme                string
+	VoiceMode            *string
+	ReadAloud            bool
+	Voice                string
+	Headphones           bool
 }
