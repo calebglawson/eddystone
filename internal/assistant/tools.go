@@ -17,6 +17,10 @@ import (
 // results are replayed on every later request in the session.
 const searchResultLimit = 8000
 
+// shownCard is what a card tool tells Eddy. It names no id: Eddy refers to cards
+// by what they're about, never by number.
+const shownCard = "Shown to the user as a card. They can accept, edit or dismiss it."
+
 func (s *Service) tools() []Tool {
 	return []Tool{
 		{
@@ -103,7 +107,7 @@ func (s *Service) tools() []Tool {
 			Description: "Suggest adding someone to people, or changing what's known about someone already there: a corrected name, a nickname, " +
 				"how their name is said, their relationship to the user, their pronouns, or a lasting fact for their notes. " +
 				"The user sees a card they can accept, edit or dismiss. Not for passing mentions or today's events. " +
-				"Not if pending_profile_suggestions already has a card for them: point to that card instead.",
+				"If pending_profile_suggestions already has a card for them, this shows that card again rather than a new one.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"person_id":       map[string]any{"type": []string{"integer", "null"}, "description": "The #id from people to update, or null for someone new."},
@@ -124,7 +128,7 @@ func (s *Service) tools() []Tool {
 		{
 			Name: "suggest_identity_update",
 			Description: "Suggest saving the user's own name, how it's said, pronouns, gender identity, or what they'd like to call you, after they tell you. The user sees a card they can accept, edit or dismiss. " +
-				"Not if pending_profile_suggestions already has the same identity card: point to it instead.",
+				"If pending_profile_suggestions already has the same identity card, this shows that card again rather than a new one.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"name":            map[string]any{"type": "string", "description": "What they'd like to be called, or empty to leave as is."},
@@ -194,7 +198,7 @@ func (s *Service) tools() []Tool {
 		},
 		{
 			Name: "get_measures",
-			Description: "Look up the user's validated questionnaire results: latest and previous score, date, and published bands. " +
+			Description: "Look up the user's validated questionnaire results: latest and previous score and date, what each score means, published bands, cutoffs and sample norms with percentiles, and the reading shown on their results page. " +
 				"Only call this when the user asks about their scores, symptoms over time, or progress.",
 			Schema: map[string]any{
 				"properties": map[string]any{
@@ -244,6 +248,16 @@ func (s *Service) getMeasures(ctx context.Context, _ int64, input json.RawMessag
 			continue
 		}
 		fmt.Fprintf(&b, "%s\n", d.Name)
+		if d.About != "" {
+			fmt.Fprintf(&b, "  %s\n", oneLine(d.About))
+		}
+		defs := map[string]instruments.ScoreDef{}
+		for _, sc := range d.Scores {
+			defs[sc.Code] = sc
+			if sc.Parent == "" && (sc.Description != "" || len(sc.Bands) > 0 || sc.Reference != nil) {
+				writeScoreGuide(&b, sc, "  ")
+			}
+		}
 		for i, r := range rs {
 			res := r.Scores.Result
 			label := "latest"
@@ -259,12 +273,18 @@ func (s *Service) getMeasures(ctx context.Context, _ int64, input json.RawMessag
 				if sc.Band != "" {
 					fmt.Fprintf(&b, ", %s; bands from %s", sc.Band, sc.BandSource)
 				}
+				if p, ok := defs[sc.Code].Reference.Percentile(sc.Raw); ok {
+					fmt.Fprintf(&b, ", about the %s percentile of the norms sample", ordinal(p))
+				}
 				b.WriteString(");")
 			}
 			if res.SafetyConcern {
 				b.WriteString(" They answered a self-harm question above its lowest option: check in gently about their safety and share crisis resources.")
 			}
 			b.WriteString("\n")
+		}
+		if e := rs[0].ExplanationMd; e != nil && *e != "" {
+			fmt.Fprintf(&b, "  Reading shown with the latest result on their results page (written earlier by you):\n%s\n", *e)
 		}
 	}
 	if b.Len() == 0 {
@@ -306,7 +326,7 @@ func (s *Service) proposeCommitment(ctx context.Context, sessionID int64, input 
 		return "", errors.New("could not save the commitment")
 	}
 	emit(Event{Type: "commitment", Commitment: &c})
-	return fmt.Sprintf("Shown to the user as commitment #%d. They can accept, edit or dismiss it.", c.ID), nil
+	return shownCard, nil
 }
 
 func parseDay(v *string, field string) (*database.Day, error) {
@@ -342,7 +362,7 @@ func (s *Service) proposeGoal(ctx context.Context, sessionID int64, input json.R
 		return "", errors.New("could not save the goal")
 	}
 	emit(Event{Type: "goal", Goal: &g})
-	return fmt.Sprintf("Shown to the user as goal #%d. They can accept, edit or dismiss it.", g.ID), nil
+	return shownCard, nil
 }
 
 func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
@@ -383,7 +403,7 @@ func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, inp
 		return "", errors.New("could not save the suggestion")
 	}
 	emit(Event{Type: "suggestion", Suggestion: &saved})
-	return fmt.Sprintf("Shown to the user as suggestion #%d. They can accept, edit or dismiss it.", saved.ID), nil
+	return shownCard, nil
 }
 
 func (s *Service) searchHistory(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
@@ -561,8 +581,8 @@ func (s *Service) suggestPersonUpdate(ctx context.Context, sessionID int64, inpu
 		var f database.PersonFields
 		return p.PersonID == nil && json.Unmarshal(p.Fields, &f) == nil && strings.EqualFold(strings.TrimSpace(f.Name), strings.TrimSpace(in.Name))
 	}
-	if err := s.refuseRepeat(ctx, sessionID, same, emit); err != nil {
-		return "", err
+	if msg, found, err := s.showExisting(ctx, sessionID, same, emit); found || err != nil {
+		return msg, err
 	}
 	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: "person", PersonID: in.PersonID, Reason: in.Reason}, in.PersonFields, emit)
 }
@@ -583,8 +603,8 @@ func (s *Service) suggestIdentityUpdate(ctx context.Context, sessionID int64, in
 		var f database.Identity
 		return p.Kind == "identity" && json.Unmarshal(p.Fields, &f) == nil && f.Clean() == id.Clean()
 	}
-	if err := s.refuseRepeat(ctx, sessionID, same, emit); err != nil {
-		return "", err
+	if msg, found, err := s.showExisting(ctx, sessionID, same, emit); found || err != nil {
+		return msg, err
 	}
 	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: "identity", Reason: in.Reason}, id, emit)
 }
@@ -601,7 +621,7 @@ func (s *Service) suggest(ctx context.Context, p database.ProfileSuggestion, fie
 		return "", errors.New("could not save the suggestion")
 	}
 	emit(Event{Type: "suggestion", Suggestion: &saved})
-	return fmt.Sprintf("Shown to the user as suggestion #%d. They can accept, edit or dismiss it.", saved.ID), nil
+	return shownCard, nil
 }
 
 // offer returns a tool that shows a voice or questionnaire card and remembers it for the session.
@@ -636,12 +656,13 @@ func (s *Service) offer(kind string) func(context.Context, int64, json.RawMessag
 	}
 }
 
-// refuseRepeat returns an error when a still-pending card already matches, after
-// moving that card into this session so the user sees it here.
-func (s *Service) refuseRepeat(ctx context.Context, sessionID int64, same func(database.ProfileSuggestion) bool, emit func(Event)) error {
+// showExisting reports whether a still-pending card already matches, moving it
+// into this session so the user sees it here. Finding one isn't a failure: the
+// card is on screen, so whatever Eddy said about leaving one stays true.
+func (s *Service) showExisting(ctx context.Context, sessionID int64, same func(database.ProfileSuggestion) bool, emit func(Event)) (string, bool, error) {
 	pending, err := s.store.Suggestions(ctx, database.SuggestionFilter{Status: "proposed"})
 	if err != nil {
-		return err
+		return "", false, err
 	}
 	for _, p := range pending {
 		if !same(p) {
@@ -650,12 +671,28 @@ func (s *Service) refuseRepeat(ctx context.Context, sessionID int64, same func(d
 		if p.SessionID == nil || *p.SessionID != sessionID {
 			if moved, err := s.store.MoveSuggestion(ctx, p.ID, sessionID); err == nil {
 				emit(Event{Type: "suggestion", Suggestion: &moved})
-				return fmt.Errorf("already suggested as card #%d, still waiting for the user; it is now shown again here. Point them to it rather than suggesting it again", p.ID)
+				return "A matching card was already waiting from an earlier session; it is now shown here for the user to accept, edit or dismiss. Nothing else to do.", true, nil
 			}
 		}
-		return fmt.Errorf("already suggested as card #%d earlier this session, still waiting for the user. Point them to it, or suggest they edit it", p.ID)
+		return "A matching card is already showing from earlier in this session. Nothing else to do; if it needs changing, they can edit it.", true, nil
 	}
-	return nil
+	return "", false, nil
+}
+
+// ordinal writes 1st, 2nd, 3rd, 11th, 78th.
+func ordinal(n int) string {
+	suffix := "th"
+	if n%100 < 11 || n%100 > 13 {
+		switch n % 10 {
+		case 1:
+			suffix = "st"
+		case 2:
+			suffix = "nd"
+		case 3:
+			suffix = "rd"
+		}
+	}
+	return fmt.Sprintf("%d%s", n, suffix)
 }
 
 // findPerson matches a name against people's names and aliases, ignoring case.

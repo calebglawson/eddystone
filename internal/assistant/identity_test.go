@@ -66,7 +66,7 @@ func TestSetupSessionCueAndAgenda(t *testing.T) {
 
 // Suggesting the same new person twice leaves one card; a card waiting from
 // another session moves into this one so the user sees it.
-func TestSuggestPersonRefusesRepeats(t *testing.T) {
+func TestSuggestPersonShowsExistingCard(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)
 	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})
@@ -78,12 +78,16 @@ func TestSuggestPersonRefusesRepeats(t *testing.T) {
 	if _, err := svc.suggestPersonUpdate(ctx, first.ID, input, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.suggestPersonUpdate(ctx, first.ID, json.RawMessage(strings.Replace(string(input), name, strings.ToLower(name), 1)), func(Event) {}); err == nil {
-		t.Fatal("repeat in the same session was accepted")
+	// A repeat isn't an error (Eddy would correct itself in a second message),
+	// and no result names a card number.
+	out, err := svc.suggestPersonUpdate(ctx, first.ID, json.RawMessage(strings.Replace(string(input), name, strings.ToLower(name), 1)), func(Event) {})
+	if err != nil || !strings.Contains(out, "already showing") || strings.Contains(out, "#") {
+		t.Fatalf("same-session repeat: %q, %v", out, err)
 	}
 	var shown []Event
-	if _, err := svc.suggestPersonUpdate(ctx, second.ID, input, func(e Event) { shown = append(shown, e) }); err == nil {
-		t.Fatal("repeat from another session was accepted")
+	out, err = svc.suggestPersonUpdate(ctx, second.ID, input, func(e Event) { shown = append(shown, e) })
+	if err != nil || !strings.Contains(out, "now shown here") || strings.Contains(out, "#") {
+		t.Fatalf("repeat from another session: %q, %v", out, err)
 	}
 	cards, _ := store.Suggestions(ctx, database.SuggestionFilter{Status: "proposed"})
 	n := 0
@@ -94,5 +98,29 @@ func TestSuggestPersonRefusesRepeats(t *testing.T) {
 	}
 	if n != 1 || len(shown) != 1 || *shown[0].Suggestion.SessionID != second.ID {
 		t.Fatalf("person cards = %d, shown = %d", n, len(shown))
+	}
+}
+
+// Pending cards carry no id, and a card made during the reply in progress
+// doesn't read as one from earlier.
+func TestPendingCardsNoIDsAndOrigin(t *testing.T) {
+	sid := int64(14)
+	start := time.Date(2026, 11, 28, 17, 0, 0, 0, time.UTC)
+	c := Context{SessionID: sid, ReplyStarted: start, PendingSuggestions: []database.ProfileSuggestion{
+		{ID: 41, SessionID: &sid, Kind: "about", AboutText: "Older card", CreatedAt: start.Add(-time.Minute)},
+		{ID: 42, SessionID: &sid, Kind: "about", AboutText: "New card", CreatedAt: start.Add(time.Second)},
+	}}
+	var all strings.Builder
+	for _, b := range BuildSystem("", c, "") {
+		all.WriteString(b.Text)
+	}
+	text := all.String()
+	for _, want := range []string{"- About me: Older card, suggested earlier this session", "- About me: New card, you just suggested this in your current reply", "never say an id or card number"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("system prompt lacks %q", want)
+		}
+	}
+	if strings.Contains(text, "#41") || strings.Contains(text, "#42") {
+		t.Error("pending cards show their ids")
 	}
 }

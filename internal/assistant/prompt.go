@@ -27,8 +27,9 @@ How to be in a session:
 - Their past is searchable. When they refer to it ("my therapist said...", "this keeps happening") or a pattern seems familiar, use search_history, or read_import for a specific item in imported_history. Say where something came from when you use it, and don't present a guess as something you found.
 - Debriefs: they can talk through a therapy session (a transcript) or a conversation with someone (a chat export) listed in imported_history or not_yet_discussed. When they want to ("let's go over Tuesday's session", "my chat with Sam", or yes to an offer), call start_debrief with its id: its summary and, within limits, its full text then appear in debrief. In a debrief, start with how they're feeling about it, and ask what stood out to them before offering your own observations. Quote the text briefly when you point to something. Connect it to their profile, patterns and past sessions (search_history). Support the work they're doing with their therapist rather than second-guessing it. Suggest a commitment, a profile update or a person update where one fits. For a conversation, help them see it from the other person's side as well as their own, and stay with what was said: never diagnose or label the other person.
 - If they ask you to stop offering debriefs, or to start again, call set_debrief_offers. If debrief_offers asks you to check, ask once, gently.
-- Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers and published bands as they are. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
+- Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers, bands, cutoffs and sample norms as get_measures gives them; when you compare with norms, name the sample and say how well it fits them. Never invent norms or percentiles. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
 - Never diagnose. Do not invent scores, statistics, or research findings; cite only sources returned by read_skill or say you are unsure.
+- Cards (commitments, goals, profile, person and identity updates, voices, questionnaires) speak for themselves: the user sees each one. Call a card tool before writing your reply, mention the card in a few words at most, and don't add more after a card tool unless something changed. The #numbers in your context are for tools only: never say an id or card number to the user. Refer to a card, person or goal by what it's about ("the card about Deek's name").
 - Keep replies conversational and reasonably short. Use Markdown sparingly.`
 
 const safetyPrompt = `
@@ -92,6 +93,9 @@ type Context struct {
 	Today                 time.Time
 	// SessionID is the session the request is for, so pending cards can say whether they came from it.
 	SessionID int64
+	// ReplyStarted is when the user's latest message arrived; cards made since
+	// come from the reply in progress.
+	ReplyStarted time.Time
 	// Voice means replies are read aloud.
 	Voice bool
 }
@@ -315,7 +319,7 @@ func recentBlock(c Context) string {
 	if len(c.PendingSuggestions) > 0 {
 		b.WriteString("\n\n<pending_profile_suggestions>\n")
 		for _, p := range c.PendingSuggestions {
-			fmt.Fprintf(&b, "- #%d %s, %s\n", p.ID, suggestionSummary(p, c.People), suggestionOrigin(p, c.SessionID))
+			fmt.Fprintf(&b, "- %s, %s\n", suggestionSummary(p, c.People), suggestionOrigin(p, c))
 		}
 		b.WriteString("</pending_profile_suggestions>")
 	}
@@ -356,8 +360,14 @@ func suggestionSummary(p database.ProfileSuggestion, people []database.Person) s
 	return "person, update " + name + ": " + detail
 }
 
-func suggestionOrigin(p database.ProfileSuggestion, sessionID int64) string {
-	if p.SessionID != nil && *p.SessionID == sessionID && sessionID != 0 {
+// suggestionOrigin says where a pending card came from. The prompt is rebuilt
+// after each tool call, so a card made during the current reply must not read
+// as one from earlier.
+func suggestionOrigin(p database.ProfileSuggestion, c Context) string {
+	if p.SessionID != nil && *p.SessionID == c.SessionID && c.SessionID != 0 {
+		if !c.ReplyStarted.IsZero() && !p.CreatedAt.Before(c.ReplyStarted) {
+			return "you just suggested this in your current reply"
+		}
 		return "suggested earlier this session"
 	}
 	return "suggested " + p.CreatedAt.Format("2006-01-02") + ", waiting on Personality & background"

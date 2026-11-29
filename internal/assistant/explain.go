@@ -25,6 +25,24 @@ var explainSchema = map[string]any{
 	"properties": map[string]any{"explanation_md": map[string]any{"type": "string"}},
 }
 
+// writeScoreGuide describes how to read one score: its interpretation text,
+// bands, and published cutoff and norms with their source.
+func writeScoreGuide(b *strings.Builder, sc instruments.ScoreDef, indent string) {
+	fmt.Fprintf(b, "%s%s: %s Higher: %s Lower: %s\n", indent, sc.Name, sc.Description, sc.HighMeans, sc.LowMeans)
+	for _, band := range sc.Bands {
+		fmt.Fprintf(b, "%s  band %s (%g-%g): %s\n", indent, band.Label, band.Min, band.Max, band.Description)
+	}
+	if r := sc.Reference; r != nil {
+		if r.Cutoff != nil {
+			fmt.Fprintf(b, "%s  published cutoff %g: %s\n", indent, *r.Cutoff, r.CutoffLabel)
+		}
+		if r.Mean != nil {
+			fmt.Fprintf(b, "%s  norms: mean %g, SD %g in %s\n", indent, *r.Mean, *r.SD, r.Sample)
+		}
+		fmt.Fprintf(b, "%s  source: %s\n", indent, r.Citation)
+	}
+}
+
 // Explain writes and stores a plain-language reading of one result, drawing on the
 // instrument's interpretation text, the result's history and the user's profile.
 func (s *Service) Explain(ctx context.Context, d *instruments.Definition, responseID int64) (string, error) {
@@ -58,21 +76,9 @@ func (s *Service) Explain(ctx context.Context, d *instruments.Definition, respon
 	var b strings.Builder
 	fmt.Fprintf(&b, "<instrument>\n%s\n%s\n", d.Name, d.About)
 	for _, sc := range d.Scores {
-		if sc.Description == "" {
-			continue
-		}
-		fmt.Fprintf(&b, "\n%s: %s Higher: %s Lower: %s\n", sc.Name, sc.Description, sc.HighMeans, sc.LowMeans)
-		for _, band := range sc.Bands {
-			fmt.Fprintf(&b, "  band %s (%g-%g): %s\n", band.Label, band.Min, band.Max, band.Description)
-		}
-		if r := sc.Reference; r != nil {
-			if r.Cutoff != nil {
-				fmt.Fprintf(&b, "  published cutoff %g: %s\n", *r.Cutoff, r.CutoffLabel)
-			}
-			if r.Mean != nil {
-				fmt.Fprintf(&b, "  norms: mean %g, SD %g in %s\n", *r.Mean, *r.SD, r.Sample)
-			}
-			fmt.Fprintf(&b, "  source: %s\n", r.Citation)
+		if sc.Description != "" {
+			b.WriteString("\n")
+			writeScoreGuide(&b, sc, "")
 		}
 	}
 	b.WriteString("</instrument>\n\n<results oldest_first=\"true\">\n")

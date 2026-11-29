@@ -287,6 +287,16 @@ func (ref *Reference) validate(lo, hi float64) error {
 	return nil
 }
 
+// Percentile places raw against the reference's sample norms, assuming they're
+// normally distributed: an approximation, clamped to 1-99. ok is false without norms.
+func (ref *Reference) Percentile(raw float64) (p int, ok bool) {
+	if ref == nil || ref.Mean == nil || ref.SD == nil || *ref.SD <= 0 {
+		return 0, false
+	}
+	cdf := 0.5 * (1 + math.Erf((raw-*ref.Mean)/(*ref.SD*math.Sqrt2)))
+	return min(99, max(1, int(math.Round(cdf*100)))), true
+}
+
 func (r *Registry) Get(code string) (*Definition, bool) {
 	d, ok := r.defs[code]
 	return d, ok

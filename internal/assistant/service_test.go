@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -457,5 +458,41 @@ func TestContextUsageEvent(t *testing.T) {
 	}
 	if model.reqs[0].Kind != "chat" || model.reqs[0].SessionID != sess.ID {
 		t.Errorf("request kind/session = %q/%d", model.reqs[0].Kind, model.reqs[0].SessionID)
+	}
+}
+
+// get_measures passes on what the results page shows: interpretation, norms with
+// a percentile, and the stored reading.
+func TestGetMeasuresPassesNormsAndReading(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	reg := testInstruments(t)
+	cbi, _ := reg.Get("cbi")
+	ans := map[int]int{}
+	for _, it := range cbi.Items {
+		ans[it.ID] = 50
+	}
+	res, err := cbi.Score(ans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := store.SaveQuestionnaireResponse(ctx, "cbi", ans, res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reading := fmt.Sprintf("A reading %d.", time.Now().UnixNano())
+	if err := store.SetExplanation(ctx, "cbi", r.ID, reading); err != nil {
+		t.Fatal(err)
+	}
+	svc := NewService(store, testLibrary(t), reg, &fakeModel{})
+	out, err := svc.getMeasures(ctx, 0, json.RawMessage(`{"codes":["cbi"]}`), func(Event) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Personal burnout 50 against mean 32.7, SD 15.7: z = 1.10.
+	for _, want := range []string{cbi.Scores[0].Description, "norms: mean 32.7, SD 15.7 in a representative sample", "about the 86th percentile", "published cutoff 50", reading} {
+		if !strings.Contains(out, want) {
+			t.Errorf("result lacks %q:\n%s", want, out)
+		}
 	}
 }

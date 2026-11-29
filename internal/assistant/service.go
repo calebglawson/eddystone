@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -147,6 +148,11 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	msgs, err := s.store.Messages(ctx, sessionID)
 	if err != nil {
 		return Request{}, err
+	}
+	for _, m := range msgs {
+		if m.Role == "user" && strings.TrimSpace(m.Text) != "" {
+			c.ReplyStarted = m.CreatedAt
+		}
 	}
 	turns := mergeTurns(msgs, cue(c.Setup))
 	return Request{Kind: "chat", SessionID: sessionID, System: BuildSystem(s.lib.Get().RenderIndex(), c, s.Crisis), Turns: turns, Tools: s.tools()}, nil
