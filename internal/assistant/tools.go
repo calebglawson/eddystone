@@ -145,7 +145,8 @@ func (s *Service) tools() []Tool {
 		{
 			Name: "suggest_commitment_update",
 			Description: "Suggest closing out or changing one of the user's open commitments: marking it done or dropped with how it went, or rewording it or moving its due date. " +
-				"Use it only when the user has told you how it went or asked to change it; never guess an outcome. Ask how helpful it was (1-5) only if it fits naturally. " +
+				"Use it only when the user has told you how it went or asked to change it; never guess an outcome or a rating. " +
+				"When marking it done without a rating from the user, make the card, then ask in your reply how helpful it was from 1 to 5; when they answer, call again with helpfulness to update the card. Don't ask for a rating when dropping it. " +
 				"The user sees a card they can accept, edit or dismiss; nothing changes until they accept. Calling it again for the same commitment updates that card.",
 			Schema: map[string]any{
 				"properties": map[string]any{
