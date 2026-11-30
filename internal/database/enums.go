@@ -44,10 +44,11 @@ const (
 type SuggestionKind string
 
 const (
-	SuggestionKindAbout    SuggestionKind = "about"
-	SuggestionKindTimeline SuggestionKind = "timeline"
-	SuggestionKindIdentity SuggestionKind = "identity"
-	SuggestionKindPerson   SuggestionKind = "person"
+	SuggestionKindAbout      SuggestionKind = "about"
+	SuggestionKindTimeline   SuggestionKind = "timeline"
+	SuggestionKindIdentity   SuggestionKind = "identity"
+	SuggestionKindPerson     SuggestionKind = "person"
+	SuggestionKindCommitment SuggestionKind = "commitment"
 )
 
 type SuggestionStatus string

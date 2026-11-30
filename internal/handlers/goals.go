@@ -196,12 +196,23 @@ func (h *Handler) patchSuggestion(c *gin.Context) {
 			return
 		}
 	}
+	if p.Status == "accepted" && p.Kind == database.SuggestionKindCommitment {
+		var ch database.CommitmentChange
+		if json.Unmarshal(p.Fields, &ch) != nil {
+			badRequest(c, "fields must be a commitment change")
+			return
+		}
+		if err := ch.Validate(); err != nil {
+			badRequest(c, err.Error())
+			return
+		}
+	}
 	if p.Status == "accepted" && ((p.Kind == "about" && p.AboutText == "") || (p.Kind == "timeline" && p.Title == "")) {
 		badRequest(c, "an accepted suggestion needs its text")
 		return
 	}
 	out, err := h.Store.ResolveSuggestion(c, p)
-	if errors.Is(err, database.ErrResolved) {
+	if errors.Is(err, database.ErrResolved) || errors.Is(err, database.ErrCommitmentChanged) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
 	}

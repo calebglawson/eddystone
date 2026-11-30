@@ -17,21 +17,22 @@ type profileSuggestionTable struct {
 	postgres.Table
 
 	// Columns
-	ID          postgres.ColumnInteger
-	SessionID   postgres.ColumnInteger
-	DocumentID  postgres.ColumnInteger
-	Kind        postgres.ColumnString
-	AboutText   postgres.ColumnString
-	OccurredOn  postgres.ColumnDate
-	PeriodLabel postgres.ColumnString
-	Title       postgres.ColumnString
-	BodyMd      postgres.ColumnString
-	Category    postgres.ColumnString
-	Reason      postgres.ColumnString
-	Status      postgres.ColumnString
-	CreatedAt   postgres.ColumnTimestampz
-	PersonID    postgres.ColumnInteger
-	Fields      postgres.ColumnString
+	ID           postgres.ColumnInteger
+	SessionID    postgres.ColumnInteger
+	DocumentID   postgres.ColumnInteger
+	Kind         postgres.ColumnString
+	AboutText    postgres.ColumnString
+	OccurredOn   postgres.ColumnDate
+	PeriodLabel  postgres.ColumnString
+	Title        postgres.ColumnString
+	BodyMd       postgres.ColumnString
+	Category     postgres.ColumnString
+	Reason       postgres.ColumnString
+	Status       postgres.ColumnString
+	CreatedAt    postgres.ColumnTimestampz
+	PersonID     postgres.ColumnInteger
+	Fields       postgres.ColumnString
+	CommitmentID postgres.ColumnInteger
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -73,45 +74,47 @@ func newProfileSuggestionTable(schemaName, tableName, alias string) *ProfileSugg
 
 func newProfileSuggestionTableImpl(schemaName, tableName, alias string) profileSuggestionTable {
 	var (
-		IDColumn          = postgres.IntegerColumn("id")
-		SessionIDColumn   = postgres.IntegerColumn("session_id")
-		DocumentIDColumn  = postgres.IntegerColumn("document_id")
-		KindColumn        = postgres.StringColumn("kind")
-		AboutTextColumn   = postgres.StringColumn("about_text")
-		OccurredOnColumn  = postgres.DateColumn("occurred_on")
-		PeriodLabelColumn = postgres.StringColumn("period_label")
-		TitleColumn       = postgres.StringColumn("title")
-		BodyMdColumn      = postgres.StringColumn("body_md")
-		CategoryColumn    = postgres.StringColumn("category")
-		ReasonColumn      = postgres.StringColumn("reason")
-		StatusColumn      = postgres.StringColumn("status")
-		CreatedAtColumn   = postgres.TimestampzColumn("created_at")
-		PersonIDColumn    = postgres.IntegerColumn("person_id")
-		FieldsColumn      = postgres.StringColumn("fields")
-		allColumns        = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, PersonIDColumn, FieldsColumn}
-		mutableColumns    = postgres.ColumnList{SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, PersonIDColumn, FieldsColumn}
-		defaultColumns    = postgres.ColumnList{IDColumn, AboutTextColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, FieldsColumn}
+		IDColumn           = postgres.IntegerColumn("id")
+		SessionIDColumn    = postgres.IntegerColumn("session_id")
+		DocumentIDColumn   = postgres.IntegerColumn("document_id")
+		KindColumn         = postgres.StringColumn("kind")
+		AboutTextColumn    = postgres.StringColumn("about_text")
+		OccurredOnColumn   = postgres.DateColumn("occurred_on")
+		PeriodLabelColumn  = postgres.StringColumn("period_label")
+		TitleColumn        = postgres.StringColumn("title")
+		BodyMdColumn       = postgres.StringColumn("body_md")
+		CategoryColumn     = postgres.StringColumn("category")
+		ReasonColumn       = postgres.StringColumn("reason")
+		StatusColumn       = postgres.StringColumn("status")
+		CreatedAtColumn    = postgres.TimestampzColumn("created_at")
+		PersonIDColumn     = postgres.IntegerColumn("person_id")
+		FieldsColumn       = postgres.StringColumn("fields")
+		CommitmentIDColumn = postgres.IntegerColumn("commitment_id")
+		allColumns         = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, PersonIDColumn, FieldsColumn, CommitmentIDColumn}
+		mutableColumns     = postgres.ColumnList{SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, PersonIDColumn, FieldsColumn, CommitmentIDColumn}
+		defaultColumns     = postgres.ColumnList{IDColumn, AboutTextColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, FieldsColumn}
 	)
 
 	return profileSuggestionTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:          IDColumn,
-		SessionID:   SessionIDColumn,
-		DocumentID:  DocumentIDColumn,
-		Kind:        KindColumn,
-		AboutText:   AboutTextColumn,
-		OccurredOn:  OccurredOnColumn,
-		PeriodLabel: PeriodLabelColumn,
-		Title:       TitleColumn,
-		BodyMd:      BodyMdColumn,
-		Category:    CategoryColumn,
-		Reason:      ReasonColumn,
-		Status:      StatusColumn,
-		CreatedAt:   CreatedAtColumn,
-		PersonID:    PersonIDColumn,
-		Fields:      FieldsColumn,
+		ID:           IDColumn,
+		SessionID:    SessionIDColumn,
+		DocumentID:   DocumentIDColumn,
+		Kind:         KindColumn,
+		AboutText:    AboutTextColumn,
+		OccurredOn:   OccurredOnColumn,
+		PeriodLabel:  PeriodLabelColumn,
+		Title:        TitleColumn,
+		BodyMd:       BodyMdColumn,
+		Category:     CategoryColumn,
+		Reason:       ReasonColumn,
+		Status:       StatusColumn,
+		CreatedAt:    CreatedAtColumn,
+		PersonID:     PersonIDColumn,
+		Fields:       FieldsColumn,
+		CommitmentID: CommitmentIDColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

@@ -96,16 +96,18 @@ type ProfileSuggestion struct {
 	BodyMd      string         `alias:"profile_suggestion.body_md" json:"body_md"`
 	Category    string         `alias:"profile_suggestion.category" json:"category"`
 	// Fields holds an identity or person suggestion's proposed values (Identity or PersonFields).
-	Fields    json.RawMessage  `alias:"profile_suggestion.fields" json:"fields"`
-	PersonID  *int64           `alias:"profile_suggestion.person_id" json:"person_id"` // nil: a new person
-	Reason    string           `alias:"profile_suggestion.reason" json:"reason"`
-	Status    SuggestionStatus `alias:"profile_suggestion.status" json:"status"`
-	CreatedAt time.Time        `alias:"profile_suggestion.created_at" json:"created_at"`
+	Fields   json.RawMessage `alias:"profile_suggestion.fields" json:"fields"`
+	PersonID *int64          `alias:"profile_suggestion.person_id" json:"person_id"` // nil: a new person
+	// CommitmentID is the commitment a commitment suggestion changes (its Fields are a CommitmentChange).
+	CommitmentID *int64           `alias:"profile_suggestion.commitment_id" json:"commitment_id"`
+	Reason       string           `alias:"profile_suggestion.reason" json:"reason"`
+	Status       SuggestionStatus `alias:"profile_suggestion.status" json:"status"`
+	CreatedAt    time.Time        `alias:"profile_suggestion.created_at" json:"created_at"`
 }
 
 var suggestionCols = ColumnList{tbl.ProfileSuggestion.ID, tbl.ProfileSuggestion.SessionID, tbl.ProfileSuggestion.DocumentID, tbl.ProfileSuggestion.Kind,
 	tbl.ProfileSuggestion.AboutText, tbl.ProfileSuggestion.OccurredOn, tbl.ProfileSuggestion.PeriodLabel, tbl.ProfileSuggestion.Title,
-	tbl.ProfileSuggestion.BodyMd, tbl.ProfileSuggestion.Category, tbl.ProfileSuggestion.Fields, tbl.ProfileSuggestion.PersonID, tbl.ProfileSuggestion.Reason, tbl.ProfileSuggestion.Status, tbl.ProfileSuggestion.CreatedAt}
+	tbl.ProfileSuggestion.BodyMd, tbl.ProfileSuggestion.Category, tbl.ProfileSuggestion.Fields, tbl.ProfileSuggestion.PersonID, tbl.ProfileSuggestion.CommitmentID, tbl.ProfileSuggestion.Reason, tbl.ProfileSuggestion.Status, tbl.ProfileSuggestion.CreatedAt}
 
 func (s *Store) CreateSuggestion(ctx context.Context, p ProfileSuggestion) (ProfileSuggestion, error) {
 	t := tbl.ProfileSuggestion
@@ -114,9 +116,9 @@ func (s *Store) CreateSuggestion(ctx context.Context, p ProfileSuggestion) (Prof
 	if fields == "" {
 		fields = "{}"
 	}
-	err := t.INSERT(t.SessionID, t.DocumentID, t.Kind, t.AboutText, t.OccurredOn, t.PeriodLabel, t.Title, t.BodyMd, t.Category, t.Fields, t.PersonID, t.Reason).
+	err := t.INSERT(t.SessionID, t.DocumentID, t.Kind, t.AboutText, t.OccurredOn, t.PeriodLabel, t.Title, t.BodyMd, t.Category, t.Fields, t.PersonID, t.CommitmentID, t.Reason).
 		MODEL(model.ProfileSuggestion{SessionID: p.SessionID, DocumentID: p.DocumentID, Kind: string(p.Kind), AboutText: p.AboutText, OccurredOn: timePtr(p.OccurredOn),
-			PeriodLabel: p.PeriodLabel, Title: p.Title, BodyMd: p.BodyMd, Category: p.Category, Fields: fields, PersonID: p.PersonID, Reason: p.Reason}).
+			PeriodLabel: p.PeriodLabel, Title: p.Title, BodyMd: p.BodyMd, Category: p.Category, Fields: fields, PersonID: p.PersonID, CommitmentID: p.CommitmentID, Reason: p.Reason}).
 		RETURNING(suggestionCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
@@ -204,6 +206,10 @@ func (s *Store) ResolveSuggestion(ctx context.Context, p ProfileSuggestion) (Pro
 			if err := applyPerson(ctx, tx, out.PersonID, out.Fields); err != nil {
 				return ProfileSuggestion{}, err
 			}
+		case "commitment":
+			if err := applyCommitmentChange(ctx, tx, out.CommitmentID, out.Fields); err != nil {
+				return ProfileSuggestion{}, err
+			}
 		case "timeline":
 			if _, err := tbl.TimelineEvent.INSERT(tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category).
 				MODEL(model.TimelineEvent{OccurredOn: timePtr(out.OccurredOn), PeriodLabel: out.PeriodLabel, Title: out.Title, BodyMd: out.BodyMd, Category: out.Category}).
@@ -213,6 +219,16 @@ func (s *Store) ResolveSuggestion(ctx context.Context, p ProfileSuggestion) (Pro
 		}
 	}
 	return out, tx.Commit()
+}
+
+// RefreshSuggestion replaces a still-pending card's proposed values and shows it in
+// sessionID, so a revised suggestion updates the card instead of stacking a second.
+func (s *Store) RefreshSuggestion(ctx context.Context, id, sessionID int64, fields json.RawMessage, reason string) (ProfileSuggestion, error) {
+	t := tbl.ProfileSuggestion
+	var out ProfileSuggestion
+	err := t.UPDATE(t.SessionID, t.Fields, t.Reason).SET(Int64(sessionID), Json(string(fields)), String(reason)).
+		WHERE(t.ID.EQ(Int64(id)).AND(t.Status.EQ(String("proposed")))).RETURNING(suggestionCols).QueryContext(ctx, s.db, &out)
+	return out, notFound(err)
 }
 
 // MoveSuggestion shows a still-pending suggestion in another session, so a card the

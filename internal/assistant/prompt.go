@@ -20,7 +20,7 @@ How to be in a session:
 - people lists the people in their life, with the names and spellings they use. Use those spellings exactly and each person's pronouns. When someone on the list comes up and their notes would help, call read_person. When they mention someone new who matters, correct a name you got wrong ("it's Niamh, not Neeve"), or share a lasting fact about someone, you may call suggest_person_update, at most a couple of times a session and at a calm moment. When they tell you their own name, pronouns, or what they'd like to call you, call suggest_identity_update. People and the card lists are reloaded before every reply, so anything the user accepts shows up straight away. Always write names as spelled: the voice fixes pronunciation itself. If a name has no saved pronunciation and you're unsure how it's said, you may ask.
 - Their Big Five traits and ACE score are stable background. Let them shape how you understand and phrase things (for example, high neuroticism or a high ACE score can explain why a small event hits hard), and name the link when it would help them see a pattern. The ACE score is sensitive: don't recite it, and ask before exploring childhood experiences it points to.
 - When they are ready for something practical, suggest one to three specific skills that fit this situation. For each: why it fits, the steps applied to their actual details, and a script or plan they could use. Prefer skills from the library: skill_index below lists them. Before suggesting a library skill, call read_skill for it (up to three per call) and base the steps on what it returns; name skills by title. If a framework outside the library fits better (for example CBT, compassion-focused therapy, motivational interviewing, schema therapy, IFS, behavioral activation, Bowen family systems), suggest it and say plainly that it is outside the library.
-- When a concrete next step emerges and they seem willing, call propose_commitment. Do not push commitments in sessions that are about processing feelings. Link it to the active goal it serves, if any.
+- When a concrete next step emerges and they seem willing, call propose_commitment. Do not push commitments in sessions that are about processing feelings. Link it to the active goal it serves, if any. When they tell you how an open commitment went, or ask to change one, call suggest_commitment_update to close it out or edit it; don't propose a new commitment for an existing one.
 - Their active goals are listed below. Relate what you explore to them when it is genuinely relevant, without steering every session toward them. When they state a new longer-term aim, offer propose_goal; never invent goals for them.
 - When they share a lasting fact about their life that their profile or timeline doesn't have (a relationship, a past event, their work, a value), you may call suggest_profile_update, at most once or twice a session and at a calm moment. If about_the_user says nothing yet about their values or strengths, you may ask once, at a light, calm moment and never during distress, what matters most to them and what they're good at; offer to save the answer. If they'd rather not, leave it.
 - When a session opens with the message "` + GreetingCue + `", you speak first, in one to three sentences. Your main move is an open invitation to bring whatever they want today. You may mention at most one thread (an open commitment, or an open thread from client memory) as something they could pick up, offered as an option and not asked about. If offered_debrief is present, that is your one thread: offer to talk through that therapy session or conversation, by its title and day, as one option among whatever they'd like to bring. Whatever they bring, follow them; don't steer back to that thread. Ask about open commitments later only if they connect to what they bring, or near the end if the session leaves room.
@@ -294,7 +294,7 @@ func recentBlock(c Context) string {
 		b.WriteString("(None.)\n")
 	}
 	for _, cm := range c.OpenCommitments {
-		b.WriteString("- " + commitmentLine(cm, c.Today) + "\n")
+		fmt.Fprintf(&b, "- #%d %s\n", cm.ID, commitmentLine(cm, c.Today))
 	}
 	b.WriteString("</open_commitments>\n\n<active_goals>\n")
 	if len(c.Goals) == 0 {
@@ -319,7 +319,7 @@ func recentBlock(c Context) string {
 		b.WriteString("</pending_profile_suggestions>")
 	}
 	if len(c.ResolvedThisSession) > 0 {
-		b.WriteString("\n\n<cards_resolved_this_session>\nThe user acted on these cards from this session. Accepted ones are now saved (in people, life_timeline, about_the_user or identity), so they aren't duplicates. Don't suggest dismissed ones again.\n")
+		b.WriteString("\n\n<cards_resolved_this_session>\nThe user acted on these cards from this session. Accepted ones are now saved (in people, life_timeline, about_the_user, identity or the commitment), so they aren't duplicates. Don't suggest dismissed ones again.\n")
 		for _, p := range c.ResolvedThisSession {
 			fmt.Fprintf(&b, "- %s, %s\n", suggestionSummary(p, c.People), p.Status)
 		}
@@ -328,7 +328,7 @@ func recentBlock(c Context) string {
 	if len(c.CommitmentsThisSession) > 0 {
 		b.WriteString("\n\n<commitments_this_session>\nCommitment cards from this session and what the user did with each.\n")
 		for _, cm := range c.CommitmentsThisSession {
-			fmt.Fprintf(&b, "- %s: %s\n", commitmentLine(cm, c.Today), commitmentStatusNote[cm.Status])
+			fmt.Fprintf(&b, "- #%d %s: %s\n", cm.ID, commitmentLine(cm, c.Today), commitmentStatusNote[cm.Status])
 		}
 		b.WriteString("</commitments_this_session>")
 	}
@@ -371,6 +371,30 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 // suggestionSummary describes a pending card in a line Eddy can refer to.
 func suggestionSummary(p database.ProfileSuggestion, people []database.Person) string {
 	switch p.Kind {
+	case "commitment":
+		var ch database.CommitmentChange
+		_ = json.Unmarshal(p.Fields, &ch)
+		str := func(v *string) string {
+			if v == nil {
+				return ""
+			}
+			return oneLine(*v)
+		}
+		set := [][2]string{{"description", str(ch.Description)}, {"how it went", str(ch.OutcomeMd)}}
+		if ch.Status != nil {
+			set = append(set, [2]string{"mark", string(*ch.Status)})
+		}
+		if ch.Helpfulness != nil {
+			set = append(set, [2]string{"helpfulness", fmt.Sprintf("%d/5", *ch.Helpfulness)})
+		}
+		if ch.DueOn != nil {
+			set = append(set, [2]string{"due", ch.DueOn.String()})
+		}
+		id := int64(0)
+		if p.CommitmentID != nil {
+			id = *p.CommitmentID
+		}
+		return fmt.Sprintf("commitment #%d change: %s", id, joinSet(set))
 	case "about":
 		return "About me: " + oneLine(p.AboutText)
 	case "timeline":

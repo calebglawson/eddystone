@@ -12,19 +12,20 @@ import (
 )
 
 type ProfileSuggestion struct {
-	ID          int64 `sql:"primary_key"`
-	SessionID   *int64
-	DocumentID  *int64
-	Kind        string
-	AboutText   string
-	OccurredOn  *time.Time
-	PeriodLabel string
-	Title       string
-	BodyMd      string
-	Category    string
-	Reason      string
-	Status      string
-	CreatedAt   time.Time
-	PersonID    *int64
-	Fields      string
+	ID           int64 `sql:"primary_key"`
+	SessionID    *int64
+	DocumentID   *int64
+	Kind         string
+	AboutText    string
+	OccurredOn   *time.Time
+	PeriodLabel  string
+	Title        string
+	BodyMd       string
+	Category     string
+	Reason       string
+	Status       string
+	CreatedAt    time.Time
+	PersonID     *int64
+	Fields       string
+	CommitmentID *int64
 }

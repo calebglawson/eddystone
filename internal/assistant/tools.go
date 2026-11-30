@@ -143,6 +143,25 @@ func (s *Service) tools() []Tool {
 			Run: s.suggestIdentityUpdate,
 		},
 		{
+			Name: "suggest_commitment_update",
+			Description: "Suggest closing out or changing one of the user's open commitments: marking it done or dropped with how it went, or rewording it or moving its due date. " +
+				"Use it only when the user has told you how it went or asked to change it; never guess an outcome. Ask how helpful it was (1-5) only if it fits naturally. " +
+				"The user sees a card they can accept, edit or dismiss; nothing changes until they accept. Calling it again for the same commitment updates that card.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"commitment_id": map[string]any{"type": "integer", "description": "The #id from open_commitments or commitments_this_session (an accepted one)."},
+					"status":        map[string]any{"type": "string", "enum": []string{"open", "done", "dropped"}, "description": "done or dropped to close it out; open to leave it open (when only editing)."},
+					"outcome_md":    map[string]any{"type": []string{"string", "null"}, "description": "How it went, in a sentence or two, close to the user's own words; null if they didn't say."},
+					"helpfulness":   map[string]any{"type": []string{"integer", "null"}, "description": "1-5, only if the user gave a rating or clearly said how helpful it was; else null."},
+					"description":   map[string]any{"type": []string{"string", "null"}, "description": "New wording, only if they asked to change it; else null."},
+					"due_on":        map[string]any{"type": []string{"string", "null"}, "description": "New due date YYYY-MM-DD, only if they asked to move it; else null."},
+					"reason":        map[string]any{"type": "string", "description": "One short sentence for the user."},
+				},
+				"required": []string{"commitment_id", "status", "outcome_md", "helpfulness", "description", "due_on", "reason"},
+			},
+			Run: s.suggestCommitmentUpdate,
+		},
+		{
 			Name: "search_history",
 			Description: "Full-text search of the user's imported therapy transcripts, personal therapy notes, conversations with people in their life, and past Eddystone sessions. " +
 				"Use it when they refer to the past or a pattern seems familiar. Keyword search: use the specific words likely to appear, " +
@@ -607,6 +626,67 @@ func (s *Service) suggestIdentityUpdate(ctx context.Context, sessionID int64, in
 		return msg, err
 	}
 	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: "identity", Reason: in.Reason}, id, emit)
+}
+
+func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
+	var in struct {
+		CommitmentID int64   `json:"commitment_id"`
+		Status       string  `json:"status"`
+		OutcomeMd    *string `json:"outcome_md"`
+		Helpfulness  *int16  `json:"helpfulness"`
+		Description  *string `json:"description"`
+		DueOn        *string `json:"due_on"`
+		Reason       string  `json:"reason"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return "", fmt.Errorf("input is not valid JSON: %w", err)
+	}
+	cm, err := s.store.Commitment(ctx, in.CommitmentID)
+	if err != nil {
+		return "", fmt.Errorf("no commitment #%d; use an id from open_commitments", in.CommitmentID)
+	}
+	if cm.Status != database.CommitmentStatusActive {
+		return "", fmt.Errorf("commitment #%d is %s, not open; only open (accepted) commitments can be changed", cm.ID, cm.Status)
+	}
+	due, err := parseDay(in.DueOn, "due_on")
+	if err != nil {
+		return "", err
+	}
+	blank := func(v *string) *string {
+		if v == nil || strings.TrimSpace(*v) == "" {
+			return nil
+		}
+		t := strings.TrimSpace(*v)
+		return &t
+	}
+	var status *database.CommitmentStatus
+	if in.Status != "" && in.Status != "open" {
+		st := database.CommitmentStatus(in.Status)
+		status = &st
+	}
+	ch := database.CommitmentChange{Status: status, OutcomeMd: blank(in.OutcomeMd), Helpfulness: in.Helpfulness, Description: blank(in.Description), DueOn: due}
+	if err := ch.Validate(); err != nil {
+		return "", err
+	}
+	raw, err := json.Marshal(ch)
+	if err != nil {
+		return "", err
+	}
+	pending, err := s.store.Suggestions(ctx, database.SuggestionFilter{Status: "proposed"})
+	if err != nil {
+		return "", err
+	}
+	for _, p := range pending {
+		if p.Kind == database.SuggestionKindCommitment && p.CommitmentID != nil && *p.CommitmentID == cm.ID {
+			updated, err := s.store.RefreshSuggestion(ctx, p.ID, sessionID, raw, strings.TrimSpace(in.Reason))
+			if err != nil {
+				return "", errors.New("could not update the card")
+			}
+			emit(Event{Type: "suggestion", Suggestion: &updated})
+			return "Updated the card already waiting for this commitment. They can accept, edit or dismiss it.", nil
+		}
+	}
+	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: database.SuggestionKindCommitment, CommitmentID: &cm.ID, Reason: in.Reason}, ch, emit)
 }
 
 // suggest saves an identity or person suggestion with fields and shows its card.

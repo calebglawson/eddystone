@@ -266,7 +266,7 @@ func TestSearchHistoryTool(t *testing.T) {
 	if err := svc.Send(ctx, sess.ID, "money stuff again", false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
-	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,read_person,suggest_person_update,suggest_identity_update,search_history,read_import,start_debrief,set_debrief_offers,read_skill,get_measures" {
+	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,read_person,suggest_person_update,suggest_identity_update,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,read_skill,get_measures" {
 		t.Errorf("tools offered = %s", names)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)
@@ -523,7 +523,7 @@ func TestCommitmentsThisSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := req.System[len(req.System)-1].Text
-	for _, want := range []string{"<commitments_this_session>", "- Send a sticker in the book club chat: accepted, now an open commitment", "- Walk after lunch: waiting for the user to accept"} {
+	for _, want := range []string{"<commitments_this_session>", " Send a sticker in the book club chat: accepted, now an open commitment", " Walk after lunch: waiting for the user to accept"} {
 		if !strings.Contains(last, want) {
 			t.Errorf("last block lacks %q:\n%s", want, last)
 		}

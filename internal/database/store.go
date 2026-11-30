@@ -436,6 +436,10 @@ func (s *Store) OpenCommitments(ctx context.Context, exclude int64) ([]Commitmen
 }
 
 func (s *Store) UpdateCommitment(ctx context.Context, c Commitment) (Commitment, error) {
+	return updateCommitment(ctx, s.db, c)
+}
+
+func updateCommitment(ctx context.Context, db qrm.Queryable, c Commitment) (Commitment, error) {
 	followed := tbl.Commitment.FollowedUpAt.SET(TimestampzExp(tbl.Commitment.FollowedUpAt))
 	if c.Status == "done" || c.Status == "dropped" {
 		followed = tbl.Commitment.FollowedUpAt.SET(TimestampzExp(COALESCE(tbl.Commitment.FollowedUpAt, NOW())))
@@ -449,8 +453,81 @@ func (s *Store) UpdateCommitment(ctx context.Context, c Commitment) (Commitment,
 		tbl.Commitment.Helpfulness.SET(IntExp(int16OrNull(c.Helpfulness))),
 		tbl.Commitment.GoalID.SET(IntExp(int64OrNull(c.GoalID))),
 		followed,
-	).WHERE(tbl.Commitment.ID.EQ(Int64(c.ID))).RETURNING(commitmentCols).QueryContext(ctx, s.db, &out)
+	).WHERE(tbl.Commitment.ID.EQ(Int64(c.ID))).RETURNING(commitmentCols).QueryContext(ctx, db, &out)
 	return out, notFound(err)
+}
+
+// CommitmentChange is a suggested change to an active commitment: closing it out
+// (done or dropped, with how it went) or editing it. Nil fields stay as they are.
+type CommitmentChange struct {
+	Status      *CommitmentStatus `json:"status"` // done | dropped
+	OutcomeMd   *string           `json:"outcome_md"`
+	Helpfulness *int16            `json:"helpfulness"` // 1-5
+	Description *string           `json:"description"`
+	DueOn       *Day              `json:"due_on"`
+}
+
+// ErrCommitmentChanged means a suggested change no longer applies: the commitment
+// was closed (or deleted) after the card was made.
+var ErrCommitmentChanged = errors.New("this commitment is no longer open, so the change wasn't applied")
+
+// Validate reports what's wrong with a change, or nil.
+func (ch CommitmentChange) Validate() error {
+	if ch.Status == nil && ch.OutcomeMd == nil && ch.Helpfulness == nil && ch.Description == nil && ch.DueOn == nil {
+		return errors.New("nothing to change")
+	}
+	if ch.Status != nil && *ch.Status != CommitmentStatusDone && *ch.Status != CommitmentStatusDropped {
+		return errors.New("status must be done or dropped")
+	}
+	if ch.Helpfulness != nil && (*ch.Helpfulness < 1 || *ch.Helpfulness > 5) {
+		return errors.New("helpfulness must be 1-5")
+	}
+	if ch.Description != nil && strings.TrimSpace(*ch.Description) == "" {
+		return errors.New("description cannot be empty")
+	}
+	return nil
+}
+
+// applyCommitmentChange applies an accepted commitment suggestion, if the commitment is still active.
+func applyCommitmentChange(ctx context.Context, tx *sql.Tx, id *int64, raw json.RawMessage) error {
+	var ch CommitmentChange
+	if id == nil || json.Unmarshal(raw, &ch) != nil {
+		return errors.New("malformed commitment suggestion")
+	}
+	if err := ch.Validate(); err != nil {
+		return err
+	}
+	var cur Commitment
+	err := SELECT(commitmentCols).FROM(tbl.Commitment).WHERE(tbl.Commitment.ID.EQ(Int64(*id))).FOR(UPDATE()).QueryContext(ctx, tx, &cur)
+	if errors.Is(err, qrm.ErrNoRows) {
+		return ErrCommitmentChanged
+	}
+	if err != nil {
+		return err
+	}
+	if cur.Status != CommitmentStatusActive {
+		return ErrCommitmentChanged
+	}
+	if ch.Status != nil {
+		cur.Status = *ch.Status
+	}
+	if ch.OutcomeMd != nil {
+		if o := strings.TrimSpace(*ch.OutcomeMd); o != "" {
+			cur.OutcomeMd = &o
+		}
+	}
+	if ch.Helpfulness != nil {
+		cur.Helpfulness = ch.Helpfulness
+	}
+	if ch.Description != nil {
+		d := strings.TrimSpace(*ch.Description)
+		cur.Description = d
+	}
+	if ch.DueOn != nil {
+		cur.DueOn = ch.DueOn
+	}
+	_, err = updateCommitment(ctx, tx, cur)
+	return err
 }
 
 func (s *Store) Commitment(ctx context.Context, id int64) (Commitment, error) {
