@@ -26,6 +26,10 @@ type SystemBlock struct {
 	// LongCache keeps that breakpoint for an hour instead of 5 minutes. Only for
 	// blocks that rarely change, and only before every 5-minute breakpoint.
 	LongCache bool
+	// Tail marks context that changes during a session (today, cards, commitments).
+	// It is sent after the conversation as a system message, not in the system
+	// prompt, so a change to it doesn't invalidate the cached conversation.
+	Tail bool
 }
 
 type Request struct {

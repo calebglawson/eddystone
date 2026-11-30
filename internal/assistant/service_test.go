@@ -156,7 +156,7 @@ func TestSessionFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recent := req.System[3].Text
+	recent := req.System[2].Text + req.System[3].Text
 	if !strings.Contains(recent, "Snapping at partner") || !strings.Contains(recent, "Use STOP before replying to texts") {
 		t.Errorf("next session context missing note or commitment:\n%s", recent)
 	}
@@ -174,14 +174,17 @@ func TestBuildSystemOrder(t *testing.T) {
 	want := []struct {
 		contains string
 		cache    bool
-	}{{"reflection partner", false}, {"<skill_index>\n- stop | STOP", true}, {"Moved to Denver", true}, {"Burnout at work", false}}
+	}{{"reflection partner", false}, {"<skill_index>\n- stop | STOP", true}, {"Moved to Denver", true}, {"Take a walk", false}}
 	if len(blocks) != len(want) {
 		t.Fatalf("got %d blocks", len(blocks))
 	}
 	for i, w := range want {
-		if !strings.Contains(blocks[i].Text, w.contains) || blocks[i].Cache != w.cache {
+		if !strings.Contains(blocks[i].Text, w.contains) || blocks[i].Cache != w.cache || blocks[i].Tail != (i == 3) {
 			t.Errorf("block %d: want %q cache=%v, got cache=%v", i, w.contains, w.cache, blocks[i].Cache)
 		}
+	}
+	if !strings.Contains(blocks[2].Text, "Burnout at work") {
+		t.Error("recent notes should be in the cached profile block")
 	}
 	if !strings.Contains(blocks[3].Text, "overdue since 2026-11-01") || !strings.Contains(blocks[3].Text, "2026-11-26") {
 		t.Errorf("recent block = %s", blocks[3].Text)
@@ -222,15 +225,58 @@ func TestClaudeParamsReplayHistory(t *testing.T) {
 	}
 }
 
+// Session state goes after the conversation as a system message, with the cache
+// breakpoint on the last stored turn, so a change to that state keeps the
+// conversation cached; the profile and that breakpoint last an hour.
+func TestClaudeParamsTail(t *testing.T) {
+	c := NewClaude("test", "claude-opus-5-5", nil)
+	req := Request{
+		System: []SystemBlock{{Text: "role"}, {Text: "profile", Cache: true}, {Text: "Today is Monday.", Tail: true}},
+		Turns:  []Turn{userText("hello"), {Role: "assistant", Blocks: json.RawMessage(`[{"type":"text","text":"hi"}]`)}, userText("again")},
+	}
+	p, err := c.params(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(p)
+	s := string(body)
+	if last := lastMessage(t, body); !strings.Contains(last, `"role":"system"`) || !strings.Contains(last, "Today is Monday.") || strings.Count(s, "Today is Monday.") != 1 {
+		t.Errorf("tail not last as a system message:\n%s", s)
+	}
+	if !strings.Contains(s, `{"text":"again","cache_control":{"ttl":"1h","type":"ephemeral"}`) || strings.Count(s, `"ttl":"1h"`) != 2 || strings.Contains(s, `"max_tokens":64000,"cache_control"`) {
+		t.Errorf("want 1h breakpoints on the profile and the last turn only:\n%s", s)
+	}
+	// The note replays the conversation: it carries the same tools, so it reads the chat's cache.
+	req.Tools = []Tool{{Name: "read_skill", Schema: map[string]any{"properties": map[string]any{}, "required": []string{}}}}
+	q, err := c.params(req, userText("write the note"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nb, _ := json.Marshal(q)
+	if !strings.Contains(string(nb), `"text":"again","cache_control"`) || !strings.Contains(string(nb), `"name":"read_skill"`) {
+		t.Errorf("note breakpoint not on the last stored turn:\n%s", nb)
+	}
+}
+
+func lastMessage(t *testing.T, body []byte) string {
+	var r struct{ Messages []json.RawMessage }
+	if err := json.Unmarshal(body, &r); err != nil {
+		t.Fatal(err)
+	}
+	return string(r.Messages[len(r.Messages)-1])
+}
+
 // Effort and model follow the call's kind, config overrides win, and the skill index caches for an hour.
 func TestClaudeParamsPerKind(t *testing.T) {
 	c := NewClaude("test", "claude-opus-5-5", map[string]CallSettings{"skill_retag": {Model: "claude-haiku-5-5"}, "chat": {Effort: "xhigh"}})
 	sys := []SystemBlock{{Text: "lib", Cache: true, LongCache: true}, {Text: "profile", Cache: true}}
 	for kind, want := range map[string][]string{
-		"chat":        {`"effort":"xhigh"`, `"model":"claude-opus-5-5"`},
-		"note":        {`"effort":"high"`},
-		"find_people": {`"effort":"low"`},
-		"skill_retag": {`"effort":"low"`, `"model":"claude-haiku-5-5"`},
+		"chat":           {`"effort":"xhigh"`, `"model":"claude-opus-5-5"`},
+		"note":           {`"effort":"high"`},
+		"find_people":    {`"effort":"low"`},
+		"skill_retag":    {`"effort":"low"`, `"model":"claude-haiku-5-5"`},
+		"image_describe": {`"model":"claude-haiku-5-5"`},
+		"import_digest":  {`"model":"claude-sonnet-5-5"`, `"fallbacks":"default"`},
 	} {
 		p, err := c.params(Request{Kind: kind, System: sys})
 		if err != nil {

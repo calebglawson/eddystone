@@ -3,7 +3,9 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 
@@ -21,6 +23,8 @@ type Claude struct {
 	Debug   *UsageLog
 	countMu sync.Mutex
 	counts  map[string]int64
+	// ShortCache keeps the profile and conversation cache for 5 minutes instead of an hour.
+	ShortCache bool
 }
 
 // CallSettings picks the model and effort for one kind of call; empty fields keep the default.
@@ -45,6 +49,16 @@ var defaultEffort = map[string]string{
 	"image_describe": "low",
 }
 
+// defaultModel sends simple or bulk kinds to a cheaper model than Claude.model;
+// calls.<kind>.model still overrides it.
+var defaultModel = map[string]string{
+	"image_describe": "claude-haiku-5-5",
+	"import_digest":  "claude-sonnet-5-5",
+	"find_people":    "claude-sonnet-5-5",
+	"skill_overlap":  "claude-sonnet-5-5",
+	"skill_retag":    "claude-sonnet-5-5",
+}
+
 func NewClaude(apiKey, model string, calls map[string]CallSettings) *Claude {
 	var opts []option.RequestOption
 	if apiKey != "" {
@@ -56,6 +70,9 @@ func NewClaude(apiKey, model string, calls map[string]CallSettings) *Claude {
 // settings resolves the model and effort for a kind of call.
 func (c *Claude) settings(kind string) (model string, effort anthropic.BetaOutputConfigEffort) {
 	model, e := c.model, "high"
+	if m, ok := defaultModel[kind]; ok {
+		model = m
+	}
 	if d, ok := defaultEffort[kind]; ok {
 		e = d
 	}
@@ -91,9 +108,41 @@ var noteSchema = map[string]any{
 }
 
 func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewParams, error) {
+	var system []SystemBlock
+	var tail []string
+	for _, s := range req.System {
+		if s.Tail {
+			tail = append(tail, s.Text)
+		} else {
+			system = append(system, s)
+		}
+	}
+	turns := append([]Turn{}, req.Turns...)
+	// With a tail, the cache breakpoint goes on the last stored turn instead of the
+	// last block, so the next request (same turns plus more, new tail) reads it.
+	explicit := len(tail) > 0 && len(turns) > 0
+	if explicit {
+		last, err := withCacheControl(turns[len(turns)-1], !c.ShortCache)
+		if err != nil {
+			return anthropic.BetaMessageNewParams{}, err
+		}
+		turns[len(turns)-1] = last
+	}
+	turns = append(turns, extra...)
+	if len(tail) > 0 {
+		if n := len(turns); n > 0 && turns[n-1].Role == "user" {
+			text, _ := json.Marshal([]map[string]string{{"type": "text", "text": strings.Join(tail, "\n\n")}})
+			turns = append(turns, Turn{Role: "system", Blocks: text})
+		} else {
+			// A system message must follow a user turn; otherwise keep it in the system prompt.
+			for _, t := range tail {
+				system = append(system, SystemBlock{Text: t})
+			}
+		}
+	}
 	// The SDK has no JSON decoder for a single message param, so the stored
 	// wire-format turns are decoded through the request root.
-	raw, err := json.Marshal(map[string]any{"messages": append(append([]Turn{}, req.Turns...), extra...)})
+	raw, err := json.Marshal(map[string]any{"messages": turns})
 	if err != nil {
 		return anthropic.BetaMessageNewParams{}, err
 	}
@@ -104,15 +153,26 @@ func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewPar
 	model, effort := c.settings(req.Kind)
 	p.Model = model
 	p.MaxTokens = 64000
-	p.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}
-	p.Fallbacks = anthropic.BetaFallbacksParamOfDefault()
+	if !strings.HasPrefix(model, "claude-haiku") { // Haiku has no server-side fallback
+		p.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}
+		p.Fallbacks = anthropic.BetaFallbacksParamOfDefault()
+	}
 	p.OutputConfig = anthropic.BetaOutputConfigParam{Effort: effort}
-	p.CacheControl = anthropic.NewBetaCacheControlEphemeralParam()
-	for _, s := range req.System {
+	// A note replaying a chat sends the chat's tools too: tools come first in the
+	// cached prefix, so without them nothing is read from the chat's cache.
+	if len(req.Tools) > 0 {
+		p.Tools = toolParams(req.Tools)
+	}
+	if !explicit {
+		p.CacheControl = anthropic.NewBetaCacheControlEphemeralParam()
+	}
+	for _, s := range system {
 		b := anthropic.BetaTextBlockParam{Text: s.Text}
 		if s.Cache {
 			b.CacheControl = anthropic.NewBetaCacheControlEphemeralParam()
-			if s.LongCache {
+			// Hour-long entries must come before 5-minute ones, so the profile and
+			// debrief follow the conversation breakpoint's TTL.
+			if s.LongCache || (explicit && !c.ShortCache) {
 				b.CacheControl.TTL = anthropic.BetaCacheControlEphemeralTTLTTL1h
 			}
 		}
@@ -126,7 +186,6 @@ func (c *Claude) Chat(ctx context.Context, req Request, onText func(string)) (Re
 	if err != nil {
 		return Reply{}, err
 	}
-	p.Tools = toolParams(req.Tools)
 
 	stream := c.client.Beta.Messages.NewStreaming(ctx, p)
 	msg := anthropic.BetaMessage{}
@@ -165,11 +224,30 @@ func (c *Claude) Chat(ctx context.Context, req Request, onText func(string)) (Re
 }
 
 func (c *Claude) Structured(ctx context.Context, req Request, prompt string, schema map[string]any) (json.RawMessage, error) {
+	if len(req.Tools) == 0 {
+		return c.structured(ctx, req, prompt, schema, true)
+	}
+	// Replaying a chat keeps its tools so the conversation is read from cache, but
+	// the API won't combine strict tools with a JSON schema: ask for the JSON in
+	// words, and fall back to the schema (no tools, uncached) if it doesn't parse.
+	b, _ := json.Marshal(schema)
+	out, err := c.structured(ctx, req, prompt+"\n\nDon't call any tools. Reply with only a JSON object, no other text, matching this JSON schema:\n"+string(b), schema, false)
+	if err == nil {
+		return out, nil
+	}
+	slog.Warn("structured reply without schema failed; retrying with it", "kind", req.Kind, "error", err)
+	req.Tools = nil
+	return c.structured(ctx, req, prompt, schema, true)
+}
+
+func (c *Claude) structured(ctx context.Context, req Request, prompt string, schema map[string]any, format bool) (json.RawMessage, error) {
 	p, err := c.params(req, userText(prompt))
 	if err != nil {
 		return nil, err
 	}
-	p.OutputConfig.Format = anthropic.BetaJSONOutputFormatParam{Schema: schema}
+	if format {
+		p.OutputConfig.Format = anthropic.BetaJSONOutputFormatParam{Schema: schema}
+	}
 	if !hasAssistantTurn(req.Turns) {
 		// A one-off read (a document, an image) is never repeated, so writing a cache would only add cost.
 		p.CacheControl = anthropic.BetaCacheControlEphemeralParam{}
@@ -195,10 +273,60 @@ func (c *Claude) Structured(ctx context.Context, req Request, prompt string, sch
 			text.WriteString(t.Text)
 		}
 	}
-	if !json.Valid([]byte(text.String())) {
+	out := text.String()
+	if !format {
+		out = jsonObject(out)
+	}
+	if !json.Valid([]byte(out)) {
 		return nil, fmt.Errorf("structured output is not valid JSON")
 	}
-	return json.RawMessage(text.String()), nil
+	if !format {
+		var obj map[string]json.RawMessage
+		if json.Unmarshal([]byte(out), &obj) != nil {
+			return nil, errors.New("structured output is not a JSON object")
+		}
+		if req, ok := schema["required"].([]string); ok {
+			for _, k := range req {
+				if _, ok := obj[k]; !ok {
+					return nil, fmt.Errorf("structured output lacks %q", k)
+				}
+			}
+		}
+	}
+	return json.RawMessage(out), nil
+}
+
+// jsonObject trims text around the outermost {...}, such as a code fence.
+func jsonObject(s string) string {
+	i, j := strings.Index(s, "{"), strings.LastIndex(s, "}")
+	if i < 0 || j < i {
+		return s
+	}
+	return s[i : j+1]
+}
+
+// withCacheControl puts a cache breakpoint on t's last block that can carry one.
+func withCacheControl(t Turn, long bool) (Turn, error) {
+	var blocks []map[string]any
+	if err := json.Unmarshal(t.Blocks, &blocks); err != nil {
+		return t, fmt.Errorf("decode turn: %w", err)
+	}
+	cc := map[string]any{"type": "ephemeral"}
+	if long {
+		cc["ttl"] = "1h"
+	}
+	for i := len(blocks) - 1; i >= 0; i-- {
+		if ty, _ := blocks[i]["type"].(string); ty != "thinking" && ty != "redacted_thinking" {
+			blocks[i]["cache_control"] = cc
+			break
+		}
+	}
+	raw, err := json.Marshal(blocks)
+	if err != nil {
+		return t, err
+	}
+	t.Blocks = raw
+	return t, nil
 }
 
 func hasAssistantTurn(turns []Turn) bool {

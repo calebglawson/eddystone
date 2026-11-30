@@ -107,8 +107,8 @@ type Context struct {
 }
 
 // BuildSystem orders blocks from most to least stable so prompt caching hits:
-// role and library change only on deploy, the profile only when edited, and the
-// last block per session.
+// role and library change only on deploy, the profile when edited or between
+// sessions, and the tail during a session (it goes after the conversation).
 // BuildSystem assembles the system prompt. The safety instructions are always
 // included, naming crisis as the resources to share.
 func BuildSystem(library string, c Context, crisis string) []SystemBlock {
@@ -124,12 +124,12 @@ func BuildSystem(library string, c Context, crisis string) []SystemBlock {
 	blocks := []SystemBlock{
 		{Text: role, Label: "instructions"},
 		{Text: "<skill_index>\n" + library + "</skill_index>", Cache: true, LongCache: true, Label: "skill index"},
-		{Text: profileBlock(c), Cache: true, Label: "profile"},
+		{Text: profileBlock(c) + "\n\n" + sessionNotesBlock(c), Cache: true, Label: "profile"},
 	}
 	if c.Debrief != nil {
 		blocks = append(blocks, SystemBlock{Text: debriefBlock(c.Debrief), Cache: true, Label: "debrief"})
 	}
-	return append(blocks, SystemBlock{Text: recentBlock(c), Label: "recent notes"})
+	return append(blocks, SystemBlock{Text: tailBlock(c), Label: "session state", Tail: true})
 }
 
 // nameMeaning is added while the user still calls the assistant Eddy.
@@ -274,9 +274,10 @@ func bigFiveText(r *database.QuestionnaireResponse) string {
 	return b.String()
 }
 
-func recentBlock(c Context) string {
+// sessionNotesBlock is the memory and recent notes, fixed for the whole session.
+func sessionNotesBlock(c Context) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Today is %s.\n\n<client_memory>\n", c.Today.Format("Monday, 2006-01-02"))
+	b.WriteString("<client_memory>\n")
 	if strings.TrimSpace(c.Memory) == "" {
 		b.WriteString("(Empty so far.)\n")
 	} else {
@@ -289,7 +290,14 @@ func recentBlock(c Context) string {
 	for _, n := range c.RecentNotes {
 		fmt.Fprintf(&b, "## %s: %s\nThemes: %s\n%s\n\n", n.StartedAt.Format("2006-01-02"), n.Title, strings.Join(n.Themes, ", "), n.SummaryMd)
 	}
-	b.WriteString("</recent_session_notes>\n\n<open_commitments>\n")
+	b.WriteString("</recent_session_notes>")
+	return b.String()
+}
+
+// tailBlock is what changes during a session: the date, commitments, goals and cards.
+func tailBlock(c Context) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Today is %s.\n\n<open_commitments>\n", c.Today.Format("Monday, 2006-01-02"))
 	if len(c.OpenCommitments) == 0 {
 		b.WriteString("(None.)\n")
 	}

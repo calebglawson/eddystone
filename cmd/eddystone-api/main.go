@@ -99,6 +99,7 @@ func main() {
 		calls[kind] = assistant.CallSettings{Model: call.Model, Effort: call.Effort}
 	}
 	claude := assistant.NewClaude(cfg.AnthropicAPIKey, cfg.Model, calls)
+	claude.ShortCache = cfg.ShortCache
 	windowCtx, cancelWindow := context.WithTimeout(ctx, 5*time.Second)
 	claude.LoadWindow(windowCtx)
 	cancelWindow()

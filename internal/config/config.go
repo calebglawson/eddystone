@@ -40,6 +40,9 @@ type Config struct {
 	// DebugUsage keeps the last model calls in memory with what filled their
 	// context, served at /api/debug/usage. Off by default.
 	DebugUsage bool `json:"debug_usage"`
+	// ShortCache keeps the cached profile and conversation for 5 minutes instead
+	// of an hour: cheaper to write, but a pause longer than that re-sends them.
+	ShortCache bool `json:"short_cache"`
 	// Ntfy* turn on a daily notification at ReminderTime ("HH:MM", local) when check-ins or
 	// commitments are due; off while NtfyURL or NtfyTopic is empty. AppURL is the link it opens.
 	NtfyURL      string `json:"ntfy_url"`
