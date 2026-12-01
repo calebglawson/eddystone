@@ -45,8 +45,8 @@ func TestGreet(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(model.reqs) != 1 || len(model.reqs[0].Tools) != 0 {
-		t.Fatalf("greeting requests = %d, want 1 without tools", len(model.reqs))
+	if len(model.reqs) != 1 || len(model.reqs[0].Tools) == 0 || !model.reqs[0].NoToolCalls {
+		t.Fatalf("greeting requests = %d, want 1 with the chat's tools and no tool calls", len(model.reqs))
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)
 	if len(msgs) != 1 || strings.Contains(string(msgs[0].Blocks), "thinking") {
@@ -57,6 +57,9 @@ func TestGreet(t *testing.T) {
 	}
 	if err := svc.Send(ctx, sess.ID, "work stuff", false, noop); err != nil {
 		t.Fatal(err)
+	}
+	if model.reqs[1].NoToolCalls || len(model.reqs[1].Tools) != len(model.reqs[0].Tools) {
+		t.Fatalf("chat request: NoToolCalls=%v, %d tools; want the greeting's tools, callable", model.reqs[1].NoToolCalls, len(model.reqs[1].Tools))
 	}
 	turns := model.reqs[1].Turns
 	if len(turns) != 3 || turns[0].Role != "user" || !strings.Contains(string(turns[0].Blocks), GreetingCue) || turns[1].Role != "assistant" {

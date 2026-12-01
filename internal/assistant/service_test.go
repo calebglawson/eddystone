@@ -225,6 +225,23 @@ func TestClaudeParamsReplayHistory(t *testing.T) {
 	}
 }
 
+// A greeting sends the chat's tools for the cache prefix but forbids calling them.
+func TestClaudeParamsNoToolCalls(t *testing.T) {
+	c := NewClaude("test", "claude-opus-5-5", nil)
+	tools := []Tool{{Name: "t", Description: "d", Schema: map[string]any{"type": "object", "properties": map[string]any{}, "required": []string{}, "additionalProperties": false}}}
+	for _, none := range []bool{true, false} {
+		p, err := c.params(Request{Turns: []Turn{userText("hi")}, Tools: tools, NoToolCalls: none})
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := json.Marshal(p)
+		s := string(body)
+		if !strings.Contains(s, `"name":"t"`) || strings.Contains(s, `"tool_choice":{"type":"none"}`) != none {
+			t.Errorf("NoToolCalls=%v, body:\n%s", none, s)
+		}
+	}
+}
+
 // Session state goes after the conversation as a system message, with the cache
 // breakpoint on the last stored turn, so a change to that state keeps the
 // conversation cached; the profile and that breakpoint last an hour.

@@ -297,7 +297,8 @@ func (s *Service) Greet(ctx context.Context, sessionID int64, voice bool, emit f
 	}
 	req.Kind = "greeting"
 	req.Turns = []Turn{userText(cue(sess.Kind == "setup"))}
-	req.Tools = nil
+	// Keep the chat's tools so the chat reads the system prompt this caches.
+	req.NoToolCalls = true
 	reply, err := s.model.Chat(ctx, req, func(t string) { emit(Event{Type: "text", Text: t}) })
 	if err != nil {
 		return err

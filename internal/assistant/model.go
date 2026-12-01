@@ -39,6 +39,9 @@ type Request struct {
 	System    []SystemBlock
 	Turns     []Turn
 	Tools     []Tool
+	// NoToolCalls sends Tools, so the request shares the chat's cached prefix
+	// (tools come first), but tells the model not to call any.
+	NoToolCalls bool
 }
 
 // Tool is a client tool the model may call. Schema is a strict JSON schema

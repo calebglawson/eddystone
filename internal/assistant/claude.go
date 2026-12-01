@@ -162,6 +162,9 @@ func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewPar
 	// cached prefix, so without them nothing is read from the chat's cache.
 	if len(req.Tools) > 0 {
 		p.Tools = toolParams(req.Tools)
+		if req.NoToolCalls {
+			p.ToolChoice = anthropic.BetaToolChoiceUnionParam{OfNone: &anthropic.BetaToolChoiceNoneParam{}}
+		}
 	}
 	if !explicit {
 		p.CacheControl = anthropic.NewBetaCacheControlEphemeralParam()
