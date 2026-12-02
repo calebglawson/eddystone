@@ -42,6 +42,8 @@ type Request struct {
 	// NoToolCalls sends Tools, so the request shares the chat's cached prefix
 	// (tools come first), but tells the model not to call any.
 	NoToolCalls bool
+	// WebSearches gives the model Anthropic's web search tool, allowing that many searches; 0 leaves it out.
+	WebSearches int
 }
 
 // Tool is a client tool the model may call. Schema is strict-shaped (every

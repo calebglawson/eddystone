@@ -70,6 +70,8 @@ go run ./cmd/eddystone-api -config .eddystone_config.json
 
 `anthropic_api_key` may be left empty if `ANTHROPIC_API_KEY` is set in the environment. Migrations run at startup. The API binds `127.0.0.1` only.
 
+Eddy can look up recent news and find mainstream psychology and self-help books. Each lookup is a separate call that gets only the search query (never the conversation) and uses Anthropic's web search, so the query text leaves your machine for Anthropic and its search provider. Lookups are capped at 2 per message and 6 per session.
+
 In `../eddystone-ui`, put `EDDYSTONE_DEV_API_TOKEN=<same api_token>` in `.env.local`, then `npm run dev`. The Vite proxy adds the bearer token.
 
 ## Tests

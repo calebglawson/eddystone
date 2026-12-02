@@ -83,6 +83,8 @@ type Service struct {
 	Window   int64
 	ctxMu    sync.Mutex
 	contexts map[int64]ContextUse
+	webMu    sync.Mutex
+	webRound map[int64]int // web lookups run in a session's current round
 }
 
 func NewService(store *database.Store, lib *library.Store, instr *instruments.Registry, model Model) *Service {
@@ -259,6 +261,7 @@ func (s *Service) Send(ctx context.Context, sessionID int64, text string, attach
 
 		turns := []database.NewMessage{{Role: "assistant", Text: reply.Text, Blocks: reply.Blocks}}
 		var results []toolResult
+		s.newRound(sessionID)
 		for _, call := range reply.ToolCalls {
 			res := s.runTool(ctx, sessionID, req.Tools, call, emit)
 			results = append(results, res)

@@ -22,7 +22,7 @@ const searchResultLimit = 8000
 const shownCard = "Shown to the user as a card. They can accept, edit or dismiss it."
 
 func (s *Service) tools() []Tool {
-	return []Tool{
+	return append([]Tool{
 		{
 			Name:   "propose_commitment",
 			Strict: true,
@@ -239,7 +239,7 @@ func (s *Service) tools() []Tool {
 			},
 			Run: s.getMeasures,
 		},
-	}
+	}, s.webToolDefs()...)
 }
 
 func (s *Service) instrumentCodes() []string {
