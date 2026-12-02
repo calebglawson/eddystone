@@ -111,6 +111,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/documents/speakers", h.transcriptSpeakers)
 	r.GET("/documents", h.listDocuments)
 	r.GET("/documents/:id", h.getDocument)
+	r.GET("/documents/:id/image", h.documentImage)
 	r.POST("/documents/:id/summarize", h.resummarizeDocument)
 	r.DELETE("/documents/:id", h.deleteDocument)
 	r.POST("/recordings", h.createRecording)

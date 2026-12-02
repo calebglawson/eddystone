@@ -141,6 +141,9 @@ func (p *Processor) process(ctx context.Context, id int64) error {
 		chunks = ChunkTurns(turns)
 		body = Render(turns)
 	default:
+		if content, err = p.describeNoteImage(ctx, id, content); err != nil {
+			return err
+		}
 		chunks = ChunkMarkdown(content)
 		body = content
 	}

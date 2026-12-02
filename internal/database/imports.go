@@ -31,6 +31,8 @@ type Document struct {
 	CreatedAt          time.Time  `alias:"document.created_at" json:"created_at"`
 	// UntranscribedAudio counts a conversation's voice messages and audio that couldn't be transcribed.
 	UntranscribedAudio int `alias:"document.untranscribed_audio" json:"untranscribed_audio"`
+	// HasImage marks a personal note that is a picture, served at /documents/:id/image.
+	HasImage bool `alias:"document.has_image" json:"has_image"`
 }
 
 var documentCols = ColumnList{tbl.Document.ID, tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.OccurredTime, tbl.Document.Filename,
@@ -38,7 +40,8 @@ var documentCols = ColumnList{tbl.Document.ID, tbl.Document.Kind, tbl.Document.T
 
 // documentView adds what's derived from the document's media to its columns.
 var documentView = ProjectionList{documentCols,
-	RawInt(`(SELECT count(*) FROM jsonb_each(document.media) m WHERE m.value->>'kind' = 'audio' AND m.value->>'text' = '')`).AS("document.untranscribed_audio")}
+	RawInt(`(SELECT count(*) FROM jsonb_each(document.media) m WHERE m.value->>'kind' = 'audio' AND m.value->>'text' = '')`).AS("document.untranscribed_audio"),
+	RawBool(`EXISTS (SELECT 1 FROM document_media m WHERE m.document_id = document.id AND m.path = 'note.jpg')`).AS("document.has_image")}
 
 type NewDocument struct {
 	Kind         string

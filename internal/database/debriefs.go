@@ -104,6 +104,37 @@ func (s *Store) DocumentMedia(ctx context.Context, documentID int64) (map[string
 	return out, json.Unmarshal(raw, &out)
 }
 
+// NoteImagePath names a personal note's picture in document_media. Unlike a conversation's
+// staged media, it is kept: the note shows it, and a chat it was attached to replays it.
+const NoteImagePath = "note.jpg"
+
+// NoteImage is a personal note's picture, as a JPEG.
+func (s *Store) NoteImage(ctx context.Context, documentID int64) ([]byte, error) {
+	data, err := s.StagedMediaData(ctx, documentID, NoteImagePath)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return data, err
+}
+
+// SetNoteImageText records a note picture's description and adds it to the note's text,
+// returning the new text.
+func (s *Store) SetNoteImageText(ctx context.Context, documentID int64, text string) (string, error) {
+	v, err := json.Marshal(MediaText{Kind: "image", Text: text})
+	if err != nil {
+		return "", err
+	}
+	var content string
+	err = s.db.QueryRowContext(ctx, `
+		UPDATE document SET media = media || jsonb_build_object($2::text, $3::jsonb),
+			content = CASE WHEN btrim(content) = '' THEN $4 ELSE content || E'\n\n' || $4 END
+		WHERE id = $1 RETURNING content`, documentID, NoteImagePath, string(v), "The picture: "+text).Scan(&content)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return content, err
+}
+
 // SetSessionDocument makes a session the debrief of a document, replacing any earlier one.
 func (s *Store) SetSessionDocument(ctx context.Context, sessionID, documentID int64) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE session SET document_id = $2 WHERE id = $1`, sessionID, documentID)
