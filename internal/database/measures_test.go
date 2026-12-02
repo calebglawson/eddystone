@@ -90,6 +90,31 @@ func TestPatterns(t *testing.T) {
 	if !found {
 		t.Error("skill helpfulness missing")
 	}
+	// Two read_skill calls in one session, one in another, count as 2 sessions and 3 reads.
+	other, _ := store.CreateSession(ctx)
+	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM session WHERE id = $1", other.ID) })
+	read := func(id int64) {
+		blocks := json.RawMessage(`[{"type":"text","text":"x"},{"type":"tool_use","id":"t","name":"read_skill","input":{"slugs":["zz-read-skill","zz-other"]}}]`)
+		if _, err := store.AddMessages(ctx, id, NewMessage{Role: "assistant", Blocks: blocks}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(sess.ID)
+	read(sess.ID)
+	read(other.ID)
+	use, err := store.SkillUse(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *SkillRead
+	for i := range use.Skills {
+		if use.Skills[i].Slug == "zz-read-skill" {
+			got = &use.Skills[i]
+		}
+	}
+	if got == nil || got.Sessions != 2 || got.Reads != 3 || use.Sessions < 2 {
+		t.Errorf("skill use = %+v (sessions %d)", got, use.Sessions)
+	}
 	themes, _ := store.ThemeCounts(ctx, 50)
 	for _, th := range themes {
 		if th.Theme == "zz boundaries" && th.Total != 2 {

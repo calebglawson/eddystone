@@ -49,6 +49,8 @@ type DiscardResult struct {
 
 type Patterns struct {
 	Skills   []database.SkillHelpfulness `json:"skills"`
+	// SkillUse is how often the assistant read each skill, apart from how helpful the user found it.
+	SkillUse database.SkillUse `json:"skill_use"`
 	Themes   []database.ThemeCount       `json:"themes"`
 	Feelings []database.FeelingPoint     `json:"feelings"`
 }

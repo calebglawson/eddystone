@@ -133,6 +133,49 @@ func (s *Store) SkillHelpfulness(ctx context.Context) ([]SkillHelpfulness, error
 	return out, rows.Err()
 }
 
+// SkillRead counts the times the assistant read one skill's full entry with read_skill.
+type SkillRead struct {
+	Slug       string    `json:"slug"`
+	Title      string    `json:"title"`
+	Sessions   int       `json:"sessions"`
+	Reads      int       `json:"reads"`
+	LastReadAt time.Time `json:"last_read_at"`
+}
+
+// SkillUse is how often skills came up in sessions: read_skill calls in the stored
+// assistant turns, against the number of sessions the assistant spoke in.
+type SkillUse struct {
+	Sessions int         `json:"sessions"`
+	Skills   []SkillRead `json:"skills"`
+}
+
+// SkillUse tallies read_skill calls by slug. Title is left for the caller to fill.
+func (s *Store) SkillUse(ctx context.Context) (SkillUse, error) {
+	out := SkillUse{Skills: []SkillRead{}}
+	if err := s.db.QueryRowContext(ctx, `SELECT count(DISTINCT session_id) FROM message WHERE role = 'assistant'`).Scan(&out.Sessions); err != nil {
+		return out, err
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT slug, count(DISTINCT m.session_id), count(*), max(m.created_at)
+		FROM message m
+		CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(m.blocks) = 'array' THEN m.blocks ELSE '[]' END) b
+		CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(b->'input'->'slugs') = 'array' THEN b->'input'->'slugs' ELSE '[]' END) slug
+		WHERE m.role = 'assistant' AND b->>'type' = 'tool_use' AND b->>'name' = 'read_skill'
+		GROUP BY slug ORDER BY 2 DESC, 3 DESC, slug`)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close() //nolint:errcheck
+	for rows.Next() {
+		var r SkillRead
+		if err := rows.Scan(&r.Slug, &r.Sessions, &r.Reads, &r.LastReadAt); err != nil {
+			return out, err
+		}
+		out.Skills = append(out.Skills, r)
+	}
+	return out, rows.Err()
+}
+
 type ThemeCount struct {
 	Theme   string         `json:"theme"`
 	Total   int            `json:"total"`

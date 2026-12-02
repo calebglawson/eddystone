@@ -419,6 +419,20 @@ func (h *Handler) patterns(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	use, err := h.Store.SkillUse(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	lib := h.Library.Get()
+	known := use.Skills[:0]
+	for _, r := range use.Skills {
+		if sk, ok := lib.Get(r.Slug); ok { // a mistyped slug read nothing
+			r.Title = sk.Title
+			known = append(known, r)
+		}
+	}
+	use.Skills = known
 	themes, err := h.Store.ThemeCounts(c, 10)
 	if err != nil {
 		fail(c, err)
@@ -439,7 +453,7 @@ func (h *Handler) patterns(c *gin.Context) {
 			feelings[i].PersonID = &p.ID
 		}
 	}
-	c.JSON(http.StatusOK, Patterns{Skills: skills, Themes: themes, Feelings: feelings})
+	c.JSON(http.StatusOK, Patterns{Skills: skills, SkillUse: use, Themes: themes, Feelings: feelings})
 }
 
 // --- library

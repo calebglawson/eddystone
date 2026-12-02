@@ -4,4 +4,4 @@ package handlers
 
 // APIContract is a digest of the JSON types the API sends. The UI is built with the
 // same value and warns when /api/app reports a different one.
-const APIContract = "28e6e6c32faacbcd"
+const APIContract = "3f30f7ea2282a0b7"

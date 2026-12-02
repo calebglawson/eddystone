@@ -14,6 +14,7 @@ type_mappings:
   database.ProfileSuggestion: "database.ProfileSuggestion"
   database.Offer: "database.Offer"
   database.SkillHelpfulness: "database.SkillHelpfulness"
+  database.SkillUse: "database.SkillUse"
   database.ThemeCount: "database.ThemeCount"
   database.FeelingPoint: "database.FeelingPoint"
   database.Book: "database.Book"
