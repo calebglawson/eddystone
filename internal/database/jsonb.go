@@ -16,11 +16,15 @@ type Scores struct {
 
 func (s *Scores) Scan(src any) error { return scanJSON(src, &s.Result) }
 
-// Feeling is one feeling a session note names, 0-10.
+// Feeling is one feeling a session note names, with its intensity on a 0-10 scale
+// (see the note schema in internal/assistant/claude.go).
 type Feeling struct {
 	Name      string `json:"name"`
 	About     string `json:"about"` // who or what it was about, or ""
 	Intensity int    `json:"intensity"`
+	// Rated: the user gave the number; otherwise it's estimated from their words.
+	// Notes from before v0.7.0 have no flag and read as estimated.
+	Rated bool `json:"rated"`
 }
 
 type Feelings []Feeling

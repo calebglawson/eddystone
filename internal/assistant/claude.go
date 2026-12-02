@@ -96,11 +96,13 @@ var noteSchema = map[string]any{
 		"summary_md": map[string]any{"type": "string", "description": "What was explored, insights, and anything to pick up next time. Markdown, under 250 words, second person."},
 		"themes":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Recurring patterns or topics, e.g. perfectionism, boundaries at work."},
 		"feelings": map[string]any{"type": "array", "items": map[string]any{
-			"type": "object", "additionalProperties": false, "required": []string{"name", "about", "intensity"},
+			"type": "object", "additionalProperties": false, "required": []string{"name", "about", "intensity", "rated"},
 			"properties": map[string]any{
-				"name":      map[string]any{"type": "string", "description": "One plain feeling, lowercase, without who or what it's about: anger, guilt, shame, sadness, fear, anxiety, relief, hope, affirmed, ambivalent, lonely."},
-				"about":     map[string]any{"type": "string", "description": "Who or what the feeling is about: a person's name exactly as written in people (e.g. Priya), never a nickname, relationship or description; otherwise a short topic, or empty."},
-				"intensity": map[string]any{"type": "integer", "description": "0-10 as the user expressed or rated it"},
+				"name":  map[string]any{"type": "string", "description": "One plain feeling, lowercase, without who or what it's about: anger, guilt, shame, sadness, fear, anxiety, relief, hope, affirmed, ambivalent, lonely."},
+				"about": map[string]any{"type": "string", "description": "Who or what the feeling is about: a person's name exactly as written in people (e.g. Priya), never a nickname, relationship or description; otherwise a short topic, or empty."},
+				// The anchors follow the subjective units of distress scale (Wolpe, The Practice of Behavior Therapy, 1969), in our words.
+				"intensity": map[string]any{"type": "integer", "description": "How strong it was, 0-10: 0 not at all; 1-3 mild, noticeable but manageable; 4-6 moderate, hard to set aside; 7-9 strong, takes over their attention; 10 as intense as it gets. Use the user's own number when they gave one; otherwise estimate from their words against these anchors."},
+				"rated":     map[string]any{"type": "boolean", "description": "True only if the user gave this number themselves (e.g. 'about a 7'); false if you estimated it."},
 			},
 		}, "description": "Each feeling once; the same feeling about two people is two entries."},
 		"skills_discussed": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Library slugs discussed; outside frameworks by name."},

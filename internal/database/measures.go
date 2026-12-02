@@ -220,11 +220,12 @@ type FeelingPoint struct {
 	// PersonID is who About refers to, when it matches someone in people (see MatchPerson).
 	PersonID  *int64 `json:"person_id"`
 	Intensity int    `json:"intensity"`
+	Rated     bool   `json:"rated"` // the user gave the number
 }
 
 func (s *Store) Feelings(ctx context.Context) ([]FeelingPoint, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT s.started_at, s.id, lower(f->>'name'), coalesce(f->>'about', ''), (f->>'intensity')::int
+		SELECT s.started_at, s.id, lower(f->>'name'), coalesce(f->>'about', ''), (f->>'intensity')::int, coalesce((f->>'rated')::boolean, false)
 		FROM session_note n JOIN session s ON s.id = n.session_id, jsonb_array_elements(n.feelings) AS f
 		ORDER BY s.started_at`)
 	if err != nil {
@@ -234,7 +235,7 @@ func (s *Store) Feelings(ctx context.Context) ([]FeelingPoint, error) {
 	out := []FeelingPoint{}
 	for rows.Next() {
 		var p FeelingPoint
-		if err := rows.Scan(&p.Date, &p.SessionID, &p.Name, &p.About, &p.Intensity); err != nil {
+		if err := rows.Scan(&p.Date, &p.SessionID, &p.Name, &p.About, &p.Intensity, &p.Rated); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

@@ -105,3 +105,32 @@ func TestCommitmentDueTime(t *testing.T) {
 		t.Errorf("clearing the date kept the time: %v (%v)", c.DueTime, err)
 	}
 }
+
+// A feeling records whether the user gave its number; notes saved before the flag read as estimated.
+func TestFeelingRated(t *testing.T) {
+	ctx := context.Background()
+	db, store := testStore(t)
+	sess, _ := store.CreateSession(ctx)
+	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM session WHERE id = $1", sess.ID) })
+	feelings := Feelings{{Name: "zz-anger", Intensity: 7, Rated: true}}
+	if err := store.EndSession(ctx, sess.ID, "t", Note{SummaryMd: "s", Themes: []string{}, Feelings: feelings, SkillsDiscussed: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	// An old note: no rated key.
+	if _, err := db.Exec(`UPDATE session_note SET feelings = feelings || '[{"name":"zz-guilt","about":"","intensity":4}]' WHERE session_id = $1`, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	points, err := store.Feelings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, p := range points {
+		if p.SessionID == sess.ID {
+			got[p.Name] = p.Rated
+		}
+	}
+	if len(got) != 2 || !got["zz-anger"] || got["zz-guilt"] {
+		t.Errorf("rated = %v", got)
+	}
+}
