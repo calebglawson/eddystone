@@ -28,4 +28,5 @@ type ProfileSuggestion struct {
 	PersonID     *int64
 	Fields       string
 	CommitmentID *int64
+	OccurredTime *string
 }

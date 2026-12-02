@@ -61,3 +61,47 @@ func TestUserTimeZone(t *testing.T) {
 		}
 	}
 }
+
+// A due time goes with its date, and moving it re-arms the timed reminder.
+func TestCommitmentDueTime(t *testing.T) {
+	ctx := context.Background()
+	db, store := testStore(t)
+	day, _ := ParseDay("2026-12-03")
+	three := Clock("15:00")
+	c, err := store.AddCommitment(ctx, nil, "zz call the dentist", &day, &three, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM commitment WHERE id = $1", c.ID) })
+	if c.DueTime == nil || *c.DueTime != "15:00" {
+		t.Fatalf("due time = %v", c.DueTime)
+	}
+	pending := func() bool {
+		cs, err := store.TimedCommitments(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range cs {
+			if x.ID == c.ID {
+				return true
+			}
+		}
+		return false
+	}
+	if err := store.MarkDueReminded(ctx, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	c.Description = "zz call the dentist about the crown"
+	if c, err = store.UpdateCommitment(ctx, c); err != nil || pending() {
+		t.Fatalf("an edit that keeps the time re-armed the reminder (%v)", err)
+	}
+	four := Clock("16:00")
+	c.DueTime = &four
+	if c, err = store.UpdateCommitment(ctx, c); err != nil || !pending() {
+		t.Fatalf("a new time should re-arm the reminder (%v)", err)
+	}
+	c.DueOn = nil
+	if c, err = store.UpdateCommitment(ctx, c); err != nil || c.DueTime != nil {
+		t.Errorf("clearing the date kept the time: %v (%v)", c.DueTime, err)
+	}
+}

@@ -64,7 +64,7 @@ func TestPatterns(t *testing.T) {
 	slug := "zz-pattern-skill"
 	four, two := int16(4), int16(2)
 	for _, h := range []*int16{&four, &two, nil} {
-		c, err := store.CreateCommitment(ctx, sess.ID, &slug, "try it", nil, nil)
+		c, err := store.CreateCommitment(ctx, sess.ID, &slug, "try it", nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -17,13 +17,14 @@ type timelineEventTable struct {
 	postgres.Table
 
 	// Columns
-	ID          postgres.ColumnInteger
-	OccurredOn  postgres.ColumnDate
-	PeriodLabel postgres.ColumnString
-	Title       postgres.ColumnString
-	BodyMd      postgres.ColumnString
-	Category    postgres.ColumnString
-	CreatedAt   postgres.ColumnTimestampz
+	ID           postgres.ColumnInteger
+	OccurredOn   postgres.ColumnDate
+	PeriodLabel  postgres.ColumnString
+	Title        postgres.ColumnString
+	BodyMd       postgres.ColumnString
+	Category     postgres.ColumnString
+	CreatedAt    postgres.ColumnTimestampz
+	OccurredTime postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -65,29 +66,31 @@ func newTimelineEventTable(schemaName, tableName, alias string) *TimelineEventTa
 
 func newTimelineEventTableImpl(schemaName, tableName, alias string) timelineEventTable {
 	var (
-		IDColumn          = postgres.IntegerColumn("id")
-		OccurredOnColumn  = postgres.DateColumn("occurred_on")
-		PeriodLabelColumn = postgres.StringColumn("period_label")
-		TitleColumn       = postgres.StringColumn("title")
-		BodyMdColumn      = postgres.StringColumn("body_md")
-		CategoryColumn    = postgres.StringColumn("category")
-		CreatedAtColumn   = postgres.TimestampzColumn("created_at")
-		allColumns        = postgres.ColumnList{IDColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, CreatedAtColumn}
-		mutableColumns    = postgres.ColumnList{OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, CreatedAtColumn}
-		defaultColumns    = postgres.ColumnList{IDColumn, PeriodLabelColumn, BodyMdColumn, CategoryColumn, CreatedAtColumn}
+		IDColumn           = postgres.IntegerColumn("id")
+		OccurredOnColumn   = postgres.DateColumn("occurred_on")
+		PeriodLabelColumn  = postgres.StringColumn("period_label")
+		TitleColumn        = postgres.StringColumn("title")
+		BodyMdColumn       = postgres.StringColumn("body_md")
+		CategoryColumn     = postgres.StringColumn("category")
+		CreatedAtColumn    = postgres.TimestampzColumn("created_at")
+		OccurredTimeColumn = postgres.StringColumn("occurred_time")
+		allColumns         = postgres.ColumnList{IDColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, CreatedAtColumn, OccurredTimeColumn}
+		mutableColumns     = postgres.ColumnList{OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, CreatedAtColumn, OccurredTimeColumn}
+		defaultColumns     = postgres.ColumnList{IDColumn, PeriodLabelColumn, BodyMdColumn, CategoryColumn, CreatedAtColumn}
 	)
 
 	return timelineEventTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:          IDColumn,
-		OccurredOn:  OccurredOnColumn,
-		PeriodLabel: PeriodLabelColumn,
-		Title:       TitleColumn,
-		BodyMd:      BodyMdColumn,
-		Category:    CategoryColumn,
-		CreatedAt:   CreatedAtColumn,
+		ID:           IDColumn,
+		OccurredOn:   OccurredOnColumn,
+		PeriodLabel:  PeriodLabelColumn,
+		Title:        TitleColumn,
+		BodyMd:       BodyMdColumn,
+		Category:     CategoryColumn,
+		CreatedAt:    CreatedAtColumn,
+		OccurredTime: OccurredTimeColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

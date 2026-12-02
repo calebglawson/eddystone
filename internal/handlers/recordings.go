@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"eddystone/internal/database"
 	"eddystone/internal/transcribe"
@@ -38,7 +39,14 @@ func (h *Handler) createRecording(c *gin.Context) {
 	if other == "" || strings.EqualFold(other, "you") {
 		other = "Therapist"
 	}
-	doc, err := h.Store.CreateRecording(c, title, in.OccurredOn, other)
+	// A recording happens now: date it today, at the user's time, unless another day was picked.
+	now := time.Now().In(h.Store.Location(c))
+	today := database.NewDay(now)
+	var at *database.Clock
+	if in.OccurredOn == nil || in.OccurredOn.Equal(today.Time) {
+		in.OccurredOn, at = &today, ptr(database.Clock(now.Format("15:04")))
+	}
+	doc, err := h.Store.CreateRecording(c, title, in.OccurredOn, at, other)
 	if err != nil {
 		fail(c, err)
 		return
@@ -107,3 +115,5 @@ func (h *Handler) finishRecording(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, doc)
 }
+
+func ptr[T any](v T) *T { return &v }

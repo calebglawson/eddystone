@@ -200,7 +200,7 @@ func profileBlock(c Context) string {
 	for _, e := range c.Timeline {
 		when := e.PeriodLabel
 		if e.OccurredOn != nil {
-			when = strings.TrimSpace(e.OccurredOn.Format("2006-01-02") + " " + e.PeriodLabel)
+			when = strings.TrimSpace(dayTime(*e.OccurredOn, e.OccurredTime) + " " + e.PeriodLabel)
 		}
 		fmt.Fprintf(&b, "- [%s] %s", when, e.Title)
 		if e.Category != "" {
@@ -312,7 +312,7 @@ func tailBlock(c Context) string {
 	for _, g := range c.Goals {
 		fmt.Fprintf(&b, "- #%d %s", g.ID, g.Title)
 		if g.TargetOn != nil {
-			fmt.Fprintf(&b, " (by %s)", g.TargetOn.Format("2006-01-02"))
+			fmt.Fprintf(&b, " (by %s)", dayTime(*g.TargetOn, g.TargetTime))
 		}
 		if g.WhyMd != "" {
 			fmt.Fprintf(&b, ": %s", oneLine(g.WhyMd))
@@ -355,6 +355,25 @@ var commitmentStatusNote = map[database.CommitmentStatus]string{
 	database.CommitmentStatusDone:     "already marked done",
 }
 
+// dayTime is "2026-12-03", or "2026-12-03 15:00" with a time.
+func dayTime(d database.Day, c *database.Clock) string {
+	if c == nil {
+		return d.String()
+	}
+	return d.String() + " " + string(*c)
+}
+
+// overdue: past its due time, or, without one, past its due day; now is on the user's clock.
+func overdue(cm database.Commitment, now time.Time) bool {
+	if cm.DueOn == nil {
+		return false
+	}
+	if cm.DueTime != nil {
+		return now.After(cm.DueTime.At(*cm.DueOn, now.Location()))
+	}
+	return cm.DueOn.String() < now.Format("2006-01-02")
+}
+
 // commitmentLine describes a commitment: what it is, its skill and goal, and when it's due.
 func commitmentLine(cm database.Commitment, today time.Time) string {
 	var b strings.Builder
@@ -367,10 +386,10 @@ func commitmentLine(cm database.Commitment, today time.Time) string {
 	}
 	if cm.DueOn != nil {
 		due := "due"
-		if cm.DueOn.String() < today.Format("2006-01-02") {
+		if overdue(cm, today) {
 			due = "overdue since"
 		}
-		fmt.Fprintf(&b, " (%s %s)", due, cm.DueOn.Format("2006-01-02"))
+		fmt.Fprintf(&b, " (%s %s)", due, dayTime(*cm.DueOn, cm.DueTime))
 	}
 	return b.String()
 }
@@ -397,7 +416,7 @@ func suggestionSummary(p database.ProfileSuggestion, people []database.Person) s
 			set = append(set, [2]string{"helpfulness", fmt.Sprintf("%d/5", *ch.Helpfulness)})
 		}
 		if ch.DueOn != nil {
-			set = append(set, [2]string{"due", ch.DueOn.String()})
+			set = append(set, [2]string{"due", dayTime(*ch.DueOn, ch.DueTime)})
 		}
 		id := int64(0)
 		if p.CommitmentID != nil {

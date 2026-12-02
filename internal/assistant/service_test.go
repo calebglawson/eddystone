@@ -586,7 +586,7 @@ func TestCommitmentsThisSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accepted, err := store.CreateCommitment(ctx, sess.ID, nil, "Send a sticker in the book club chat", nil, nil)
+	accepted, err := store.CreateCommitment(ctx, sess.ID, nil, "Send a sticker in the book club chat", nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -594,7 +594,7 @@ func TestCommitmentsThisSession(t *testing.T) {
 	if _, err := store.UpdateCommitment(ctx, accepted); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateCommitment(ctx, sess.ID, nil, "Walk after lunch", nil, nil); err != nil {
+	if _, err := store.CreateCommitment(ctx, sess.ID, nil, "Walk after lunch", nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})

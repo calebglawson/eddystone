@@ -156,6 +156,59 @@ func (r *Daily) Run(ctx context.Context) {
 	}
 }
 
+// RunTimed sends a reminder when a commitment's due time comes, checking every minute until ctx ends.
+func (r *Daily) RunTimed(ctx context.Context) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if err := r.SendTimed(ctx, time.Now()); err != nil {
+			slog.Error("timed reminder failed", "error", err)
+		}
+	}
+}
+
+// SendTimed sends each commitment whose due time has come and marks it, so it goes once.
+func (r *Daily) SendTimed(ctx context.Context, now time.Time) error {
+	cs, err := r.Store.TimedCommitments(ctx)
+	if err != nil {
+		return err
+	}
+	click := ""
+	if r.AppURL != "" {
+		click = strings.TrimRight(r.AppURL, "/") + "/trying"
+	}
+	for _, c := range DueNow(cs, now.In(r.Store.Location(ctx))) {
+		if err := r.Ntfy.Send(ctx, "Due now", c.Description, click); err != nil {
+			return err
+		}
+		if err := r.Store.MarkDueReminded(ctx, c.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DueNow picks the commitments whose due moment, on now's clock, passed within the last
+// hour: a time set in the past, or missed while the server was down, isn't sent late.
+func DueNow(cs []database.Commitment, now time.Time) []database.Commitment {
+	var out []database.Commitment
+	for _, c := range cs {
+		if c.DueOn == nil || c.DueTime == nil {
+			continue
+		}
+		at := c.DueTime.At(*c.DueOn, now.Location())
+		if !at.After(now) && now.Sub(at) < time.Hour && at.After(c.CreatedAt) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // Next is the next time after now at the local clock time at ("HH:MM"; 09:00 if unreadable).
 func Next(now time.Time, at string) time.Time {
 	t, err := time.Parse("15:04", at)

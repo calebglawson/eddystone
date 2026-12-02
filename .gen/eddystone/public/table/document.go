@@ -31,6 +31,7 @@ type documentTable struct {
 	OtherLabel         postgres.ColumnString
 	ConsentConfirmedAt postgres.ColumnTimestampz
 	Media              postgres.ColumnString
+	OccurredTime       postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -86,8 +87,9 @@ func newDocumentTableImpl(schemaName, tableName, alias string) documentTable {
 		OtherLabelColumn         = postgres.StringColumn("other_label")
 		ConsentConfirmedAtColumn = postgres.TimestampzColumn("consent_confirmed_at")
 		MediaColumn              = postgres.StringColumn("media")
-		allColumns               = postgres.ColumnList{IDColumn, KindColumn, TitleColumn, OccurredOnColumn, FilenameColumn, ContentColumn, SelfLabelColumn, StatusColumn, ErrorColumn, DigestColumn, CreatedAtColumn, OtherLabelColumn, ConsentConfirmedAtColumn, MediaColumn}
-		mutableColumns           = postgres.ColumnList{KindColumn, TitleColumn, OccurredOnColumn, FilenameColumn, ContentColumn, SelfLabelColumn, StatusColumn, ErrorColumn, DigestColumn, CreatedAtColumn, OtherLabelColumn, ConsentConfirmedAtColumn, MediaColumn}
+		OccurredTimeColumn       = postgres.StringColumn("occurred_time")
+		allColumns               = postgres.ColumnList{IDColumn, KindColumn, TitleColumn, OccurredOnColumn, FilenameColumn, ContentColumn, SelfLabelColumn, StatusColumn, ErrorColumn, DigestColumn, CreatedAtColumn, OtherLabelColumn, ConsentConfirmedAtColumn, MediaColumn, OccurredTimeColumn}
+		mutableColumns           = postgres.ColumnList{KindColumn, TitleColumn, OccurredOnColumn, FilenameColumn, ContentColumn, SelfLabelColumn, StatusColumn, ErrorColumn, DigestColumn, CreatedAtColumn, OtherLabelColumn, ConsentConfirmedAtColumn, MediaColumn, OccurredTimeColumn}
 		defaultColumns           = postgres.ColumnList{IDColumn, StatusColumn, CreatedAtColumn, MediaColumn}
 	)
 
@@ -109,6 +111,7 @@ func newDocumentTableImpl(schemaName, tableName, alias string) documentTable {
 		OtherLabel:         OtherLabelColumn,
 		ConsentConfirmedAt: ConsentConfirmedAtColumn,
 		Media:              MediaColumn,
+		OccurredTime:       OccurredTimeColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

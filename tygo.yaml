@@ -5,6 +5,7 @@ type_mappings:
   pq.StringArray: "string[]"
   json.RawMessage: "unknown"
   database.Day: "database.Day"
+  database.Clock: "database.Clock"
   database.Session: "database.Session"
   database.Message: "database.Message"
   database.Note: "database.Note"
@@ -34,6 +35,8 @@ packages:
       import type * as instruments from "./instruments";
       /** A calendar day, YYYY-MM-DD. */
       export type Day = string;
+      /** A time of day on the user's clock, HH:MM (24-hour). */
+      export type Clock = string;
   - path: "eddystone/internal/handlers"
     output_path: "../eddystone-ui/src/api/generated/handlers.ts"
     include_files: ["responses.go"]

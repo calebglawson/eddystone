@@ -79,6 +79,15 @@ func (h *Handler) createDocuments(c *gin.Context) {
 		}
 		date = &d
 	}
+	var at *database.Clock
+	if v := c.PostForm("occurred_time"); v != "" && date != nil {
+		t, err := database.ParseClock(v)
+		if err != nil {
+			badRequest(c, "occurred_time must be HH:MM")
+			return
+		}
+		at = &t
+	}
 	files := form.File["files"]
 	if len(files) == 0 {
 		badRequest(c, "at least one file is required")
@@ -89,7 +98,7 @@ func (h *Handler) createDocuments(c *gin.Context) {
 		return
 	}
 	if kind == "conversation" {
-		h.createConversation(c, files[0], selfLabel, date)
+		h.createConversation(c, files[0], selfLabel, date, at)
 		return
 	}
 
@@ -104,7 +113,7 @@ func (h *Handler) createDocuments(c *gin.Context) {
 			badRequest(c, err.Error())
 			return
 		}
-		d := database.NewDocument{Kind: kind, Title: documentTitle(fh.Filename, data), OccurredOn: date, Filename: fh.Filename, Content: string(data),
+		d := database.NewDocument{Kind: kind, Title: documentTitle(fh.Filename, data), OccurredOn: date, OccurredTime: at, Filename: fh.Filename, Content: string(data),
 			SelfLabel: selfLabel, ConsentConfirmed: kind == "transcript"}
 		if d.OccurredOn == nil {
 			if m := dateInName.FindString(fh.Filename); m != "" {
@@ -131,7 +140,7 @@ func (h *Handler) createDocuments(c *gin.Context) {
 const errNoConsent = "confirm that everyone in the conversation agreed to be recorded and transcribed"
 
 // createConversation stores a chat export (or "Name: text" lines) with its media.
-func (h *Handler) createConversation(c *gin.Context, fh *multipart.FileHeader, selfLabel *string, date *database.Day) {
+func (h *Handler) createConversation(c *gin.Context, fh *multipart.FileHeader, selfLabel *string, date *database.Day, at *database.Clock) {
 	up, err := readConversation(fh, true)
 	if err != nil {
 		badRequest(c, err.Error())
@@ -146,9 +155,9 @@ func (h *Handler) createConversation(c *gin.Context, fh *multipart.FileHeader, s
 		title = documentTitle(fh.Filename, []byte(up.Content))
 	}
 	if date == nil {
-		date = lastMessageDay(up)
+		date, at = lastMessageDay(up)
 	}
-	doc, err := h.Store.CreateDocumentWithMedia(c, database.NewDocument{Kind: "conversation", Title: title, OccurredOn: date, Filename: up.Filename,
+	doc, err := h.Store.CreateDocumentWithMedia(c, database.NewDocument{Kind: "conversation", Title: title, OccurredOn: date, OccurredTime: at, Filename: up.Filename,
 		Content: up.Content, SelfLabel: selfLabel, ConsentConfirmed: true}, up.Media)
 	if err != nil {
 		fail(c, err)
@@ -158,23 +167,27 @@ func (h *Handler) createConversation(c *gin.Context, fh *multipart.FileHeader, s
 	c.JSON(http.StatusCreated, []database.Document{doc})
 }
 
-// lastMessageDay is the day of a chat's last dated message, else a date in the file name.
-func lastMessageDay(up chatUpload) *database.Day {
+// lastMessageDay is the day and time of a chat's last dated message (its clock as
+// exported), else a date in the file name with no time.
+func lastMessageDay(up chatUpload) (*database.Day, *database.Clock) {
 	if turns, err := imports.ParseTranscript(up.Filename, up.Content); err == nil {
 		for i := len(turns) - 1; i >= 0; i-- {
-			if turns[i].At != nil {
-				if d, err := database.ParseDay(turns[i].At.Format("2006-01-02")); err == nil {
-					return &d
+			if at := turns[i].At; at != nil {
+				d := database.NewDay(*at)
+				var clock *database.Clock
+				if at.Hour() != 0 || at.Minute() != 0 { // exports with dates only parse as midnight
+					clock = ptr(database.Clock(at.Format("15:04")))
 				}
+				return &d, clock
 			}
 		}
 	}
 	if m := dateInName.FindString(up.Filename); m != "" {
 		if d, err := database.ParseDay(m); err == nil {
-			return &d
+			return &d, nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // transcriptSpeakers reads an uploaded transcript or conversation and lists its speaker

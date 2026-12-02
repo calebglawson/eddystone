@@ -33,8 +33,8 @@ func (s *Store) CreateDocumentWithMedia(ctx context.Context, d NewDocument, medi
 	}
 	defer tx.Rollback() //nolint:errcheck
 	var out Document
-	err = tbl.Document.INSERT(tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.Filename, tbl.Document.Content, tbl.Document.SelfLabel, tbl.Document.ConsentConfirmedAt).
-		VALUES(d.Kind, d.Title, dateOrNull(d.OccurredOn), d.Filename, d.Content, stringOrNull(d.SelfLabel), consentAt(d.ConsentConfirmed)).
+	err = tbl.Document.INSERT(tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.OccurredTime, tbl.Document.Filename, tbl.Document.Content, tbl.Document.SelfLabel, tbl.Document.ConsentConfirmedAt).
+		VALUES(d.Kind, d.Title, dateOrNull(d.OccurredOn), clockOrNull(clockOn(d.OccurredOn, d.OccurredTime)), d.Filename, d.Content, stringOrNull(d.SelfLabel), consentAt(d.ConsentConfirmed)).
 		RETURNING(documentCols).QueryContext(ctx, tx, &out)
 	if err != nil {
 		return Document{}, err

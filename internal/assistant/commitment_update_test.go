@@ -20,7 +20,7 @@ func TestSuggestCommitmentUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cm, err := store.AddCommitment(ctx, nil, "Go to the pottery class with Rowan", nil, nil)
+	cm, err := store.AddCommitment(ctx, nil, "Go to the pottery class with Rowan", nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestSuggestCommitmentUpdate(t *testing.T) {
 	}
 
 	// Bad input goes back to the model as a tool error.
-	proposed, _ := store.AddCommitment(ctx, nil, "proposed elsewhere", nil, nil)
+	proposed, _ := store.AddCommitment(ctx, nil, "proposed elsewhere", nil, nil, nil)
 	proposed.Status = "done"
 	if _, err := store.UpdateCommitment(ctx, proposed); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestSuggestCommitmentUpdate(t *testing.T) {
 	}
 
 	// A card for a commitment closed elsewhere in the meantime isn't applied.
-	other, _ := store.AddCommitment(ctx, nil, "Call Rowan first about lunch", nil, nil)
+	other, _ := store.AddCommitment(ctx, nil, "Call Rowan first about lunch", nil, nil, nil)
 	if _, err := run(`{"commitment_id":` + jsonInt(other.ID) + `,"status":"open","outcome_md":null,"helpfulness":null,"description":null,"due_on":"2026-12-04","reason":""}`); err != nil {
 		t.Fatal(err)
 	}

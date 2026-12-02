@@ -37,10 +37,11 @@ func (h *Handler) listGoals(c *gin.Context) {
 }
 
 type goalInput struct {
-	Title    *string                `json:"title"`
-	WhyMd    *string                `json:"why_md"`
-	TargetOn Optional[database.Day] `json:"target_on"`
-	Status   *database.GoalStatus   `json:"status"`
+	Title      *string                  `json:"title"`
+	WhyMd      *string                  `json:"why_md"`
+	TargetOn   Optional[database.Day]   `json:"target_on"`
+	TargetTime Optional[database.Clock] `json:"target_time"`
+	Status     *database.GoalStatus     `json:"status"`
 }
 
 // apply copies the set fields onto g, checking the status transition from g's current status.
@@ -55,6 +56,7 @@ func (in goalInput) apply(g *database.Goal) error {
 		g.WhyMd = *in.WhyMd
 	}
 	in.TargetOn.apply(&g.TargetOn)
+	in.TargetTime.apply(&g.TargetTime)
 	if in.Status != nil {
 		allowed := false
 		for _, s := range goalTransitions[g.Status] {
@@ -146,13 +148,14 @@ func (h *Handler) patchSuggestion(c *gin.Context) {
 		return
 	}
 	var in struct {
-		Status      database.SuggestionStatus `json:"status"`
-		AboutText   *string                   `json:"about_text"`
-		OccurredOn  Optional[database.Day]    `json:"occurred_on"`
-		PeriodLabel *string                   `json:"period_label"`
-		Title       *string                   `json:"title"`
-		BodyMd      *string                   `json:"body_md"`
-		Category    *string                   `json:"category"`
+		Status       database.SuggestionStatus `json:"status"`
+		AboutText    *string                   `json:"about_text"`
+		OccurredOn   Optional[database.Day]    `json:"occurred_on"`
+		OccurredTime Optional[database.Clock]  `json:"occurred_time"`
+		PeriodLabel  *string                   `json:"period_label"`
+		Title        *string                   `json:"title"`
+		BodyMd       *string                   `json:"body_md"`
+		Category     *string                   `json:"category"`
 		// Fields replaces an identity or person suggestion's proposed values (edited by the user).
 		Fields json.RawMessage `json:"fields"`
 	}
@@ -181,6 +184,7 @@ func (h *Handler) patchSuggestion(c *gin.Context) {
 	set(&p.BodyMd, in.BodyMd)
 	set(&p.Category, in.Category)
 	in.OccurredOn.apply(&p.OccurredOn)
+	in.OccurredTime.apply(&p.OccurredTime)
 	if len(in.Fields) > 0 && string(in.Fields) != "null" {
 		var obj map[string]any
 		if json.Unmarshal(in.Fields, &obj) != nil {

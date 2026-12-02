@@ -48,12 +48,14 @@ type Identity struct {
 }
 
 type TimelineEvent struct {
-	ID          int64  `alias:"timeline_event.id" json:"id"`
-	OccurredOn  *Day   `alias:"timeline_event.occurred_on" json:"occurred_on"`
-	PeriodLabel string `alias:"timeline_event.period_label" json:"period_label"`
-	Title       string `alias:"timeline_event.title" json:"title"`
-	BodyMd      string `alias:"timeline_event.body_md" json:"body_md"`
-	Category    string `alias:"timeline_event.category" json:"category"`
+	ID         int64 `alias:"timeline_event.id" json:"id"`
+	OccurredOn *Day  `alias:"timeline_event.occurred_on" json:"occurred_on"`
+	// OccurredTime refines OccurredOn when the time of day is known.
+	OccurredTime *Clock `alias:"timeline_event.occurred_time" json:"occurred_time"`
+	PeriodLabel  string `alias:"timeline_event.period_label" json:"period_label"`
+	Title        string `alias:"timeline_event.title" json:"title"`
+	BodyMd       string `alias:"timeline_event.body_md" json:"body_md"`
+	Category     string `alias:"timeline_event.category" json:"category"`
 }
 
 type QuestionnaireResponse struct {
@@ -92,11 +94,13 @@ type Note struct {
 }
 
 type Commitment struct {
-	ID           int64            `alias:"commitment.id" json:"id"`
-	SessionID    *int64           `alias:"commitment.session_id" json:"session_id"` // nil for ones the user added
-	SkillSlug    *string          `alias:"commitment.skill_slug" json:"skill_slug"`
-	Description  string           `alias:"commitment.description" json:"description"`
-	DueOn        *Day             `alias:"commitment.due_on" json:"due_on"`
+	ID          int64   `alias:"commitment.id" json:"id"`
+	SessionID   *int64  `alias:"commitment.session_id" json:"session_id"` // nil for ones the user added
+	SkillSlug   *string `alias:"commitment.skill_slug" json:"skill_slug"`
+	Description string  `alias:"commitment.description" json:"description"`
+	DueOn       *Day    `alias:"commitment.due_on" json:"due_on"`
+	// DueTime refines DueOn: due at that time on the user's clock instead of by the end of the day.
+	DueTime      *Clock           `alias:"commitment.due_time" json:"due_time"`
 	Status       CommitmentStatus `alias:"commitment.status" json:"status"`
 	OutcomeMd    *string          `alias:"commitment.outcome_md" json:"outcome_md"`
 	Helpfulness  *int16           `alias:"commitment.helpfulness" json:"helpfulness"`
@@ -142,27 +146,27 @@ func (id Identity) Clean() Identity {
 	return id
 }
 
-var timelineCols = ColumnList{tbl.TimelineEvent.ID, tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category}
+var timelineCols = ColumnList{tbl.TimelineEvent.ID, tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.OccurredTime, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category}
 
 func (s *Store) Timeline(ctx context.Context) ([]TimelineEvent, error) {
 	out := []TimelineEvent{}
 	err := SELECT(timelineCols).FROM(tbl.TimelineEvent).
-		ORDER_BY(tbl.TimelineEvent.OccurredOn.ASC().NULLS_LAST(), tbl.TimelineEvent.ID.ASC()).QueryContext(ctx, s.db, &out)
+		ORDER_BY(tbl.TimelineEvent.OccurredOn.ASC().NULLS_LAST(), tbl.TimelineEvent.OccurredTime.ASC().NULLS_LAST(), tbl.TimelineEvent.ID.ASC()).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
 func (s *Store) CreateTimelineEvent(ctx context.Context, e TimelineEvent) (TimelineEvent, error) {
 	var out TimelineEvent
-	err := tbl.TimelineEvent.INSERT(tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category).
-		MODEL(model.TimelineEvent{OccurredOn: timePtr(e.OccurredOn), PeriodLabel: e.PeriodLabel, Title: e.Title, BodyMd: e.BodyMd, Category: e.Category}).
+	err := tbl.TimelineEvent.INSERT(tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.OccurredTime, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category).
+		MODEL(model.TimelineEvent{OccurredOn: timePtr(e.OccurredOn), OccurredTime: clockPtr(clockOn(e.OccurredOn, e.OccurredTime)), PeriodLabel: e.PeriodLabel, Title: e.Title, BodyMd: e.BodyMd, Category: e.Category}).
 		RETURNING(timelineCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
 func (s *Store) UpdateTimelineEvent(ctx context.Context, e TimelineEvent) (TimelineEvent, error) {
 	var out TimelineEvent
-	err := tbl.TimelineEvent.UPDATE(tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category).
-		MODEL(model.TimelineEvent{OccurredOn: timePtr(e.OccurredOn), PeriodLabel: e.PeriodLabel, Title: e.Title, BodyMd: e.BodyMd, Category: e.Category}).
+	err := tbl.TimelineEvent.UPDATE(tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.OccurredTime, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category).
+		MODEL(model.TimelineEvent{OccurredOn: timePtr(e.OccurredOn), OccurredTime: clockPtr(clockOn(e.OccurredOn, e.OccurredTime)), PeriodLabel: e.PeriodLabel, Title: e.Title, BodyMd: e.BodyMd, Category: e.Category}).
 		WHERE(tbl.TimelineEvent.ID.EQ(Int64(e.ID))).RETURNING(timelineCols).QueryContext(ctx, s.db, &out)
 	return out, notFound(err)
 }
@@ -388,21 +392,21 @@ func (s *Store) RecentNotes(ctx context.Context, exclude int64, n int64) ([]Note
 // --- commitments
 
 var commitmentCols = ColumnList{tbl.Commitment.ID, tbl.Commitment.SessionID, tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn,
-	tbl.Commitment.Status, tbl.Commitment.OutcomeMd, tbl.Commitment.Helpfulness, tbl.Commitment.FollowedUpAt, tbl.Commitment.GoalID, tbl.Commitment.CreatedAt}
+	tbl.Commitment.DueTime, tbl.Commitment.Status, tbl.Commitment.OutcomeMd, tbl.Commitment.Helpfulness, tbl.Commitment.FollowedUpAt, tbl.Commitment.GoalID, tbl.Commitment.CreatedAt}
 
-func (s *Store) CreateCommitment(ctx context.Context, sessionID int64, skill *string, description string, due *Day, goalID *int64) (Commitment, error) {
+func (s *Store) CreateCommitment(ctx context.Context, sessionID int64, skill *string, description string, due *Day, dueTime *Clock, goalID *int64) (Commitment, error) {
 	var out Commitment
-	err := tbl.Commitment.INSERT(tbl.Commitment.SessionID, tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn, tbl.Commitment.GoalID).
-		MODEL(model.Commitment{SessionID: &sessionID, SkillSlug: skill, Description: description, DueOn: timePtr(due), GoalID: goalID}).
+	err := tbl.Commitment.INSERT(tbl.Commitment.SessionID, tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn, tbl.Commitment.DueTime, tbl.Commitment.GoalID).
+		MODEL(model.Commitment{SessionID: &sessionID, SkillSlug: skill, Description: description, DueOn: timePtr(due), DueTime: clockPtr(clockOn(due, dueTime)), GoalID: goalID}).
 		RETURNING(commitmentCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
 // AddCommitment saves one the user added themselves: active from the start and tied to no session.
-func (s *Store) AddCommitment(ctx context.Context, skill *string, description string, due *Day, goalID *int64) (Commitment, error) {
+func (s *Store) AddCommitment(ctx context.Context, skill *string, description string, due *Day, dueTime *Clock, goalID *int64) (Commitment, error) {
 	var out Commitment
-	err := tbl.Commitment.INSERT(tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn, tbl.Commitment.GoalID, tbl.Commitment.Status).
-		MODEL(model.Commitment{SkillSlug: skill, Description: description, DueOn: timePtr(due), GoalID: goalID, Status: "active"}).
+	err := tbl.Commitment.INSERT(tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn, tbl.Commitment.DueTime, tbl.Commitment.GoalID, tbl.Commitment.Status).
+		MODEL(model.Commitment{SkillSlug: skill, Description: description, DueOn: timePtr(due), DueTime: clockPtr(clockOn(due, dueTime)), GoalID: goalID, Status: "active"}).
 		RETURNING(commitmentCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
@@ -422,7 +426,7 @@ func (s *Store) Commitments(ctx context.Context, sessionID int64, statuses ...st
 	}
 	out := []Commitment{}
 	err := SELECT(commitmentCols).FROM(tbl.Commitment).WHERE(cond).
-		ORDER_BY(tbl.Commitment.DueOn.ASC().NULLS_LAST(), tbl.Commitment.CreatedAt.DESC()).QueryContext(ctx, s.db, &out)
+		ORDER_BY(tbl.Commitment.DueOn.ASC().NULLS_LAST(), tbl.Commitment.DueTime.ASC().NULLS_LAST(), tbl.Commitment.CreatedAt.DESC()).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
@@ -431,7 +435,7 @@ func (s *Store) OpenCommitments(ctx context.Context, exclude int64) ([]Commitmen
 	out := []Commitment{}
 	err := SELECT(commitmentCols).FROM(tbl.Commitment).
 		WHERE(tbl.Commitment.Status.EQ(String("active")).AND(tbl.Commitment.SessionID.IS_NULL().OR(tbl.Commitment.SessionID.NOT_EQ(Int64(exclude))))).
-		ORDER_BY(tbl.Commitment.DueOn.ASC().NULLS_LAST()).QueryContext(ctx, s.db, &out)
+		ORDER_BY(tbl.Commitment.DueOn.ASC().NULLS_LAST(), tbl.Commitment.DueTime.ASC().NULLS_LAST()).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 
@@ -448,6 +452,11 @@ func updateCommitment(ctx context.Context, db qrm.Queryable, c Commitment) (Comm
 	err := tbl.Commitment.UPDATE().SET(
 		tbl.Commitment.Description.SET(String(c.Description)),
 		tbl.Commitment.DueOn.SET(dateOrNull(c.DueOn)),
+		tbl.Commitment.DueTime.SET(clockOrNull(clockOn(c.DueOn, c.DueTime))),
+		// A new due moment gets its own timed reminder.
+		tbl.Commitment.DueRemindedAt.SET(TimestampzExp(Raw(
+			"CASE WHEN commitment.due_on IS NOT DISTINCT FROM #on::date AND commitment.due_time IS NOT DISTINCT FROM #at::text THEN commitment.due_reminded_at END",
+			RawArgs{"#on": anyOrNil(timePtr(c.DueOn)), "#at": anyOrNil(clockPtr(clockOn(c.DueOn, c.DueTime)))}))),
 		tbl.Commitment.Status.SET(String(string(c.Status))),
 		tbl.Commitment.OutcomeMd.SET(stringOrNull(c.OutcomeMd)),
 		tbl.Commitment.Helpfulness.SET(IntExp(int16OrNull(c.Helpfulness))),
@@ -465,6 +474,7 @@ type CommitmentChange struct {
 	Helpfulness *int16            `json:"helpfulness"` // 1-5
 	Description *string           `json:"description"`
 	DueOn       *Day              `json:"due_on"`
+	DueTime     *Clock            `json:"due_time"` // with DueOn: the new time, or none when nil
 }
 
 // ErrCommitmentChanged means a suggested change no longer applies: the commitment
@@ -524,7 +534,7 @@ func applyCommitmentChange(ctx context.Context, tx *sql.Tx, id *int64, raw json.
 		cur.Description = d
 	}
 	if ch.DueOn != nil {
-		cur.DueOn = ch.DueOn
+		cur.DueOn, cur.DueTime = ch.DueOn, ch.DueTime
 	}
 	_, err = updateCommitment(ctx, tx, cur)
 	return err
@@ -541,6 +551,31 @@ func dateOrNull(t *Day) DateExpression {
 		return DateExp(NULL)
 	}
 	return DateT(t.Time)
+}
+
+func clockOrNull(c *Clock) StringExpression { return stringOrNull(clockPtr(c)) }
+
+// anyOrNil passes a nil pointer as SQL NULL.
+func anyOrNil[T any](v *T) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+// TimedCommitments are active commitments with a due time whose reminder hasn't gone out.
+func (s *Store) TimedCommitments(ctx context.Context) ([]Commitment, error) {
+	out := []Commitment{}
+	err := SELECT(commitmentCols).FROM(tbl.Commitment).
+		WHERE(tbl.Commitment.Status.EQ(String("active")).AND(tbl.Commitment.DueTime.IS_NOT_NULL()).AND(tbl.Commitment.DueRemindedAt.IS_NULL())).
+		QueryContext(ctx, s.db, &out)
+	return out, err
+}
+
+// MarkDueReminded records that a commitment's timed reminder went out.
+func (s *Store) MarkDueReminded(ctx context.Context, id int64) error {
+	_, err := tbl.Commitment.UPDATE(tbl.Commitment.DueRemindedAt).SET(NOW()).WHERE(tbl.Commitment.ID.EQ(Int64(id))).ExecContext(ctx, s.db)
+	return err
 }
 
 func stringOrNull(v *string) StringExpression {

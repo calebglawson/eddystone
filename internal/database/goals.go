@@ -19,23 +19,24 @@ var ErrResolved = errors.New("suggestion was already resolved")
 // --- goals
 
 type Goal struct {
-	ID        int64      `alias:"goal.id" json:"id"`
-	SessionID *int64     `alias:"goal.session_id" json:"session_id"`
-	Title     string     `alias:"goal.title" json:"title"`
-	WhyMd     string     `alias:"goal.why_md" json:"why_md"`
-	Status    GoalStatus `alias:"goal.status" json:"status"`
-	TargetOn  *Day       `alias:"goal.target_on" json:"target_on"`
-	CreatedAt time.Time  `alias:"goal.created_at" json:"created_at"`
-	UpdatedAt time.Time  `alias:"goal.updated_at" json:"updated_at"`
+	ID         int64      `alias:"goal.id" json:"id"`
+	SessionID  *int64     `alias:"goal.session_id" json:"session_id"`
+	Title      string     `alias:"goal.title" json:"title"`
+	WhyMd      string     `alias:"goal.why_md" json:"why_md"`
+	Status     GoalStatus `alias:"goal.status" json:"status"`
+	TargetOn   *Day       `alias:"goal.target_on" json:"target_on"`
+	TargetTime *Clock     `alias:"goal.target_time" json:"target_time"` // refines TargetOn
+	CreatedAt  time.Time  `alias:"goal.created_at" json:"created_at"`
+	UpdatedAt  time.Time  `alias:"goal.updated_at" json:"updated_at"`
 }
 
-var goalCols = ColumnList{tbl.Goal.ID, tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn, tbl.Goal.CreatedAt, tbl.Goal.UpdatedAt}
+var goalCols = ColumnList{tbl.Goal.ID, tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn, tbl.Goal.TargetTime, tbl.Goal.CreatedAt, tbl.Goal.UpdatedAt}
 
 // CreateGoal stores a goal; status is "proposed" when a session suggests it, "active" when the user adds it.
 func (s *Store) CreateGoal(ctx context.Context, g Goal) (Goal, error) {
 	var out Goal
-	err := tbl.Goal.INSERT(tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn).
-		MODEL(model.Goal{SessionID: g.SessionID, Title: g.Title, WhyMd: g.WhyMd, Status: string(g.Status), TargetOn: timePtr(g.TargetOn)}).
+	err := tbl.Goal.INSERT(tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn, tbl.Goal.TargetTime).
+		MODEL(model.Goal{SessionID: g.SessionID, Title: g.Title, WhyMd: g.WhyMd, Status: string(g.Status), TargetOn: timePtr(g.TargetOn), TargetTime: clockPtr(clockOn(g.TargetOn, g.TargetTime))}).
 		RETURNING(goalCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
@@ -72,6 +73,7 @@ func (s *Store) UpdateGoal(ctx context.Context, g Goal) (Goal, error) {
 		tbl.Goal.WhyMd.SET(String(g.WhyMd)),
 		tbl.Goal.Status.SET(String(string(g.Status))),
 		tbl.Goal.TargetOn.SET(dateOrNull(g.TargetOn)),
+		tbl.Goal.TargetTime.SET(clockOrNull(clockOn(g.TargetOn, g.TargetTime))),
 		tbl.Goal.UpdatedAt.SET(TimestampzExp(NOW())),
 	).WHERE(tbl.Goal.ID.EQ(Int64(g.ID))).RETURNING(goalCols).QueryContext(ctx, s.db, &out)
 	return out, notFound(err)
@@ -85,16 +87,17 @@ func (s *Store) DeleteGoal(ctx context.Context, id int64) error {
 // --- profile suggestions
 
 type ProfileSuggestion struct {
-	ID          int64          `alias:"profile_suggestion.id" json:"id"`
-	SessionID   *int64         `alias:"profile_suggestion.session_id" json:"session_id"`
-	DocumentID  *int64         `alias:"profile_suggestion.document_id" json:"document_id"`
-	Kind        SuggestionKind `alias:"profile_suggestion.kind" json:"kind"` // about | timeline | identity | person
-	AboutText   string         `alias:"profile_suggestion.about_text" json:"about_text"`
-	OccurredOn  *Day           `alias:"profile_suggestion.occurred_on" json:"occurred_on"`
-	PeriodLabel string         `alias:"profile_suggestion.period_label" json:"period_label"`
-	Title       string         `alias:"profile_suggestion.title" json:"title"`
-	BodyMd      string         `alias:"profile_suggestion.body_md" json:"body_md"`
-	Category    string         `alias:"profile_suggestion.category" json:"category"`
+	ID           int64          `alias:"profile_suggestion.id" json:"id"`
+	SessionID    *int64         `alias:"profile_suggestion.session_id" json:"session_id"`
+	DocumentID   *int64         `alias:"profile_suggestion.document_id" json:"document_id"`
+	Kind         SuggestionKind `alias:"profile_suggestion.kind" json:"kind"` // about | timeline | identity | person
+	AboutText    string         `alias:"profile_suggestion.about_text" json:"about_text"`
+	OccurredOn   *Day           `alias:"profile_suggestion.occurred_on" json:"occurred_on"`
+	OccurredTime *Clock         `alias:"profile_suggestion.occurred_time" json:"occurred_time"` // refines OccurredOn
+	PeriodLabel  string         `alias:"profile_suggestion.period_label" json:"period_label"`
+	Title        string         `alias:"profile_suggestion.title" json:"title"`
+	BodyMd       string         `alias:"profile_suggestion.body_md" json:"body_md"`
+	Category     string         `alias:"profile_suggestion.category" json:"category"`
 	// Fields holds an identity or person suggestion's proposed values (Identity or PersonFields).
 	Fields   json.RawMessage `alias:"profile_suggestion.fields" json:"fields"`
 	PersonID *int64          `alias:"profile_suggestion.person_id" json:"person_id"` // nil: a new person
@@ -106,7 +109,7 @@ type ProfileSuggestion struct {
 }
 
 var suggestionCols = ColumnList{tbl.ProfileSuggestion.ID, tbl.ProfileSuggestion.SessionID, tbl.ProfileSuggestion.DocumentID, tbl.ProfileSuggestion.Kind,
-	tbl.ProfileSuggestion.AboutText, tbl.ProfileSuggestion.OccurredOn, tbl.ProfileSuggestion.PeriodLabel, tbl.ProfileSuggestion.Title,
+	tbl.ProfileSuggestion.AboutText, tbl.ProfileSuggestion.OccurredOn, tbl.ProfileSuggestion.OccurredTime, tbl.ProfileSuggestion.PeriodLabel, tbl.ProfileSuggestion.Title,
 	tbl.ProfileSuggestion.BodyMd, tbl.ProfileSuggestion.Category, tbl.ProfileSuggestion.Fields, tbl.ProfileSuggestion.PersonID, tbl.ProfileSuggestion.CommitmentID, tbl.ProfileSuggestion.Reason, tbl.ProfileSuggestion.Status, tbl.ProfileSuggestion.CreatedAt}
 
 func (s *Store) CreateSuggestion(ctx context.Context, p ProfileSuggestion) (ProfileSuggestion, error) {
@@ -116,8 +119,8 @@ func (s *Store) CreateSuggestion(ctx context.Context, p ProfileSuggestion) (Prof
 	if fields == "" {
 		fields = "{}"
 	}
-	err := t.INSERT(t.SessionID, t.DocumentID, t.Kind, t.AboutText, t.OccurredOn, t.PeriodLabel, t.Title, t.BodyMd, t.Category, t.Fields, t.PersonID, t.CommitmentID, t.Reason).
-		MODEL(model.ProfileSuggestion{SessionID: p.SessionID, DocumentID: p.DocumentID, Kind: string(p.Kind), AboutText: p.AboutText, OccurredOn: timePtr(p.OccurredOn),
+	err := t.INSERT(t.SessionID, t.DocumentID, t.Kind, t.AboutText, t.OccurredOn, t.OccurredTime, t.PeriodLabel, t.Title, t.BodyMd, t.Category, t.Fields, t.PersonID, t.CommitmentID, t.Reason).
+		MODEL(model.ProfileSuggestion{SessionID: p.SessionID, DocumentID: p.DocumentID, Kind: string(p.Kind), AboutText: p.AboutText, OccurredOn: timePtr(p.OccurredOn), OccurredTime: clockPtr(clockOn(p.OccurredOn, p.OccurredTime)),
 			PeriodLabel: p.PeriodLabel, Title: p.Title, BodyMd: p.BodyMd, Category: p.Category, Fields: fields, PersonID: p.PersonID, CommitmentID: p.CommitmentID, Reason: p.Reason}).
 		RETURNING(suggestionCols).QueryContext(ctx, s.db, &out)
 	return out, err
@@ -167,6 +170,7 @@ func (s *Store) ResolveSuggestion(ctx context.Context, p ProfileSuggestion) (Pro
 	err = t.UPDATE().SET(
 		t.AboutText.SET(String(p.AboutText)),
 		t.OccurredOn.SET(dateOrNull(p.OccurredOn)),
+		t.OccurredTime.SET(clockOrNull(clockOn(p.OccurredOn, p.OccurredTime))),
 		t.PeriodLabel.SET(String(p.PeriodLabel)),
 		t.Title.SET(String(p.Title)),
 		t.BodyMd.SET(String(p.BodyMd)),
@@ -211,8 +215,8 @@ func (s *Store) ResolveSuggestion(ctx context.Context, p ProfileSuggestion) (Pro
 				return ProfileSuggestion{}, err
 			}
 		case "timeline":
-			if _, err := tbl.TimelineEvent.INSERT(tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category).
-				MODEL(model.TimelineEvent{OccurredOn: timePtr(out.OccurredOn), PeriodLabel: out.PeriodLabel, Title: out.Title, BodyMd: out.BodyMd, Category: out.Category}).
+			if _, err := tbl.TimelineEvent.INSERT(tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.OccurredTime, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category).
+				MODEL(model.TimelineEvent{OccurredOn: timePtr(out.OccurredOn), OccurredTime: clockPtr(out.OccurredTime), PeriodLabel: out.PeriodLabel, Title: out.Title, BodyMd: out.BodyMd, Category: out.Category}).
 				ExecContext(ctx, tx); err != nil {
 				return ProfileSuggestion{}, err
 			}

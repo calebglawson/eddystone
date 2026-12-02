@@ -78,7 +78,7 @@ func TestMergeUsesSourcePages(t *testing.T) {
 	sess, _ := store.CreateSession(ctx)
 	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM session WHERE id = $1", sess.ID) })
 	a := "merge-a"
-	c, err := store.CreateCommitment(ctx, sess.ID, &a, "Try it", nil, nil)
+	c, err := store.CreateCommitment(ctx, sess.ID, &a, "Try it", nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,14 +17,15 @@ type goalTable struct {
 	postgres.Table
 
 	// Columns
-	ID        postgres.ColumnInteger
-	SessionID postgres.ColumnInteger
-	Title     postgres.ColumnString
-	WhyMd     postgres.ColumnString
-	Status    postgres.ColumnString
-	TargetOn  postgres.ColumnDate
-	CreatedAt postgres.ColumnTimestampz
-	UpdatedAt postgres.ColumnTimestampz
+	ID         postgres.ColumnInteger
+	SessionID  postgres.ColumnInteger
+	Title      postgres.ColumnString
+	WhyMd      postgres.ColumnString
+	Status     postgres.ColumnString
+	TargetOn   postgres.ColumnDate
+	CreatedAt  postgres.ColumnTimestampz
+	UpdatedAt  postgres.ColumnTimestampz
+	TargetTime postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -66,31 +67,33 @@ func newGoalTable(schemaName, tableName, alias string) *GoalTable {
 
 func newGoalTableImpl(schemaName, tableName, alias string) goalTable {
 	var (
-		IDColumn        = postgres.IntegerColumn("id")
-		SessionIDColumn = postgres.IntegerColumn("session_id")
-		TitleColumn     = postgres.StringColumn("title")
-		WhyMdColumn     = postgres.StringColumn("why_md")
-		StatusColumn    = postgres.StringColumn("status")
-		TargetOnColumn  = postgres.DateColumn("target_on")
-		CreatedAtColumn = postgres.TimestampzColumn("created_at")
-		UpdatedAtColumn = postgres.TimestampzColumn("updated_at")
-		allColumns      = postgres.ColumnList{IDColumn, SessionIDColumn, TitleColumn, WhyMdColumn, StatusColumn, TargetOnColumn, CreatedAtColumn, UpdatedAtColumn}
-		mutableColumns  = postgres.ColumnList{SessionIDColumn, TitleColumn, WhyMdColumn, StatusColumn, TargetOnColumn, CreatedAtColumn, UpdatedAtColumn}
-		defaultColumns  = postgres.ColumnList{IDColumn, WhyMdColumn, StatusColumn, CreatedAtColumn, UpdatedAtColumn}
+		IDColumn         = postgres.IntegerColumn("id")
+		SessionIDColumn  = postgres.IntegerColumn("session_id")
+		TitleColumn      = postgres.StringColumn("title")
+		WhyMdColumn      = postgres.StringColumn("why_md")
+		StatusColumn     = postgres.StringColumn("status")
+		TargetOnColumn   = postgres.DateColumn("target_on")
+		CreatedAtColumn  = postgres.TimestampzColumn("created_at")
+		UpdatedAtColumn  = postgres.TimestampzColumn("updated_at")
+		TargetTimeColumn = postgres.StringColumn("target_time")
+		allColumns       = postgres.ColumnList{IDColumn, SessionIDColumn, TitleColumn, WhyMdColumn, StatusColumn, TargetOnColumn, CreatedAtColumn, UpdatedAtColumn, TargetTimeColumn}
+		mutableColumns   = postgres.ColumnList{SessionIDColumn, TitleColumn, WhyMdColumn, StatusColumn, TargetOnColumn, CreatedAtColumn, UpdatedAtColumn, TargetTimeColumn}
+		defaultColumns   = postgres.ColumnList{IDColumn, WhyMdColumn, StatusColumn, CreatedAtColumn, UpdatedAtColumn}
 	)
 
 	return goalTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:        IDColumn,
-		SessionID: SessionIDColumn,
-		Title:     TitleColumn,
-		WhyMd:     WhyMdColumn,
-		Status:    StatusColumn,
-		TargetOn:  TargetOnColumn,
-		CreatedAt: CreatedAtColumn,
-		UpdatedAt: UpdatedAtColumn,
+		ID:         IDColumn,
+		SessionID:  SessionIDColumn,
+		Title:      TitleColumn,
+		WhyMd:      WhyMdColumn,
+		Status:     StatusColumn,
+		TargetOn:   TargetOnColumn,
+		CreatedAt:  CreatedAtColumn,
+		UpdatedAt:  UpdatedAtColumn,
+		TargetTime: TargetTimeColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

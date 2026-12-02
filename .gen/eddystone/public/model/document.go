@@ -26,4 +26,5 @@ type Document struct {
 	OtherLabel         *string
 	ConsentConfirmedAt *time.Time
 	Media              string
+	OccurredTime       *string
 }

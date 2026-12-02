@@ -12,12 +12,13 @@ import (
 )
 
 type Goal struct {
-	ID        int64 `sql:"primary_key"`
-	SessionID *int64
-	Title     string
-	WhyMd     string
-	Status    string
-	TargetOn  *time.Time
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID         int64 `sql:"primary_key"`
+	SessionID  *int64
+	Title      string
+	WhyMd      string
+	Status     string
+	TargetOn   *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	TargetTime *string
 }

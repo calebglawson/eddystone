@@ -33,9 +33,10 @@ func (s *Service) tools() []Tool {
 					"description": map[string]any{"type": "string", "description": "What to try, in the user's situation, in one or two sentences."},
 					"skill_slug":  map[string]any{"type": []string{"string", "null"}, "description": "Slug of the library skill this applies, or null."},
 					"due_on":      map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD to check back, or null."},
+					"due_time":    map[string]any{"type": []string{"string", "null"}, "description": "HH:MM (24-hour, their local time) only if they named a time of day; else null. Needs due_on."},
 					"goal_id":     map[string]any{"type": []string{"integer", "null"}, "description": "Id of the active goal this serves, from active_goals, or null."},
 				},
-				"required": []string{"description", "skill_slug", "due_on", "goal_id"},
+				"required": []string{"description", "skill_slug", "due_on", "due_time", "goal_id"},
 			},
 			Run: s.proposeCommitment,
 		},
@@ -45,11 +46,12 @@ func (s *Service) tools() []Tool {
 				"Only when they have said they want it, and not one already in active_goals. The user sees a card they can accept, edit or dismiss.",
 			Schema: map[string]any{
 				"properties": map[string]any{
-					"title":     map[string]any{"type": "string", "description": "The goal in a short phrase, in the user's words where possible."},
-					"why_md":    map[string]any{"type": "string", "description": "Why it matters to them, in one to three sentences, from what they said."},
-					"target_on": map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD if they named a time frame, else null."},
+					"title":       map[string]any{"type": "string", "description": "The goal in a short phrase, in the user's words where possible."},
+					"why_md":      map[string]any{"type": "string", "description": "Why it matters to them, in one to three sentences, from what they said."},
+					"target_on":   map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD if they named a time frame, else null."},
+					"target_time": map[string]any{"type": []string{"string", "null"}, "description": "HH:MM (24-hour, their local time) only if they named a time of day; else null. Needs target_on."},
 				},
-				"required": []string{"title", "why_md", "target_on"},
+				"required": []string{"title", "why_md", "target_on", "target_time"},
 			},
 			Run: s.proposeGoal,
 		},
@@ -61,16 +63,17 @@ func (s *Service) tools() []Tool {
 				"The user sees a card they can accept, edit or dismiss.",
 			Schema: map[string]any{
 				"properties": map[string]any{
-					"kind":         map[string]any{"type": "string", "enum": []string{"about", "timeline"}, "description": "about: a paragraph for About me. timeline: a dated life event."},
-					"about_text":   map[string]any{"type": "string", "description": "For about: the paragraph, written in first person as the user would. Empty for timeline."},
-					"occurred_on":  map[string]any{"type": []string{"string", "null"}, "description": "For timeline: YYYY-MM-DD if known (use the first of the month or year when only that is known), else null."},
-					"period_label": map[string]any{"type": "string", "description": "For timeline: a label like 'Summer 2014' or 'age 12' when there is no exact date; else empty."},
-					"title":        map[string]any{"type": "string", "description": "For timeline: a short title. Empty for about."},
-					"body_md":      map[string]any{"type": "string", "description": "For timeline: a sentence or two of detail. Empty for about."},
-					"category":     map[string]any{"type": "string", "description": "For timeline: one word such as family, relationships, work, health, loss, move, education. Empty for about."},
-					"reason":       map[string]any{"type": "string", "description": "One short sentence for the user on why this is worth keeping."},
+					"kind":          map[string]any{"type": "string", "enum": []string{"about", "timeline"}, "description": "about: a paragraph for About me. timeline: a dated life event."},
+					"about_text":    map[string]any{"type": "string", "description": "For about: the paragraph, written in first person as the user would. Empty for timeline."},
+					"occurred_on":   map[string]any{"type": []string{"string", "null"}, "description": "For timeline: YYYY-MM-DD if known (use the first of the month or year when only that is known), else null."},
+					"occurred_time": map[string]any{"type": []string{"string", "null"}, "description": "For timeline: HH:MM (24-hour) only if they said what time it happened; else null."},
+					"period_label":  map[string]any{"type": "string", "description": "For timeline: a label like 'Summer 2014' or 'age 12' when there is no exact date; else empty."},
+					"title":         map[string]any{"type": "string", "description": "For timeline: a short title. Empty for about."},
+					"body_md":       map[string]any{"type": "string", "description": "For timeline: a sentence or two of detail. Empty for about."},
+					"category":      map[string]any{"type": "string", "description": "For timeline: one word such as family, relationships, work, health, loss, move, education. Empty for about."},
+					"reason":        map[string]any{"type": "string", "description": "One short sentence for the user on why this is worth keeping."},
 				},
-				"required": []string{"kind", "about_text", "occurred_on", "period_label", "title", "body_md", "category", "reason"},
+				"required": []string{"kind", "about_text", "occurred_on", "occurred_time", "period_label", "title", "body_md", "category", "reason"},
 			},
 			Run: s.suggestProfileUpdate,
 		},
@@ -156,9 +159,10 @@ func (s *Service) tools() []Tool {
 					"helpfulness":   map[string]any{"type": []string{"integer", "null"}, "description": "1-5, only if the user gave a rating or clearly said how helpful it was; else null."},
 					"description":   map[string]any{"type": []string{"string", "null"}, "description": "New wording, only if they asked to change it; else null."},
 					"due_on":        map[string]any{"type": []string{"string", "null"}, "description": "New due date YYYY-MM-DD, only if they asked to move it; else null."},
+					"due_time":      map[string]any{"type": []string{"string", "null"}, "description": "With due_on: the new time HH:MM (24-hour, their local time) if they named one, else null for none."},
 					"reason":        map[string]any{"type": "string", "description": "One short sentence for the user."},
 				},
-				"required": []string{"commitment_id", "status", "outcome_md", "helpfulness", "description", "due_on", "reason"},
+				"required": []string{"commitment_id", "status", "outcome_md", "helpfulness", "description", "due_on", "due_time", "reason"},
 			},
 			Run: s.suggestCommitmentUpdate,
 		},
@@ -318,6 +322,7 @@ func (s *Service) proposeCommitment(ctx context.Context, sessionID int64, input 
 		Description string  `json:"description"`
 		SkillSlug   *string `json:"skill_slug"`
 		DueOn       *string `json:"due_on"`
+		DueTime     *string `json:"due_time"`
 		GoalID      *int64  `json:"goal_id"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
@@ -336,12 +341,16 @@ func (s *Service) proposeCommitment(ctx context.Context, sessionID int64, input 
 	if err != nil {
 		return "", err
 	}
+	dueTime, err := parseClock(in.DueTime, "due_time")
+	if err != nil {
+		return "", err
+	}
 	if in.GoalID != nil {
 		if _, err := s.store.Goal(ctx, *in.GoalID); err != nil {
 			return "", fmt.Errorf("unknown goal_id %d; use an id from active_goals or null", *in.GoalID)
 		}
 	}
-	c, err := s.store.CreateCommitment(ctx, sessionID, in.SkillSlug, in.Description, due, in.GoalID)
+	c, err := s.store.CreateCommitment(ctx, sessionID, in.SkillSlug, in.Description, due, dueTime, in.GoalID)
 	if err != nil {
 		return "", errors.New("could not save the commitment")
 	}
@@ -360,11 +369,23 @@ func parseDay(v *string, field string) (*database.Day, error) {
 	return &d, nil
 }
 
+func parseClock(v *string, field string) (*database.Clock, error) {
+	if v == nil || *v == "" {
+		return nil, nil
+	}
+	c, err := database.ParseClock(*v)
+	if err != nil {
+		return nil, fmt.Errorf("%s must be HH:MM (24-hour) or null", field)
+	}
+	return &c, nil
+}
+
 func (s *Service) proposeGoal(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
 	var in struct {
-		Title    string  `json:"title"`
-		WhyMd    string  `json:"why_md"`
-		TargetOn *string `json:"target_on"`
+		Title      string  `json:"title"`
+		WhyMd      string  `json:"why_md"`
+		TargetOn   *string `json:"target_on"`
+		TargetTime *string `json:"target_time"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
@@ -377,7 +398,11 @@ func (s *Service) proposeGoal(ctx context.Context, sessionID int64, input json.R
 	if err != nil {
 		return "", err
 	}
-	g, err := s.store.CreateGoal(ctx, database.Goal{SessionID: &sessionID, Title: in.Title, WhyMd: strings.TrimSpace(in.WhyMd), Status: "proposed", TargetOn: target})
+	targetTime, err := parseClock(in.TargetTime, "target_time")
+	if err != nil {
+		return "", err
+	}
+	g, err := s.store.CreateGoal(ctx, database.Goal{SessionID: &sessionID, Title: in.Title, WhyMd: strings.TrimSpace(in.WhyMd), Status: "proposed", TargetOn: target, TargetTime: targetTime})
 	if err != nil {
 		return "", errors.New("could not save the goal")
 	}
@@ -387,14 +412,15 @@ func (s *Service) proposeGoal(ctx context.Context, sessionID int64, input json.R
 
 func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
 	var in struct {
-		Kind        string  `json:"kind"`
-		AboutText   string  `json:"about_text"`
-		OccurredOn  *string `json:"occurred_on"`
-		PeriodLabel string  `json:"period_label"`
-		Title       string  `json:"title"`
-		BodyMd      string  `json:"body_md"`
-		Category    string  `json:"category"`
-		Reason      string  `json:"reason"`
+		Kind         string  `json:"kind"`
+		AboutText    string  `json:"about_text"`
+		OccurredOn   *string `json:"occurred_on"`
+		OccurredTime *string `json:"occurred_time"`
+		PeriodLabel  string  `json:"period_label"`
+		Title        string  `json:"title"`
+		BodyMd       string  `json:"body_md"`
+		Category     string  `json:"category"`
+		Reason       string  `json:"reason"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
@@ -409,6 +435,9 @@ func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, inp
 	case "timeline":
 		occurred, err := parseDay(in.OccurredOn, "occurred_on")
 		if err != nil {
+			return "", err
+		}
+		if p.OccurredTime, err = parseClock(in.OccurredTime, "occurred_time"); err != nil {
 			return "", err
 		}
 		p.OccurredOn, p.PeriodLabel, p.Title, p.BodyMd, p.Category = occurred, strings.TrimSpace(in.PeriodLabel), strings.TrimSpace(in.Title), strings.TrimSpace(in.BodyMd), strings.TrimSpace(in.Category)
@@ -637,6 +666,7 @@ func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, 
 		Helpfulness  *int16  `json:"helpfulness"`
 		Description  *string `json:"description"`
 		DueOn        *string `json:"due_on"`
+		DueTime      *string `json:"due_time"`
 		Reason       string  `json:"reason"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
@@ -653,6 +683,10 @@ func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, 
 	if err != nil {
 		return "", err
 	}
+	dueTime, err := parseClock(in.DueTime, "due_time")
+	if err != nil {
+		return "", err
+	}
 	blank := func(v *string) *string {
 		if v == nil || strings.TrimSpace(*v) == "" {
 			return nil
@@ -665,7 +699,7 @@ func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, 
 		st := database.CommitmentStatus(in.Status)
 		status = &st
 	}
-	ch := database.CommitmentChange{Status: status, OutcomeMd: blank(in.OutcomeMd), Helpfulness: in.Helpfulness, Description: blank(in.Description), DueOn: due}
+	ch := database.CommitmentChange{Status: status, OutcomeMd: blank(in.OutcomeMd), Helpfulness: in.Helpfulness, Description: blank(in.Description), DueOn: due, DueTime: dueTime}
 	if err := ch.Validate(); err != nil {
 		return "", err
 	}

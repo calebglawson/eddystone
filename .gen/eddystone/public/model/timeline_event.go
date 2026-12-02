@@ -12,11 +12,12 @@ import (
 )
 
 type TimelineEvent struct {
-	ID          int64 `sql:"primary_key"`
-	OccurredOn  *time.Time
-	PeriodLabel string
-	Title       string
-	BodyMd      string
-	Category    string
-	CreatedAt   time.Time
+	ID           int64 `sql:"primary_key"`
+	OccurredOn   *time.Time
+	PeriodLabel  string
+	Title        string
+	BodyMd       string
+	Category     string
+	CreatedAt    time.Time
+	OccurredTime *string
 }

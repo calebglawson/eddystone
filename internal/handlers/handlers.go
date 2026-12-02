@@ -218,18 +218,19 @@ func (h *Handler) listTimeline(c *gin.Context) {
 }
 
 type timelineInput struct {
-	OccurredOn  *database.Day `json:"occurred_on"`
-	PeriodLabel string        `json:"period_label"`
-	Title       string        `json:"title"`
-	BodyMd      string        `json:"body_md"`
-	Category    string        `json:"category"`
+	OccurredOn   *database.Day   `json:"occurred_on"`
+	OccurredTime *database.Clock `json:"occurred_time"`
+	PeriodLabel  string          `json:"period_label"`
+	Title        string          `json:"title"`
+	BodyMd       string          `json:"body_md"`
+	Category     string          `json:"category"`
 }
 
 func (in timelineInput) event(id int64) (database.TimelineEvent, error) {
 	if strings.TrimSpace(in.Title) == "" {
 		return database.TimelineEvent{}, errors.New("title is required")
 	}
-	return database.TimelineEvent{ID: id, OccurredOn: in.OccurredOn, PeriodLabel: in.PeriodLabel, Title: in.Title, BodyMd: in.BodyMd, Category: in.Category}, nil
+	return database.TimelineEvent{ID: id, OccurredOn: in.OccurredOn, OccurredTime: in.OccurredTime, PeriodLabel: in.PeriodLabel, Title: in.Title, BodyMd: in.BodyMd, Category: in.Category}, nil
 }
 
 func (h *Handler) createTimeline(c *gin.Context) {
@@ -787,10 +788,11 @@ var commitmentTransitions = map[database.CommitmentStatus][]database.CommitmentS
 // createCommitment adds one the user typed in; it starts active.
 func (h *Handler) createCommitment(c *gin.Context) {
 	var in struct {
-		Description string        `json:"description"`
-		DueOn       *database.Day `json:"due_on"`
-		GoalID      *int64        `json:"goal_id"`
-		SkillSlug   *string       `json:"skill_slug"`
+		Description string          `json:"description"`
+		DueOn       *database.Day   `json:"due_on"`
+		DueTime     *database.Clock `json:"due_time"`
+		GoalID      *int64          `json:"goal_id"`
+		SkillSlug   *string         `json:"skill_slug"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		badRequest(c, err.Error())
@@ -816,7 +818,7 @@ func (h *Handler) createCommitment(c *gin.Context) {
 			return
 		}
 	}
-	out, err := h.Store.AddCommitment(c, in.SkillSlug, desc, in.DueOn, in.GoalID)
+	out, err := h.Store.AddCommitment(c, in.SkillSlug, desc, in.DueOn, in.DueTime, in.GoalID)
 	if err != nil {
 		fail(c, err)
 		return
@@ -847,6 +849,7 @@ func (h *Handler) patchCommitment(c *gin.Context) {
 	var in struct {
 		Description *string                    `json:"description"`
 		DueOn       Optional[database.Day]     `json:"due_on"`
+		DueTime     Optional[database.Clock]   `json:"due_time"`
 		Status      *database.CommitmentStatus `json:"status"`
 		OutcomeMd   Optional[string]           `json:"outcome_md"`
 		Helpfulness Optional[int16]            `json:"helpfulness"`
@@ -869,6 +872,7 @@ func (h *Handler) patchCommitment(c *gin.Context) {
 		cur.Description = *in.Description
 	}
 	in.DueOn.apply(&cur.DueOn)
+	in.DueTime.apply(&cur.DueTime)
 	if in.GoalID.Value != nil {
 		if _, err := h.Store.Goal(c, *in.GoalID.Value); err != nil {
 			badRequest(c, "unknown goal")

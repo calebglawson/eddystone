@@ -12,15 +12,17 @@ import (
 )
 
 type Commitment struct {
-	ID           int64 `sql:"primary_key"`
-	SessionID    *int64
-	SkillSlug    *string
-	Description  string
-	DueOn        *time.Time
-	Status       string
-	OutcomeMd    *string
-	Helpfulness  *int16
-	FollowedUpAt *time.Time
-	CreatedAt    time.Time
-	GoalID       *int64
+	ID            int64 `sql:"primary_key"`
+	SessionID     *int64
+	SkillSlug     *string
+	Description   string
+	DueOn         *time.Time
+	Status        string
+	OutcomeMd     *string
+	Helpfulness   *int16
+	FollowedUpAt  *time.Time
+	CreatedAt     time.Time
+	GoalID        *int64
+	DueTime       *string
+	DueRemindedAt *time.Time
 }

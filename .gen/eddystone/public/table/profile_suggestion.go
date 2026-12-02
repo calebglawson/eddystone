@@ -33,6 +33,7 @@ type profileSuggestionTable struct {
 	PersonID     postgres.ColumnInteger
 	Fields       postgres.ColumnString
 	CommitmentID postgres.ColumnInteger
+	OccurredTime postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -90,8 +91,9 @@ func newProfileSuggestionTableImpl(schemaName, tableName, alias string) profileS
 		PersonIDColumn     = postgres.IntegerColumn("person_id")
 		FieldsColumn       = postgres.StringColumn("fields")
 		CommitmentIDColumn = postgres.IntegerColumn("commitment_id")
-		allColumns         = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, PersonIDColumn, FieldsColumn, CommitmentIDColumn}
-		mutableColumns     = postgres.ColumnList{SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, PersonIDColumn, FieldsColumn, CommitmentIDColumn}
+		OccurredTimeColumn = postgres.StringColumn("occurred_time")
+		allColumns         = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, PersonIDColumn, FieldsColumn, CommitmentIDColumn, OccurredTimeColumn}
+		mutableColumns     = postgres.ColumnList{SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, PersonIDColumn, FieldsColumn, CommitmentIDColumn, OccurredTimeColumn}
 		defaultColumns     = postgres.ColumnList{IDColumn, AboutTextColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, FieldsColumn}
 	)
 
@@ -115,6 +117,7 @@ func newProfileSuggestionTableImpl(schemaName, tableName, alias string) profileS
 		PersonID:     PersonIDColumn,
 		Fields:       FieldsColumn,
 		CommitmentID: CommitmentIDColumn,
+		OccurredTime: OccurredTimeColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

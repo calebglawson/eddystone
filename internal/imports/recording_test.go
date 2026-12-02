@@ -12,7 +12,7 @@ import (
 func TestRecordingFinishAndDigest(t *testing.T) {
 	ctx := context.Background()
 	_, store := testDB(t)
-	doc, err := store.CreateRecording(ctx, "Therapy session", nil, "Dana")
+	doc, err := store.CreateRecording(ctx, "Therapy session", nil, nil, "Dana")
 	if err != nil {
 		t.Fatal(err)
 	}

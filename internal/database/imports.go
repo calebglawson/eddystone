@@ -14,16 +14,17 @@ import (
 )
 
 type Document struct {
-	ID         int64          `alias:"document.id" json:"id"`
-	Kind       DocumentKind   `alias:"document.kind" json:"kind"`
-	Title      string         `alias:"document.title" json:"title"`
-	OccurredOn *Day           `alias:"document.occurred_on" json:"occurred_on"`
-	Filename   string         `alias:"document.filename" json:"filename"`
-	SelfLabel  *string        `alias:"document.self_label" json:"self_label"`
-	Status     DocumentStatus `alias:"document.status" json:"status"`
-	Error      *string        `alias:"document.error" json:"error"`
-	Digest     *Digest        `alias:"document.digest" json:"digest"`
-	OtherLabel *string        `alias:"document.other_label" json:"other_label"`
+	ID           int64          `alias:"document.id" json:"id"`
+	Kind         DocumentKind   `alias:"document.kind" json:"kind"`
+	Title        string         `alias:"document.title" json:"title"`
+	OccurredOn   *Day           `alias:"document.occurred_on" json:"occurred_on"`
+	OccurredTime *Clock         `alias:"document.occurred_time" json:"occurred_time"` // refines OccurredOn
+	Filename     string         `alias:"document.filename" json:"filename"`
+	SelfLabel    *string        `alias:"document.self_label" json:"self_label"`
+	Status       DocumentStatus `alias:"document.status" json:"status"`
+	Error        *string        `alias:"document.error" json:"error"`
+	Digest       *Digest        `alias:"document.digest" json:"digest"`
+	OtherLabel   *string        `alias:"document.other_label" json:"other_label"`
 	// ConsentConfirmedAt is when the user confirmed everyone agreed to be recorded (transcripts),
 	// or that they took part (conversations).
 	ConsentConfirmedAt *time.Time `alias:"document.consent_confirmed_at" json:"consent_confirmed_at"`
@@ -32,7 +33,7 @@ type Document struct {
 	UntranscribedAudio int `alias:"document.untranscribed_audio" json:"untranscribed_audio"`
 }
 
-var documentCols = ColumnList{tbl.Document.ID, tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.Filename,
+var documentCols = ColumnList{tbl.Document.ID, tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.OccurredTime, tbl.Document.Filename,
 	tbl.Document.SelfLabel, tbl.Document.Status, tbl.Document.Error, tbl.Document.Digest, tbl.Document.OtherLabel, tbl.Document.ConsentConfirmedAt, tbl.Document.CreatedAt}
 
 // documentView adds what's derived from the document's media to its columns.
@@ -40,20 +41,21 @@ var documentView = ProjectionList{documentCols,
 	RawInt(`(SELECT count(*) FROM jsonb_each(document.media) m WHERE m.value->>'kind' = 'audio' AND m.value->>'text' = '')`).AS("document.untranscribed_audio")}
 
 type NewDocument struct {
-	Kind       string
-	Title      string
-	OccurredOn *Day
-	Filename   string
-	Content    string
-	SelfLabel  *string
+	Kind         string
+	Title        string
+	OccurredOn   *Day
+	OccurredTime *Clock
+	Filename     string
+	Content      string
+	SelfLabel    *string
 	// ConsentConfirmed records that everyone in a transcript agreed to be recorded.
 	ConsentConfirmed bool
 }
 
 func (s *Store) CreateDocument(ctx context.Context, d NewDocument) (Document, error) {
 	var out Document
-	err := tbl.Document.INSERT(tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.Filename, tbl.Document.Content, tbl.Document.SelfLabel, tbl.Document.ConsentConfirmedAt).
-		VALUES(d.Kind, d.Title, dateOrNull(d.OccurredOn), d.Filename, d.Content, stringOrNull(d.SelfLabel), consentAt(d.ConsentConfirmed)).
+	err := tbl.Document.INSERT(tbl.Document.Kind, tbl.Document.Title, tbl.Document.OccurredOn, tbl.Document.OccurredTime, tbl.Document.Filename, tbl.Document.Content, tbl.Document.SelfLabel, tbl.Document.ConsentConfirmedAt).
+		VALUES(d.Kind, d.Title, dateOrNull(d.OccurredOn), clockOrNull(clockOn(d.OccurredOn, d.OccurredTime)), d.Filename, d.Content, stringOrNull(d.SelfLabel), consentAt(d.ConsentConfirmed)).
 		RETURNING(documentCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
