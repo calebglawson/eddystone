@@ -25,6 +25,7 @@ type preferenceTable struct {
 	ReadAloud            postgres.ColumnBool
 	Voice                postgres.ColumnString
 	Headphones           postgres.ColumnBool
+	TimeZone             postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -74,9 +75,10 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		ReadAloudColumn            = postgres.BoolColumn("read_aloud")
 		VoiceColumn                = postgres.StringColumn("voice")
 		HeadphonesColumn           = postgres.BoolColumn("headphones")
-		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn}
-		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn}
-		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn}
+		TimeZoneColumn             = postgres.StringColumn("time_zone")
+		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn}
+		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn}
+		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn}
 	)
 
 	return preferenceTable{
@@ -91,6 +93,7 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		ReadAloud:            ReadAloudColumn,
 		Voice:                VoiceColumn,
 		Headphones:           HeadphonesColumn,
+		TimeZone:             TimeZoneColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

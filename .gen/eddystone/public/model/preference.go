@@ -20,4 +20,5 @@ type Preference struct {
 	ReadAloud            bool
 	Voice                string
 	Headphones           bool
+	TimeZone             string
 }

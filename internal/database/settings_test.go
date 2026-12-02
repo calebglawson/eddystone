@@ -30,3 +30,34 @@ func TestUpdateSettings(t *testing.T) {
 		t.Error("the database accepted an unknown theme")
 	}
 }
+
+// Dates follow the user's zone: an evening session in Denver on Nov 30 is Dec 1 in UTC but counts in November.
+func TestUserTimeZone(t *testing.T) {
+	ctx := context.Background()
+	db, store := testStore(t)
+	denver := "America/Denver"
+	if _, err := store.UpdateSettings(ctx, SettingsUpdate{TimeZone: &denver}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(`UPDATE preference SET time_zone = '' WHERE id = 1`) })
+	if loc := store.Location(ctx); loc.String() != denver {
+		t.Errorf("location = %s", loc)
+	}
+	sess, _ := store.CreateSession(ctx)
+	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM session WHERE id = $1", sess.ID) })
+	if err := store.EndSession(ctx, sess.ID, "t", Note{SummaryMd: "s", Themes: []string{"zz evening theme"}, Feelings: Feelings{}, SkillsDiscussed: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE session SET started_at = '2026-11-30 20:00:00-07' WHERE id = $1`, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	themes, err := store.ThemeCounts(ctx, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, th := range themes {
+		if th.Theme == "zz evening theme" && th.ByMonth["2026-11"] != 1 {
+			t.Errorf("evening session bucketed as %v", th.ByMonth)
+		}
+	}
+}

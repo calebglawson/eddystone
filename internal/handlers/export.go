@@ -57,7 +57,8 @@ type export struct {
 
 func (h *Handler) gatherExport(ctx context.Context) (export, error) {
 	s := h.Store
-	e := export{ExportedAt: time.Now()}
+	loc := s.Location(ctx) // file names and headings use the user's dates
+	e := export{ExportedAt: time.Now().In(loc)}
 	var err error
 	if e.Profile, err = s.Profile(ctx); err != nil {
 		return e, err
@@ -110,6 +111,7 @@ func (h *Handler) gatherExport(ctx context.Context) (export, error) {
 		if err != nil {
 			return e, err
 		}
+		sess.StartedAt = sess.StartedAt.In(loc)
 		es := exportSession{Session: sess, Note: note, Messages: []exportMessage{}}
 		// Text only: stored blocks also hold thinking and tool calls.
 		for _, m := range msgs {

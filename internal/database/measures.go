@@ -144,10 +144,10 @@ type ThemeCount struct {
 func (s *Store) ThemeCounts(ctx context.Context, limit int) ([]ThemeCount, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		WITH raw AS (
-			SELECT lower(trim(theme)) AS theme, to_char(s.started_at, 'YYYY-MM') AS month
+			SELECT lower(trim(theme)) AS theme, to_char(s.started_at AT TIME ZONE `+userTZ+`, 'YYYY-MM') AS month
 			FROM session_note n JOIN session s ON s.id = n.session_id, unnest(n.themes) AS theme
 			UNION ALL
-			SELECT lower(trim(theme)), to_char(COALESCE(d.occurred_on::timestamptz, d.created_at), 'YYYY-MM')
+			SELECT lower(trim(theme)), COALESCE(to_char(d.occurred_on, 'YYYY-MM'), to_char(d.created_at AT TIME ZONE `+userTZ+`, 'YYYY-MM'))
 			FROM document d, jsonb_array_elements_text(d.digest->'themes') AS theme
 			WHERE d.status = 'digested'
 		), t AS (

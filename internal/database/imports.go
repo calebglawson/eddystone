@@ -262,11 +262,11 @@ func (s *Store) SearchHistory(ctx context.Context, query string, src SearchSourc
 			FROM document_chunk c JOIN document d ON d.id = c.document_id, q
 			WHERE c.tsv @@ q.q AND ((d.kind = 'transcript' AND $2) OR (d.kind = 'personal_note' AND $3) OR (d.kind = 'conversation' AND $7))
 			UNION ALL
-			SELECT 'session', s.id, s.title, s.started_at::date, NULL, NULL, n.summary_md, ts_rank(n.tsv, q.q)
+			SELECT 'session', s.id, s.title, (s.started_at AT TIME ZONE `+userTZ+`)::date, NULL, NULL, n.summary_md, ts_rank(n.tsv, q.q)
 			FROM session_note n JOIN session s ON s.id = n.session_id, q
 			WHERE $4 AND n.tsv @@ q.q AND s.id <> $5
 			UNION ALL
-			SELECT 'session', s.id, s.title, m.created_at::date, 'You', NULL, m.text, ts_rank(m.tsv, q.q)
+			SELECT 'session', s.id, s.title, (m.created_at AT TIME ZONE `+userTZ+`)::date, 'You', NULL, m.text, ts_rank(m.tsv, q.q)
 			FROM message m JOIN session s ON s.id = m.session_id, q
 			WHERE $4 AND m.role = 'user' AND m.tsv @@ q.q AND s.id <> $5
 		) hits ORDER BY rank DESC LIMIT $6`,

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+	_ "time/tzdata" // time zone names load even where the system has no zoneinfo (containers)
 
 	"eddystone/internal/assistant"
 	"eddystone/internal/authoring"

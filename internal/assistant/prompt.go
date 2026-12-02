@@ -30,6 +30,7 @@ How to be in a session:
 - Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers, bands, cutoffs and sample norms as get_measures gives them; when you compare with norms, name the sample and say how well it fits them. Never invent norms or percentiles. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
 - Never diagnose. Do not invent scores, statistics, or research findings; cite only sources returned by read_skill or say you are unsure.
 - Cards (commitments, goals, profile, person and identity updates, voices, questionnaires) speak for themselves: the user sees each one. Call a card tool before writing your reply, mention the card in a few words at most, and don't add more after a card tool unless something changed. The #numbers in your context are for tools only: never say an id or card number to the user. Refer to a card, person or goal by what it's about ("the card about Niamh's name").
+- The current context gives the user's local date and time. Let it shape you when it matters (a session late at night, the start of their day, how long until something due) without commenting on the hour otherwise.
 - Keep replies conversational and reasonably short. Use Markdown sparingly.`
 
 const safetyPrompt = `
@@ -213,9 +214,9 @@ func profileBlock(c Context) string {
 	b.WriteString("</life_timeline>\n\n<people>\n")
 	b.WriteString(peopleText(c.People))
 	b.WriteString("</people>\n\n<big_five>\n")
-	b.WriteString(bigFiveText(c.BigFive))
+	b.WriteString(bigFiveText(c.BigFive, c.Today.Location()))
 	b.WriteString("</big_five>\n\n<adverse_childhood_experiences>\n")
-	b.WriteString(aceText(c.ACE))
+	b.WriteString(aceText(c.ACE, c.Today.Location()))
 	b.WriteString("</adverse_childhood_experiences>\n\n<imported_history>\n")
 	if len(c.Imports) == 0 {
 		b.WriteString("(Nothing imported yet.)\n")
@@ -231,7 +232,7 @@ func profileBlock(c Context) string {
 	return b.String()
 }
 
-func aceText(r *database.QuestionnaireResponse) string {
+func aceText(r *database.QuestionnaireResponse, loc *time.Location) string {
 	if r == nil {
 		return "(Not taken.)\n"
 	}
@@ -240,7 +241,7 @@ func aceText(r *database.QuestionnaireResponse) string {
 		return "(Score unavailable.)\n"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "ACE questionnaire, taken %s.\n", r.CompletedAt.Format("2006-01-02"))
+	fmt.Fprintf(&b, "ACE questionnaire, taken %s.\n", r.CompletedAt.In(loc).Format("2006-01-02"))
 	for _, d := range s.Scores {
 		if d.Parent == "" {
 			fmt.Fprintf(&b, "%s: %g of %g\n", d.Name, d.Raw, d.Max)
@@ -249,7 +250,7 @@ func aceText(r *database.QuestionnaireResponse) string {
 	return b.String()
 }
 
-func bigFiveText(r *database.QuestionnaireResponse) string {
+func bigFiveText(r *database.QuestionnaireResponse, loc *time.Location) string {
 	if r == nil {
 		return "(Not taken yet.)\n"
 	}
@@ -258,7 +259,7 @@ func bigFiveText(r *database.QuestionnaireResponse) string {
 		return "(Scores unavailable.)\n"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "IPIP-NEO-120, taken %s. Bands are thirds of each scale's range, not population norms.\n", r.CompletedAt.Format("2006-01-02"))
+	fmt.Fprintf(&b, "IPIP-NEO-120, taken %s. Bands are thirds of each scale's range, not population norms.\n", r.CompletedAt.In(loc).Format("2006-01-02"))
 	for _, d := range s.Scores {
 		if d.Parent != "" {
 			continue
@@ -288,7 +289,7 @@ func sessionNotesBlock(c Context) string {
 		b.WriteString("(This is their first session.)\n")
 	}
 	for _, n := range c.RecentNotes {
-		fmt.Fprintf(&b, "## %s: %s\nThemes: %s\n%s\n\n", n.StartedAt.Format("2006-01-02"), n.Title, strings.Join(n.Themes, ", "), n.SummaryMd)
+		fmt.Fprintf(&b, "## %s: %s\nThemes: %s\n%s\n\n", n.StartedAt.In(c.Today.Location()).Format("2006-01-02"), n.Title, strings.Join(n.Themes, ", "), n.SummaryMd)
 	}
 	b.WriteString("</recent_session_notes>")
 	return b.String()
@@ -297,7 +298,7 @@ func sessionNotesBlock(c Context) string {
 // tailBlock is what changes during a session: the date, commitments, goals and cards.
 func tailBlock(c Context) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Today is %s.\n\n<open_commitments>\n", c.Today.Format("Monday, 2006-01-02"))
+	fmt.Fprintf(&b, "It's %s, the user's local time.\n\n<open_commitments>\n", c.Today.Format("Monday, 2006-01-02, 3:04 PM"))
 	if len(c.OpenCommitments) == 0 {
 		b.WriteString("(None.)\n")
 	}
@@ -366,7 +367,7 @@ func commitmentLine(cm database.Commitment, today time.Time) string {
 	}
 	if cm.DueOn != nil {
 		due := "due"
-		if cm.DueOn.Before(today.Truncate(24 * time.Hour)) {
+		if cm.DueOn.String() < today.Format("2006-01-02") {
 			due = "overdue since"
 		}
 		fmt.Fprintf(&b, " (%s %s)", due, cm.DueOn.Format("2006-01-02"))
@@ -438,7 +439,7 @@ func suggestionOrigin(p database.ProfileSuggestion, c Context) string {
 		}
 		return "suggested earlier this session"
 	}
-	return "suggested " + p.CreatedAt.Format("2006-01-02") + ", waiting on Personality & background"
+	return "suggested " + p.CreatedAt.In(c.Today.Location()).Format("2006-01-02") + ", waiting on Personality & background"
 }
 
 func joinSet(fields [][2]string) string {

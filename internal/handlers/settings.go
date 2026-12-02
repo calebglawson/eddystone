@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -45,6 +46,16 @@ func validSettings(u database.SettingsUpdate) string {
 		return "voice_mode must be type or talk"
 	case u.Voice != nil && len(*u.Voice) > 200:
 		return "voice name is too long"
+	case u.TimeZone != nil && !validZone(*u.TimeZone):
+		return "time_zone must be an IANA time zone name"
 	}
 	return ""
+}
+
+func validZone(name string) bool {
+	if name == "" || name == "Local" || len(name) > 64 {
+		return false
+	}
+	_, err := time.LoadLocation(name)
+	return err == nil
 }

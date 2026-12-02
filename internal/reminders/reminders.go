@@ -126,7 +126,7 @@ func (r *Daily) Due(ctx context.Context, now time.Time) (Digest, error) {
 
 // SendNow sends today's digest if anything is due, and reports whether it sent.
 func (r *Daily) SendNow(ctx context.Context) (bool, error) {
-	d, err := r.Due(ctx, time.Now())
+	d, err := r.Due(ctx, time.Now().In(r.Store.Location(ctx)))
 	if err != nil || d.Empty() {
 		return false, err
 	}
@@ -138,10 +138,10 @@ func (r *Daily) SendNow(ctx context.Context) (bool, error) {
 	return true, r.Ntfy.Send(ctx, "Eddystone", body, click)
 }
 
-// Run sends the digest every day at At until ctx ends.
+// Run sends the digest every day at At, in the user's time zone, until ctx ends.
 func (r *Daily) Run(ctx context.Context) {
 	for {
-		wait := time.Until(Next(time.Now(), r.At))
+		wait := time.Until(Next(time.Now().In(r.Store.Location(ctx)), r.At))
 		select {
 		case <-ctx.Done():
 			return

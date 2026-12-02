@@ -13,6 +13,9 @@ func TestValidSettings(t *testing.T) {
 		`{"voice":"af_heart","read_aloud":false}`:                true,
 		`{"theme":"purple"}`:                                     false,
 		`{"voice_mode":"shout"}`:                                 false,
+		`{"time_zone":"America/Denver"}`:                         true,
+		`{"time_zone":"Mars/Olympus"}`:                           false,
+		`{"time_zone":"Local"}`:                                  false,
 	} {
 		var u database.SettingsUpdate
 		if err := json.Unmarshal([]byte(body), &u); err != nil {

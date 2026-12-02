@@ -83,7 +83,7 @@ func (s *Service) BackfillMemory(ctx context.Context) error {
 	var b strings.Builder
 	b.WriteString("[Building client memory] These are all their session notes, oldest first:\n<all_session_notes>\n")
 	for _, n := range notes {
-		fmt.Fprintf(&b, "## %s: %s\n%s\n\n", n.StartedAt.Format("2006-01-02"), n.Title, n.SummaryMd)
+		fmt.Fprintf(&b, "## %s: %s\n%s\n\n", n.StartedAt.In(s.store.Location(ctx)).Format("2006-01-02"), n.Title, n.SummaryMd)
 	}
 	b.WriteString("</all_session_notes>\n\nBuild client_memory from scratch from these notes, replacing whatever it holds now, weighting recent sessions when things have changed. ")
 	b.WriteString(memoryRules())

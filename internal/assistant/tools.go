@@ -284,7 +284,7 @@ func (s *Service) getMeasures(ctx context.Context, _ int64, input json.RawMessag
 			if i == 1 {
 				label = "previous"
 			}
-			fmt.Fprintf(&b, "  %s (%s):", label, r.CompletedAt.Format("2006-01-02"))
+			fmt.Fprintf(&b, "  %s (%s):", label, r.CompletedAt.In(s.store.Location(ctx)).Format("2006-01-02"))
 			for _, sc := range res.Scores {
 				if sc.Parent != "" {
 					continue

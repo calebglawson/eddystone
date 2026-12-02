@@ -88,7 +88,7 @@ func (s *Service) Explain(ctx context.Context, d *instruments.Definition, respon
 		if i == idx {
 			marker = " (the result to explain)"
 		}
-		fmt.Fprintf(&b, "%s%s:", r.CompletedAt.Format("2006-01-02"), marker)
+		fmt.Fprintf(&b, "%s%s:", r.CompletedAt.In(s.store.Location(ctx)).Format("2006-01-02"), marker)
 		for _, sc := range res.Scores {
 			fmt.Fprintf(&b, " %s %g (%g-%g", sc.Name, sc.Raw, sc.Min, sc.Max)
 			if sc.Band != "" {

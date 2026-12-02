@@ -155,7 +155,7 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if err := s.debriefContext(ctx, &c, sess); err != nil {
 		return Request{}, err
 	}
-	c.Today = s.now()
+	c.Today = s.now().In(s.store.Location(ctx))
 
 	msgs, err := s.store.Messages(ctx, sessionID)
 	if err != nil {

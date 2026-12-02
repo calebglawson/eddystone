@@ -197,6 +197,23 @@ func TestBuildSystemOrder(t *testing.T) {
 	}
 }
 
+// The tail gives Eddy the user's local date and time, which can differ from the server's UTC date.
+func TestBuildSystemLocalTime(t *testing.T) {
+	denver, err := time.LoadLocation("America/Denver")
+	if err != nil {
+		t.Fatal(err)
+	}
+	due := database.NewDay(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	blocks := BuildSystem("", Context{
+		OpenCommitments: []database.Commitment{{Description: "Take a walk", DueOn: &due}},
+		Today:           time.Date(2026, 12, 2, 3, 40, 0, 0, time.UTC).In(denver),
+	}, "")
+	tail := blocks[len(blocks)-1].Text
+	if !strings.Contains(tail, "It's Tuesday, 2026-12-01, 8:40 PM, the user's local time.") || strings.Contains(tail, "overdue") {
+		t.Errorf("tail = %s", tail)
+	}
+}
+
 func TestClaudeParamsReplayHistory(t *testing.T) {
 	c := NewClaude("test", "claude-opus-5-5", nil)
 	thinking := `{"type":"thinking","thinking":"","signature":"sig123"}`
