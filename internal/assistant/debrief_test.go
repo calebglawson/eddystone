@@ -62,7 +62,7 @@ func TestDebriefOfferAndStart(t *testing.T) {
 	if !strings.Contains(lastBlock(model.reqs[0]), fmt.Sprintf("<offered_debrief>This session opened with an offer to talk through #%d therapy session", doc.ID)) {
 		t.Fatalf("greeting context:\n%s", lastBlock(model.reqs[0]))
 	}
-	if err := svc.Send(ctx, sess.ID, "yes please", false, func(Event) {}); err != nil {
+	if err := svc.Send(ctx, sess.ID, "yes please", nil, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	after := model.reqs[2]
@@ -127,7 +127,7 @@ func TestDebriefOfferDeclines(t *testing.T) {
 	if !strings.Contains(lastBlock(model.reqs[len(model.reqs)-1]), "<debrief_offers>") {
 		t.Fatal("not asked after three declines")
 	}
-	if err := svc.Send(ctx, sess.ID, "no more offers please", false, func(Event) {}); err != nil {
+	if err := svc.Send(ctx, sess.ID, "no more offers please", nil, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	if p, _ := store.Preferences(ctx); p.DebriefOffers {
@@ -156,7 +156,7 @@ func TestDebriefTooLong(t *testing.T) {
 	svc := NewService(store, testLibrary(t), testInstruments(t), model)
 	svc.Debriefs = fakeDebriefs{doc.ID: {Reason: "it's too long to read in full"}}
 	sess, _ := store.CreateSession(ctx)
-	if err := svc.Send(ctx, sess.ID, "let's go over the marathon session", false, func(Event) {}); err != nil {
+	if err := svc.Send(ctx, sess.ID, "let's go over the marathon session", nil, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)

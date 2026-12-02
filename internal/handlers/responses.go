@@ -35,6 +35,15 @@ type SessionDetail struct {
 	Context     *assistant.ContextUse `json:"context"`
 	NotePending bool                  `json:"note_pending"`
 	NoteError   string                `json:"note_error"`
+	// Attachments lists the notes attached to user messages, by message id.
+	Attachments map[int64][]Attachment `json:"attachments"`
+}
+
+// Attachment is a note attached to a message. A deleted note is left out.
+type Attachment struct {
+	DocumentID int64  `json:"document_id"`
+	Title      string `json:"title"`
+	HasImage   bool   `json:"has_image"`
 }
 
 type DebriefRef struct {
@@ -48,11 +57,11 @@ type DiscardResult struct {
 }
 
 type Patterns struct {
-	Skills   []database.SkillHelpfulness `json:"skills"`
+	Skills []database.SkillHelpfulness `json:"skills"`
 	// SkillUse is how often the assistant read each skill, apart from how helpful the user found it.
-	SkillUse database.SkillUse `json:"skill_use"`
-	Themes   []database.ThemeCount       `json:"themes"`
-	Feelings []database.FeelingPoint     `json:"feelings"`
+	SkillUse database.SkillUse       `json:"skill_use"`
+	Themes   []database.ThemeCount   `json:"themes"`
+	Feelings []database.FeelingPoint `json:"feelings"`
 }
 
 type Explanation struct {

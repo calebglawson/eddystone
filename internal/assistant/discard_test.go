@@ -27,7 +27,7 @@ func TestDiscardReply(t *testing.T) {
 	svc := NewService(store, testLibrary(t), testInstruments(t), model)
 	noop := func(Event) {}
 
-	if err := svc.Send(ctx, sess.ID, "one", false, noop); err != nil {
+	if err := svc.Send(ctx, sess.ID, "one", nil, false, noop); err != nil {
 		t.Fatal(err)
 	}
 	cs, _ := store.Commitments(ctx, sess.ID)
@@ -35,7 +35,7 @@ func TestDiscardReply(t *testing.T) {
 	if _, err := store.UpdateCommitment(ctx, cs[0]); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Send(ctx, sess.ID, "two", false, noop); err != nil {
+	if err := svc.Send(ctx, sess.ID, "two", nil, false, noop); err != nil {
 		t.Fatal(err)
 	}
 
@@ -51,7 +51,7 @@ func TestDiscardReply(t *testing.T) {
 		t.Fatalf("commitments after discard = %+v", cs)
 	}
 
-	if err := svc.Send(ctx, sess.ID, "three", false, noop); err != nil {
+	if err := svc.Send(ctx, sess.ID, "three", nil, false, noop); err != nil {
 		t.Fatal(err)
 	}
 	last := model.reqs[len(model.reqs)-1].Turns

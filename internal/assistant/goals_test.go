@@ -31,7 +31,7 @@ func TestGoalAndSuggestionTools(t *testing.T) {
 	}}
 	svc := NewService(store, testLibrary(t), testInstruments(t), model)
 	var events []Event
-	if err := svc.Send(ctx, sess.ID, "I want to stop saying yes to everything", false, func(e Event) { events = append(events, e) }); err != nil {
+	if err := svc.Send(ctx, sess.ID, "I want to stop saying yes to everything", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
 	types := []string{}

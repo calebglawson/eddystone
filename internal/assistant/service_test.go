@@ -95,7 +95,7 @@ func TestSessionFlow(t *testing.T) {
 	svc := NewService(store, testLibrary(t), testInstruments(t), model)
 
 	var events []Event
-	if err := svc.Send(ctx, sess.ID, "I snapped at my partner", false, func(e Event) { events = append(events, e) }); err != nil {
+	if err := svc.Send(ctx, sess.ID, "I snapped at my partner", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
 
@@ -143,7 +143,7 @@ func TestSessionFlow(t *testing.T) {
 	if ended.EndedAt == nil || ended.Title != "Snapping at partner" {
 		t.Errorf("session after end = %+v", ended)
 	}
-	if err := svc.Send(ctx, sess.ID, "more", false, func(Event) {}); !errors.Is(err, ErrSessionEnded) {
+	if err := svc.Send(ctx, sess.ID, "more", nil, false, func(Event) {}); !errors.Is(err, ErrSessionEnded) {
 		t.Errorf("send after end: %v", err)
 	}
 
@@ -343,7 +343,7 @@ func TestSearchHistoryTool(t *testing.T) {
 	}}
 	svc := NewService(store, testLibrary(t), testInstruments(t), model)
 	var events []Event
-	if err := svc.Send(ctx, sess.ID, "money stuff again", false, func(e Event) { events = append(events, e) }); err != nil {
+	if err := svc.Send(ctx, sess.ID, "money stuff again", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
 	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,read_person,suggest_person_update,suggest_identity_update,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,read_skill,get_measures" {
@@ -378,7 +378,7 @@ func TestReadSkillTool(t *testing.T) {
 			}}
 			svc := NewService(store, testLibrary(t), testInstruments(t), model)
 			var events []Event
-			if err := svc.Send(ctx, sess.ID, "I want to snap at my boss", false, func(e Event) { events = append(events, e) }); err != nil {
+			if err := svc.Send(ctx, sess.ID, "I want to snap at my boss", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 				t.Fatal(err)
 			}
 			if strings.Contains(model.reqs[0].System[1].Text, "Stop, step back") {
@@ -452,7 +452,7 @@ func TestGetMeasures(t *testing.T) {
 	}}
 	svc := NewService(store, testLibrary(t), reg, model)
 	var events []Event
-	if err := svc.Send(ctx, sess.ID, "how has my anxiety been?", false, func(e Event) { events = append(events, e) }); err != nil {
+	if err := svc.Send(ctx, sess.ID, "how has my anxiety been?", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)
@@ -486,13 +486,13 @@ func TestOfferMeasureRespectsChoice(t *testing.T) {
 	end := Reply{Text: "ok", Blocks: json.RawMessage(`[{"type":"text","text":"ok"}]`), StopReason: "end_turn"}
 	model := &fakeModel{replies: []Reply{call("o1", `{"code":"cbi","asked":false}`), end, call("o2", `{"code":"cbi","asked":true}`), end}}
 	svc := NewService(store, testLibrary(t), testInstruments(t), model)
-	if err := svc.Send(ctx, sess.ID, "hi", false, func(Event) {}); err != nil {
+	if err := svc.Send(ctx, sess.ID, "hi", nil, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	if offers, _ := store.Offers(ctx, sess.ID); len(offers) != 0 {
 		t.Fatalf("unasked offer of a paused questionnaire was shown: %+v", offers)
 	}
-	if err := svc.Send(ctx, sess.ID, "can I take the burnout one?", false, func(Event) {}); err != nil {
+	if err := svc.Send(ctx, sess.ID, "can I take the burnout one?", nil, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	if offers, _ := store.Offers(ctx, sess.ID); len(offers) != 1 {
@@ -504,7 +504,7 @@ func TestOfferMeasureRespectsChoice(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.SetMeasureActive(ctx, "ipip-neo-120", true) })
 	model.replies = append(model.replies, call("o3", `{"code":"ipip-neo-120","asked":false}`), end)
-	if err := svc.Send(ctx, sess.ID, "what else is there?", false, func(Event) {}); err != nil {
+	if err := svc.Send(ctx, sess.ID, "what else is there?", nil, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	if offers, _ := store.Offers(ctx, sess.ID); len(offers) != 2 {
@@ -523,7 +523,7 @@ func TestContextUsageEvent(t *testing.T) {
 		t.Fatal("context known before any reply")
 	}
 	var usage []Event
-	if err := svc.Send(ctx, sess.ID, "hi", false, func(e Event) {
+	if err := svc.Send(ctx, sess.ID, "hi", nil, false, func(e Event) {
 		if e.Type == "usage" {
 			usage = append(usage, e)
 		}

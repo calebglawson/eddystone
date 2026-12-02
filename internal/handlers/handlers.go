@@ -536,9 +536,18 @@ func (h *Handler) getSession(c *gin.Context) {
 		return
 	}
 	visible := []database.Message{}
+	attachments := map[int64][]Attachment{}
 	for _, m := range msgs {
 		if m.Text != "" {
 			visible = append(visible, m)
+		}
+		if m.Role != "user" {
+			continue
+		}
+		for _, docID := range assistant.AttachedNotes(m.Blocks) {
+			if d, err := h.Store.Document(c, docID); err == nil {
+				attachments[m.ID] = append(attachments[m.ID], Attachment{DocumentID: d.ID, Title: d.Title, HasImage: d.HasImage})
+			}
 		}
 	}
 	note, err := h.Store.Note(c, id)
@@ -567,7 +576,7 @@ func (h *Handler) getSession(c *gin.Context) {
 		return
 	}
 	notePending, noteError := h.notes.status(id)
-	out := SessionDetail{NotePending: notePending, NoteError: noteError, Session: s, Messages: visible, Note: note, Commitments: commitments, Goals: goals, Suggestions: suggestions, Offers: offers}
+	out := SessionDetail{NotePending: notePending, NoteError: noteError, Session: s, Messages: visible, Note: note, Commitments: commitments, Goals: goals, Suggestions: suggestions, Offers: offers, Attachments: attachments}
 	if s.DocumentID != nil {
 		if d, err := h.Store.Document(c, *s.DocumentID); err == nil {
 			out.Debrief = &DebriefRef{ID: d.ID, Title: d.Title, Kind: d.Kind}
@@ -600,13 +609,25 @@ func (h *Handler) sendMessage(c *gin.Context) {
 		Text string `json:"text"`
 		// Voice means the reply will be read aloud.
 		Voice bool `json:"voice"`
+		// DocumentIDs are personal notes, already uploaded, to attach to the message.
+		DocumentIDs []int64 `json:"document_ids"`
 	}
-	if err := c.ShouldBindJSON(&in); err != nil || strings.TrimSpace(in.Text) == "" {
-		badRequest(c, "text is required")
+	if err := c.ShouldBindJSON(&in); err != nil || (strings.TrimSpace(in.Text) == "" && len(in.DocumentIDs) == 0) {
+		badRequest(c, "write something or attach a note")
 		return
 	}
+	if len(in.DocumentIDs) > assistant.MaxAttachments {
+		badRequest(c, fmt.Sprintf("attach at most %d notes", assistant.MaxAttachments))
+		return
+	}
+	for _, docID := range in.DocumentIDs {
+		if d, err := h.Store.Document(c, docID); err != nil || d.Kind != "personal_note" {
+			badRequest(c, "attachments must be personal notes")
+			return
+		}
+	}
 	h.stream(c, id, "Something went wrong getting a reply. Your message was saved; try again.", func(ctx context.Context, emit func(assistant.Event)) error {
-		return h.Assistant.Send(ctx, id, in.Text, in.Voice, emit)
+		return h.Assistant.Send(ctx, id, in.Text, in.DocumentIDs, in.Voice, emit)
 	})
 }
 

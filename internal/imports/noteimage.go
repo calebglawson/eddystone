@@ -3,7 +3,6 @@ package imports
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -53,11 +52,6 @@ func NoteImage(filename string, data []byte) ([]byte, error) {
 	return out, nil
 }
 
-// ImageBlock is a content block carrying a JPEG for Claude.
-func ImageBlock(jpeg []byte) map[string]any {
-	return map[string]any{"type": "image", "source": map[string]string{"type": "base64", "media_type": "image/jpeg", "data": base64.StdEncoding.EncodeToString(jpeg)}}
-}
-
 const noteImageSystem = `You describe a picture a person saved as a note in their private reflection journal, so that a reflection partner who can't see it understands it. Transcribe any handwriting or printed text in it word for word, in quotes, keeping line breaks where they matter (journal pages, lists, whiteboards, screenshots). Then, in two or three sentences, say what it shows and anything it seems to say about the moment. Describe people by what they're doing and how they look; never guess who they are. Don't interpret or diagnose.`
 
 // describeNoteImage describes a note's image once and adds the description to the note's text,
@@ -76,7 +70,7 @@ func (p *Processor) describeNoteImage(ctx context.Context, id int64, content str
 	} else if err != nil {
 		return "", err
 	}
-	blocks, _ := json.Marshal([]map[string]any{ImageBlock(img)})
+	blocks, _ := json.Marshal([]map[string]any{assistant.ImageBlock(img)})
 	req := assistant.Request{Kind: "image_describe", System: []assistant.SystemBlock{{Text: noteImageSystem, Label: "instructions"}},
 		Turns: []assistant.Turn{{Role: "user", Blocks: blocks}}}
 	raw, err := p.Model.Structured(ctx, req, "Describe the picture.", describeSchema)

@@ -161,9 +161,12 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if err != nil {
 		return Request{}, err
 	}
-	for _, m := range msgs {
+	for i, m := range msgs {
 		if m.Role == "user" && strings.TrimSpace(m.Text) != "" {
 			c.ReplyStarted = m.CreatedAt
+		}
+		if msgs[i].Blocks, err = s.withNoteImages(ctx, m.Blocks); err != nil {
+			return Request{}, err
 		}
 	}
 	turns := mergeTurns(msgs, cue(c.Setup))
@@ -210,7 +213,7 @@ func (s *Service) Discard(ctx context.Context, sessionID int64, userText string,
 // Send adds the user's message and streams the assistant's reply through emit,
 // running propose_commitment calls until the model stops asking for tools.
 // voice means replies are read aloud.
-func (s *Service) Send(ctx context.Context, sessionID int64, text string, voice bool, emit func(Event)) error {
+func (s *Service) Send(ctx context.Context, sessionID int64, text string, attachments []int64, voice bool, emit func(Event)) error {
 	defer s.lock(sessionID)()
 	sess, err := s.store.Session(ctx, sessionID)
 	if err != nil {
@@ -219,8 +222,14 @@ func (s *Service) Send(ctx context.Context, sessionID int64, text string, voice 
 	if sess.EndedAt != nil {
 		return ErrSessionEnded
 	}
-	user := userText(text)
-	if _, err := s.store.AddMessages(ctx, sessionID, database.NewMessage{Role: "user", Text: text, Blocks: user.Blocks}); err != nil {
+	if len(attachments) > MaxAttachments {
+		return fmt.Errorf("%w: at most %d", ErrBadAttachment, MaxAttachments)
+	}
+	user, text, err := s.userTurn(ctx, text, attachments)
+	if err != nil {
+		return err
+	}
+	if _, err := s.store.AddMessages(ctx, sessionID, database.NewMessage{Role: "user", Text: text, Blocks: user}); err != nil {
 		return err
 	}
 

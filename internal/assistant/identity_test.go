@@ -56,7 +56,7 @@ func TestSetupSessionCueAndAgenda(t *testing.T) {
 	if err := svc.Greet(ctx, sess.ID, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Send(ctx, sess.ID, "Call me Aoife", false, func(Event) {}); err != nil {
+	if err := svc.Send(ctx, sess.ID, "Call me Aoife", nil, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	for i, req := range model.reqs {

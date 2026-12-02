@@ -55,7 +55,7 @@ func TestGreet(t *testing.T) {
 	if _, err := svc.End(ctx, sess.ID); !errors.Is(err, ErrEmptySession) {
 		t.Fatalf("End on greeting only = %v, want ErrEmptySession", err)
 	}
-	if err := svc.Send(ctx, sess.ID, "work stuff", false, noop); err != nil {
+	if err := svc.Send(ctx, sess.ID, "work stuff", nil, false, noop); err != nil {
 		t.Fatal(err)
 	}
 	if model.reqs[1].NoToolCalls || len(model.reqs[1].Tools) != len(model.reqs[0].Tools) {
@@ -78,7 +78,7 @@ func TestUpdateMemory(t *testing.T) {
 		note:    NoteDraft{Title: "Move", SummaryMd: "You weighed the move."},
 	}
 	svc := NewService(store, testLibrary(t), testInstruments(t), model)
-	if err := svc.Send(ctx, sess.ID, "the move", false, func(Event) {}); err != nil {
+	if err := svc.Send(ctx, sess.ID, "the move", nil, false, func(Event) {}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.End(ctx, sess.ID); err != nil {
