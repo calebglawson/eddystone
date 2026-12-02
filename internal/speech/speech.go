@@ -99,12 +99,20 @@ var (
 	quoteRe    = regexp.MustCompile(`(?m)^[ \t]*>[ \t]?`)
 	emphasisRe = regexp.MustCompile(`(\*\*|__|\*|_|~~|` + "`" + `)`)
 	ruleRe     = regexp.MustCompile(`(?m)^[ \t]*([-*_][ \t]*){3,}$`)
+	// A bare or <angled> URL; the host is captured without "www.".
+	urlRe = regexp.MustCompile(`<?https?://(?:www\.)?([^/\s<>()]+)[^\s<>]*>?`)
 )
 
 // StripMarkdown leaves the words of a reply so the voice doesn't read symbols aloud.
 func StripMarkdown(s string) string {
 	s = fenceRe.ReplaceAllString(s, " ")
 	s = linkRe.ReplaceAllString(s, "$1")
+	// Nobody wants a URL read out letter by letter: say only the site.
+	s = urlRe.ReplaceAllStringFunc(s, func(u string) string {
+		host := strings.TrimRight(urlRe.FindStringSubmatch(u)[1], ".,;:!?")
+		// Keep the sentence's own punctuation that the match swallowed.
+		return host + u[len(strings.TrimRight(u, ".,;:!?")):]
+	})
 	s = ruleRe.ReplaceAllString(s, "")
 	s = headingRe.ReplaceAllString(s, "")
 	s = bulletRe.ReplaceAllString(s, "")

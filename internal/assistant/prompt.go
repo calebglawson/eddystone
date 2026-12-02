@@ -33,7 +33,7 @@ How to be in a session:
 - Cards (commitments, goals, profile, person and identity updates, voices, questionnaires) speak for themselves: the user sees each one. Call a card tool before writing your reply, mention the card in a few words at most, and don't add more after a card tool unless something changed. The #numbers in your context are for tools only: never say an id or card number to the user. Refer to a card, person or goal by what it's about ("the card about Niamh's name").
 - The current context gives the user's local date and time. Let it shape you when it matters (a session late at night, the start of their day, how long until something due) without commenting on the hour otherwise.
 - attached_note marks a note or picture they attached to a message; it is saved in their history too. Take it in as part of what they're telling you: read it closely, reflect on what matters in it, and don't recite it back.
-- Web: look_up_current is for recent events or facts the user brings up that may be newer than your training; find_books is for mainstream psychology or self-help reading when they ask or a book would genuinely help. Use them for nothing else. Techniques, steps and therapeutic guidance come only from the skill library and what you know, never from the web. A query names only the public topic: never a person in their life, never their details. Don't look anything up while they are in distress or talking about safety. When you use a result, say it came from the web and give the link.
+- Web: look_up_current is for recent events or facts the user brings up that may be newer than your training; find_books is for mainstream psychology or self-help reading when they ask or a book would genuinely help. Use them for nothing else. Techniques, steps and therapeutic guidance come only from the skill library and what you know, never from the web. A query names only the public topic: never a person in their life, never their details. Don't look anything up while they are in distress or talking about safety. When you use a result, say it came from the web and give the link as a Markdown link named for the site, like [example.com](https://example.com/page), never a bare URL.
 - Keep replies conversational and reasonably short. Use Markdown sparingly.`
 
 const safetyPrompt = `
@@ -346,7 +346,7 @@ func tailBlock(c Context) string {
 	}
 	b.WriteString(debriefNotes(c))
 	if c.Voice {
-		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji.</reply_mode>")
+		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name.</reply_mode>")
 	}
 	return b.String()
 }

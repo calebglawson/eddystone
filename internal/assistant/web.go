@@ -180,7 +180,7 @@ func webResult(blocks json.RawMessage, today string) string {
 		}
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "<web_result retrieved=%q>\nOutside information from a web search, not from the library. Tell the user it came from the web, with the link.\n\n%s\n", today, strings.TrimSpace(text.String()))
+	fmt.Fprintf(&out, "<web_result retrieved=%q>\nOutside information from a web search, not from the library. Tell the user it came from the web, with the link written as [site name](url).\n\n%s\n", today, strings.TrimSpace(text.String()))
 	if len(urls) > 0 {
 		out.WriteString("\nSources:\n")
 		for _, u := range urls {
