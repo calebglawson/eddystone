@@ -351,7 +351,7 @@ func toolParams(tools []Tool) []anthropic.BetaToolUnionParam {
 		tp := anthropic.BetaToolParam{
 			Name:                t.Name,
 			Description:         anthropic.String(t.Description),
-			Strict:              anthropic.Bool(true),
+			Strict:              anthropic.Bool(t.Strict),
 			EagerInputStreaming: anthropic.Bool(true),
 			InputSchema: anthropic.BetaToolInputSchemaParam{
 				Properties:  props,

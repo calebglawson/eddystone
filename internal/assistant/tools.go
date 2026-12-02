@@ -24,7 +24,8 @@ const shownCard = "Shown to the user as a card. They can accept, edit or dismiss
 func (s *Service) tools() []Tool {
 	return []Tool{
 		{
-			Name: "propose_commitment",
+			Name:   "propose_commitment",
+			Strict: true,
 			Description: "Offer the user one concrete thing to try before a later session. " +
 				"Use it only after you have explored the situation and the user seems ready, at most once or twice a session. " +
 				"The user sees a card they can accept, edit or dismiss.",
@@ -41,7 +42,8 @@ func (s *Service) tools() []Tool {
 			Run: s.proposeCommitment,
 		},
 		{
-			Name: "propose_goal",
+			Name:   "propose_goal",
+			Strict: true,
 			Description: "Offer to record a goal the user has stated: a longer-term outcome they want, not a single next step (that is a commitment). " +
 				"Only when they have said they want it, and not one already in active_goals. The user sees a card they can accept, edit or dismiss.",
 			Schema: map[string]any{
@@ -56,7 +58,8 @@ func (s *Service) tools() []Tool {
 			Run: s.proposeGoal,
 		},
 		{
-			Name: "suggest_profile_update",
+			Name:   "suggest_profile_update",
+			Strict: true,
 			Description: "Suggest adding a durable fact the user shared to their About me page or life timeline, so later sessions know it. " +
 				"Only facts that will stay true (relationships, history, work, health, values, strengths, significant events), not today's mood, and not anything " +
 				"already in about_the_user, life_timeline or pending_profile_suggestions. At most one or two per session; never in the middle of an emotional moment. " +
@@ -106,7 +109,8 @@ func (s *Service) tools() []Tool {
 			Run: s.readPerson,
 		},
 		{
-			Name: "suggest_person_update",
+			Name:   "suggest_person_update",
+			Strict: true,
 			Description: "Suggest adding someone to people, or changing what's known about someone already there: a corrected name, a nickname, " +
 				"how their name is said, their relationship to the user, their pronouns, or a lasting fact for their notes. " +
 				"The user sees a card they can accept, edit or dismiss. Not for passing mentions or today's events. " +
@@ -129,7 +133,8 @@ func (s *Service) tools() []Tool {
 			Run: s.suggestPersonUpdate,
 		},
 		{
-			Name: "suggest_identity_update",
+			Name:   "suggest_identity_update",
+			Strict: true,
 			Description: "Suggest saving the user's own name, how it's said, pronouns, gender identity, or what they'd like to call you, after they tell you. The user sees a card they can accept, edit or dismiss. " +
 				"If pending_profile_suggestions already has the same identity card, this shows that card again rather than a new one.",
 			Schema: map[string]any{
@@ -146,7 +151,8 @@ func (s *Service) tools() []Tool {
 			Run: s.suggestIdentityUpdate,
 		},
 		{
-			Name: "suggest_commitment_update",
+			Name:   "suggest_commitment_update",
+			Strict: true,
 			Description: "Suggest closing out or changing one of the user's open commitments: marking it done or dropped with how it went, or rewording it or moving its due date. " +
 				"Use it only when the user has told you how it went or asked to change it; never guess an outcome or a rating. " +
 				"When marking it done without a rating from the user, make the card, then ask in your reply how helpful it was from 1 to 5; when they answer, call again with helpfulness to update the card. Don't ask for a rating when dropping it. " +

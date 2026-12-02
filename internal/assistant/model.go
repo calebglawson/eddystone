@@ -44,12 +44,16 @@ type Request struct {
 	NoToolCalls bool
 }
 
-// Tool is a client tool the model may call. Schema is a strict JSON schema
-// (every property required, additionalProperties false).
+// Tool is a client tool the model may call. Schema is strict-shaped (every
+// property required, additionalProperties false) either way.
 type Tool struct {
 	Name        string
 	Description string
 	Schema      map[string]any
+	// Strict makes the API constrain the model's input to Schema. The API compiles
+	// every strict schema in a request into one grammar with a size limit, so only
+	// tools whose input becomes saved user data set it; the rest validate in Run.
+	Strict bool
 	// Run returns the text given back to the model; an error becomes an
 	// is_error result the model can correct.
 	Run func(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error)
