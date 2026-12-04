@@ -141,6 +141,8 @@ The Goals page holds longer-term goals; active ones go into each session's conte
 
 **For your therapist.** Trying → For therapy holds things to bring to therapy and makes a summary to download or print: session notes (never transcripts), things tried with their practice reps, the list, and the feelings you rated yourself, for a date range you pick. Memory, people and questionnaire scores go in only if you tick them.
 
+**Feelings and evidence.** In a session, the gauge button rates a feeling 0-10; Eddy sees it and the session note keeps it as your own number. Eddy is told when a feeling has climbed steadily for two weeks (and whose numbers those are) and when a basic kind of feeling hardly comes up. Trying → Evidence keeps moments that went against an old pattern, which Eddy saves in sessions and can read back when you doubt you're changing.
+
 ## Questionnaires and insights
 
 Validated questionnaires live in `internal/instruments/defs/*.json`: exact published items, keying, scoring method and published cutoffs, each with its citation, source URL and terms of use. They are validated at startup. Included: PHQ-9, GAD-7, WHO-5, Copenhagen Burnout Inventory, AAQ-II, CompACT, ECR-R, DBT Ways of Coping Checklist, Self-Compassion Scale short form, Adult Rejection Sensitivity Questionnaire, ACE (once, on the Profile page) and the IPIP-NEO-120 Big Five. Each one's own terms apply, not this repo's license; several allow only non-commercial use and are marked `"noncommercial": true`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which also lists questionnaires left out because their terms of use couldn't be confirmed. To use your own definitions, put them in a folder and set `extra_instruments_dir`.
