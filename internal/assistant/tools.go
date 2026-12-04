@@ -260,7 +260,7 @@ func (s *Service) tools() []Tool {
 			Name: "add_therapy_item",
 			Description: "Add something to the user's bring-to-therapy list, to raise with their therapist. " +
 				"Only when they want to take it to therapy, or you offered to set it aside and they agreed; not just because it's heavy. Check bring_to_therapy first so it isn't added twice. " +
-				"Saved straight away; they see, edit and tick off the list on their You page.",
+				"Saved straight away; they see, edit and tick off the list under For therapy on their Trying page.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"item": map[string]any{"type": "string", "description": "One short line they'd recognise later without the session, in their words where possible."},

@@ -91,7 +91,7 @@ func (s *Service) addTherapyItem(ctx context.Context, sessionID int64, input jso
 		return "", errors.New("could not save it")
 	}
 	emit(Event{Type: "tool", Text: "Added to bring to therapy"})
-	return "Added to their bring-to-therapy list. They can see, edit or tick it off on their You page.", nil
+	return "Added to their bring-to-therapy list. They can see, edit or tick it off under For therapy on their Trying page.", nil
 }
 
 func plural(n int, one, many string) string {
