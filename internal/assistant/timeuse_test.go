@@ -10,7 +10,7 @@ import (
 )
 
 // After two heavy weeks the next open session gets the time note and keeps it; another session
-// in the following two weeks doesn't. Gaps over ActiveGap don't count as time spent.
+// in the following two weeks doesn't. Gaps over activeGap don't count as time spent.
 func TestTimeNote(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)
@@ -30,7 +30,7 @@ func TestTimeNote(t *testing.T) {
 	past, _ := store.CreateSession(ctx)
 	t.Cleanup(func() { _, _ = store.DeleteSession(ctx, past.ID) })
 	// About 4.9 active hours on one day each week (past the 4-hour day limit), plus a message
-	// a day later that adds nothing: the gap is over ActiveGap.
+	// a day later that adds nothing: the gap is over activeGap.
 	for _, start := range []string{"2001-01-03 09:00", "2001-01-10 09:00"} {
 		if _, err := db.Exec(`INSERT INTO message (session_id, role, blocks, created_at)
 			SELECT $1, 'user', '[]', ts FROM generate_series($2::timestamptz, $2::timestamptz + interval '294 minutes', interval '6 minutes') ts`, past.ID, start+"+00"); err != nil {

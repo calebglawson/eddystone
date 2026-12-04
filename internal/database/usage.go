@@ -15,12 +15,12 @@ type DayUse struct {
 	sessionIDs pq.Int64Array
 }
 
-// ActiveGap caps the time between two messages that counts as active, so a session left open
+// activeGap caps the time between two messages that counts as active, so a session left open
 // (or resumed the next day) doesn't count the hours in between.
-const ActiveGap = 10 * time.Minute
+const activeGap = 10 * time.Minute
 
 // DailyUse is each day since `since` that has messages: how many sessions, and active minutes
-// (the gaps between a session's messages, each capped at ActiveGap), by the day of the later message.
+// (the gaps between a session's messages, each capped at activeGap), by the day of the later message.
 func (s *Store) DailyUse(ctx context.Context, since time.Time) ([]DayUse, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		WITH m AS (
@@ -30,7 +30,7 @@ func (s *Store) DailyUse(ctx context.Context, since time.Time) ([]DayUse, error)
 		)
 		SELECT (created_at AT TIME ZONE `+userTZ+`)::date AS day, array_agg(DISTINCT session_id),
 		       COALESCE(extract(epoch FROM sum(LEAST(gap, $2::interval))), 0)::int / 60
-		FROM m WHERE created_at >= $1 GROUP BY 1 ORDER BY 1`, since, ActiveGap.String())
+		FROM m WHERE created_at >= $1 GROUP BY 1 ORDER BY 1`, since, activeGap.String())
 	if err != nil {
 		return nil, err
 	}
