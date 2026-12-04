@@ -146,3 +146,9 @@ type ScorePoint struct {
 	Date   time.Time            `json:"date"`
 	Scores []instruments.Scored `json:"scores"`
 }
+
+// TimeUse is time spent in sessions: the 7 days ending today and the 7 before.
+type TimeUse struct {
+	ThisWeek database.WeekUse `json:"this_week"`
+	LastWeek database.WeekUse `json:"last_week"`
+}

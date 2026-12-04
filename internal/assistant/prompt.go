@@ -89,6 +89,8 @@ type Context struct {
 	Reps map[int64]database.RepCount
 	// TherapyItems is the open bring-to-therapy list.
 	TherapyItems []database.TherapyItem
+	// TimeWithEddy asks Eddy to reflect back heavy use, for the one session that gets it (see timeNote).
+	TimeWithEddy string
 	// Goals and PendingSuggestions change between sessions, so they go in the uncached last block.
 	Goals              []database.Goal
 	PendingSuggestions []database.ProfileSuggestion
@@ -359,6 +361,9 @@ func tailBlock(c Context) string {
 		b.WriteString("</commitments_this_session>")
 	}
 	b.WriteString(debriefNotes(c))
+	if c.TimeWithEddy != "" {
+		b.WriteString("\n\n" + c.TimeWithEddy)
+	}
 	if c.Voice {
 		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name.</reply_mode>")
 	}

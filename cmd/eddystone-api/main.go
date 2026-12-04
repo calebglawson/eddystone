@@ -110,6 +110,7 @@ func main() {
 	}
 	sessions := assistant.NewService(store, lib, reg, claude)
 	sessions.Window = claude.Window()
+	sessions.TimeLimits = assistant.TimeLimits{WeekHours: cfg.TimeLimits.WeekHours, DayHours: cfg.TimeLimits.DayHours, WeekSessions: cfg.TimeLimits.WeekSessions}
 	sessions.Crisis = cfg.CrisisResources
 	if *backfillMemory {
 		if err := sessions.BackfillMemory(ctx); err != nil {

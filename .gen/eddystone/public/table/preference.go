@@ -26,6 +26,8 @@ type preferenceTable struct {
 	Voice                postgres.ColumnString
 	Headphones           postgres.ColumnBool
 	TimeZone             postgres.ColumnString
+	TimeNotedAt          postgres.ColumnTimestampz
+	TimeNotedSession     postgres.ColumnInteger
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -76,8 +78,10 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		VoiceColumn                = postgres.StringColumn("voice")
 		HeadphonesColumn           = postgres.BoolColumn("headphones")
 		TimeZoneColumn             = postgres.StringColumn("time_zone")
-		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn}
-		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn}
+		TimeNotedAtColumn          = postgres.TimestampzColumn("time_noted_at")
+		TimeNotedSessionColumn     = postgres.IntegerColumn("time_noted_session")
+		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn}
+		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn}
 		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn}
 	)
 
@@ -94,6 +98,8 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		Voice:                VoiceColumn,
 		Headphones:           HeadphonesColumn,
 		TimeZone:             TimeZoneColumn,
+		TimeNotedAt:          TimeNotedAtColumn,
+		TimeNotedSession:     TimeNotedSessionColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

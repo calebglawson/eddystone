@@ -21,4 +21,6 @@ type Preference struct {
 	Voice                string
 	Headphones           bool
 	TimeZone             string
+	TimeNotedAt          *time.Time
+	TimeNotedSession     *int64
 }

@@ -177,3 +177,17 @@ func (h *Handler) deleteTherapyItem(c *gin.Context) {
 	}
 	c.Status(http.StatusNoContent)
 }
+
+// timeUse is time spent in sessions this week and last, for Insights.
+func (h *Handler) timeUse(c *gin.Context) {
+	loc := h.Store.Location(c)
+	now := time.Now().In(loc)
+	days, err := h.Store.DailyUse(c, now.AddDate(0, 0, -15))
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	var out TimeUse
+	out.ThisWeek, out.LastWeek = database.Weeks(days, database.NewDay(now))
+	c.JSON(http.StatusOK, out)
+}

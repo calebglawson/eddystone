@@ -50,6 +50,13 @@ type Config struct {
 	NtfyToken    string `json:"ntfy_token"`
 	ReminderTime string `json:"reminder_time"`
 	AppURL       string `json:"app_url"`
+	// TimeLimits say when Eddy reflects back how much time goes into sessions: two weeks in a
+	// row past any of them. Unset fields use loose defaults (10 hours a week, 4 in a day, 25 sessions a week).
+	TimeLimits struct {
+		WeekHours    float64 `json:"week_hours"`
+		DayHours     float64 `json:"day_hours"`
+		WeekSessions int     `json:"week_sessions"`
+	} `json:"time_limits"`
 }
 
 type Call struct {

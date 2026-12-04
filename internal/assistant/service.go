@@ -80,11 +80,13 @@ type Service struct {
 	// Debriefs reads a transcript's or conversation's full text for a debrief session.
 	Debriefs DebriefSource
 	// Window is the model's context window in tokens (DefaultWindow when unset).
-	Window   int64
-	ctxMu    sync.Mutex
-	contexts map[int64]ContextUse
-	webMu    sync.Mutex
-	webRound map[int64]int // web lookups run in a session's current round
+	Window int64
+	// TimeLimits say when to reflect back time spent in sessions; zero fields use DefaultTimeLimits.
+	TimeLimits TimeLimits
+	ctxMu      sync.Mutex
+	contexts   map[int64]ContextUse
+	webMu      sync.Mutex
+	webRound   map[int64]int // web lookups run in a session's current round
 }
 
 func NewService(store *database.Store, lib *library.Store, instr *instruments.Registry, model Model) *Service {
@@ -137,6 +139,9 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 		return Request{}, err
 	}
 	if c.Reps, err = s.store.RepCounts(ctx); err != nil {
+		return Request{}, err
+	}
+	if c.TimeWithEddy, err = s.timeNote(ctx, sess); err != nil {
 		return Request{}, err
 	}
 	if c.TherapyItems, err = s.store.TherapyItems(ctx, false); err != nil {
