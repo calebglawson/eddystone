@@ -16,7 +16,7 @@ type Settings struct {
 	Voice         string  `json:"voice"` // empty: the server's default voice
 	Headphones    bool    `json:"headphones"`
 	DebriefOffers bool    `json:"debrief_offers"`
-	TimeZone      string  `json:"time_zone"` // IANA name the browser reports; empty until it does
+	TimeZone      string  `json:"time_zone"` // IANA name the user picked; empty until they do (the server's zone is used)
 }
 
 // SettingsUpdate changes the fields that are set. VoiceMode can't go back to unchosen.
