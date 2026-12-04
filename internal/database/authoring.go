@@ -184,8 +184,9 @@ func (s *Store) CreateMergeDraft(ctx context.Context, slug, markdown string, rep
 type RetiredText map[string]string
 
 // ApproveMerge approves a merged draft in one transaction: the replaced skills are retired
-// as merged into it, commitments that used them point at it, and their suggestion is closed.
-func (s *Store) ApproveMerge(ctx context.Context, slug string, replaced RetiredText) error {
+// as merged into it, commitments that used any of replaces point at it, and every suggestion
+// naming one of them is closed. replaced holds the text of those still in the library.
+func (s *Store) ApproveMerge(ctx context.Context, slug string, replaces []string, replaced RetiredText) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -194,19 +195,17 @@ func (s *Store) ApproveMerge(ctx context.Context, slug string, replaced RetiredT
 	if _, err := tx.ExecContext(ctx, `UPDATE skill SET status = 'approved', updated_at = now() WHERE slug = $1 AND status = 'draft'`, slug); err != nil {
 		return err
 	}
-	slugs := make([]string, 0, len(replaced))
 	for old, md := range replaced {
-		slugs = append(slugs, old)
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO skill (slug, markdown, status, merged_into) VALUES ($1, $2, 'retired', $3)
 			ON CONFLICT (slug) DO UPDATE SET status = 'retired', merged_into = $3, updated_at = now()`, old, md, slug); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE commitment SET skill_slug = $1 WHERE skill_slug = ANY($2)`, slug, pq.StringArray(slugs)); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE commitment SET skill_slug = $1 WHERE skill_slug = ANY($2)`, slug, pq.StringArray(replaces)); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE skill_merge_suggestion SET status = 'merged' WHERE status = 'proposed' AND slugs && $1`, pq.StringArray(slugs)); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE skill_merge_suggestion SET status = 'merged' WHERE status IN ('proposed', 'drafted') AND slugs && $1`, pq.StringArray(replaces)); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -255,6 +254,21 @@ func (s *Store) AddMergeSuggestions(ctx context.Context, groups []MergeSuggestio
 		}
 	}
 	return tx.Commit()
+}
+
+// MarkMergeDrafted takes the suggestion for exactly these slugs off the open list while
+// its combined draft waits for review.
+func (s *Store) MarkMergeDrafted(ctx context.Context, slugs []string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE skill_merge_suggestion SET status = 'drafted'
+		WHERE status = 'proposed' AND slugs @> $1 AND slugs <@ $1`, pq.StringArray(slugs))
+	return err
+}
+
+// ReopenMergeSuggestion puts a drafted suggestion back on the open list when its draft is discarded.
+func (s *Store) ReopenMergeSuggestion(ctx context.Context, slugs []string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE skill_merge_suggestion SET status = 'proposed'
+		WHERE status = 'drafted' AND slugs @> $1 AND slugs <@ $1`, pq.StringArray(slugs))
+	return err
 }
 
 func (s *Store) SetMergeSuggestionStatus(ctx context.Context, id int64, status string) error {

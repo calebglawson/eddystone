@@ -105,7 +105,7 @@ func TestMergeUsesSourcePages(t *testing.T) {
 		sk, _ := lib.Get().Get(s)
 		replaced[s] = sk.Markdown
 	}
-	if err := store.ApproveMerge(ctx, res.Slug, replaced); err != nil {
+	if err := store.ApproveMerge(ctx, res.Slug, row.Replaces, replaced); err != nil {
 		t.Fatal(err)
 	}
 	if err := lib.Reload(ctx); err != nil {

@@ -272,6 +272,12 @@ func (h *Handler) deleteDraft(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	if row.Status == "draft" && len(row.Replaces) > 0 {
+		if err := h.Store.ReopenMergeSuggestion(c, row.Replaces); err != nil {
+			fail(c, err)
+			return
+		}
+	}
 	if row.Status == "approved" {
 		if err := h.Library.Reload(c); err != nil {
 			fail(c, err)
@@ -304,7 +310,7 @@ func (h *Handler) approveMerge(c *gin.Context, row database.SkillRow) {
 			replaced[slug] = sk.Markdown
 		}
 	}
-	if err := h.Store.ApproveMerge(c, row.Slug, replaced); err != nil {
+	if err := h.Store.ApproveMerge(c, row.Slug, row.Replaces, replaced); err != nil {
 		fail(c, err)
 		return
 	}
@@ -391,10 +397,25 @@ func (h *Handler) putSkill(c *gin.Context, slug, markdown string, status databas
 }
 
 func (h *Handler) listOverlaps(c *gin.Context) {
-	out, err := h.Store.MergeSuggestions(c)
+	all, err := h.Store.MergeSuggestions(c)
 	if err != nil {
 		fail(c, err)
 		return
+	}
+	// A group naming a skill that has left the library can't be merged any more.
+	lib := h.Library.Get()
+	out := make([]database.MergeSuggestion, 0, len(all))
+	for _, g := range all {
+		live := true
+		for _, s := range g.Slugs {
+			if _, ok := lib.Get(s); !ok {
+				live = false
+				break
+			}
+		}
+		if live {
+			out = append(out, g)
+		}
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -446,6 +467,10 @@ func (h *Handler) mergeSkills(c *gin.Context) {
 	}
 	res, err := h.Drafter.Merge(c, in.Slugs)
 	if err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.Store.MarkMergeDrafted(c, in.Slugs); err != nil {
 		fail(c, err)
 		return
 	}

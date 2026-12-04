@@ -302,7 +302,7 @@ func mergedSources(skills []library.Skill) []library.Source {
 }
 
 func renderMerged(slug, title, framework string, tags []string, when string, sources []library.Source, body string) string {
-	q := func(s string) string { b, _ := json.Marshal(s); return string(b) }
+	q := func(s string) string { b, _ := json.Marshal(strings.TrimSpace(s)); return string(b) }
 	qt := make([]string, len(tags))
 	for i, t := range tags {
 		qt[i] = q(strings.ToLower(t))

@@ -245,7 +245,7 @@ func uniqueSlug(slug string, taken map[string]bool) string {
 
 // Render writes a draft in the library's file format.
 func Render(d draft, book database.Book) string {
-	q := func(s string) string { b, _ := json.Marshal(s); return string(b) }
+	q := func(s string) string { b, _ := json.Marshal(strings.TrimSpace(s)); return string(b) }
 	tags := make([]string, len(d.Tags))
 	for i, t := range d.Tags {
 		tags[i] = q(strings.ToLower(t))
