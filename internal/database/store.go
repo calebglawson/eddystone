@@ -235,20 +235,21 @@ func (s *Store) HasEndedSession(ctx context.Context) (bool, error) {
 	return ok, err
 }
 
-// Offer is a card Eddy showed in a session: choose a voice, or take a questionnaire (Code).
+// Offer is a card Eddy showed in a session: choose a voice, take a questionnaire, or rate a feeling.
 type Offer struct {
 	ID        int64     `alias:"session_offer.id" json:"id"`
-	Kind      OfferKind `alias:"session_offer.kind" json:"kind"` // voice | questionnaire
-	Code      string    `alias:"session_offer.code" json:"code"`
+	Kind      OfferKind `alias:"session_offer.kind" json:"kind"`   // voice | questionnaire | rating
+	Code      string    `alias:"session_offer.code" json:"code"`   // the questionnaire, or the feeling to rate
+	About     string    `alias:"session_offer.about" json:"about"` // rating: the person or topic, if any
 	CreatedAt time.Time `alias:"session_offer.created_at" json:"created_at"`
 }
 
-var offerCols = ColumnList{tbl.SessionOffer.ID, tbl.SessionOffer.Kind, tbl.SessionOffer.Code, tbl.SessionOffer.CreatedAt}
+var offerCols = ColumnList{tbl.SessionOffer.ID, tbl.SessionOffer.Kind, tbl.SessionOffer.Code, tbl.SessionOffer.About, tbl.SessionOffer.CreatedAt}
 
-func (s *Store) AddOffer(ctx context.Context, sessionID int64, kind, code string) (Offer, error) {
+func (s *Store) AddOffer(ctx context.Context, sessionID int64, kind, code, about string) (Offer, error) {
 	var out Offer
-	err := tbl.SessionOffer.INSERT(tbl.SessionOffer.SessionID, tbl.SessionOffer.Kind, tbl.SessionOffer.Code).
-		VALUES(sessionID, kind, code).RETURNING(offerCols).QueryContext(ctx, s.db, &out)
+	err := tbl.SessionOffer.INSERT(tbl.SessionOffer.SessionID, tbl.SessionOffer.Kind, tbl.SessionOffer.Code, tbl.SessionOffer.About).
+		VALUES(sessionID, kind, code, about).RETURNING(offerCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
 

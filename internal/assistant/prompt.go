@@ -92,7 +92,7 @@ type Context struct {
 	TherapyItems []database.TherapyItem
 	// TimeWithEddy asks Eddy to reflect back heavy use, for the one session that gets it (see timeNote).
 	TimeWithEddy string
-	// RatingsThisSession are feelings the user rated with the rating button in this session.
+	// RatingsThisSession are feelings the user rated on a rating card in this session.
 	RatingsThisSession []database.FeelingRating
 	// BuildingUp lists feelings climbing across recent sessions; FeelingBalance notes a family that rarely comes up.
 	BuildingUp     []string

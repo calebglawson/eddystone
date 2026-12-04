@@ -14,6 +14,7 @@ type OfferKind string
 const (
 	OfferKindVoice         OfferKind = "voice"
 	OfferKindQuestionnaire OfferKind = "questionnaire"
+	OfferKindRating        OfferKind = "rating"
 )
 
 type MessageRole string

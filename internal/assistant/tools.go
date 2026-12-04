@@ -100,6 +100,20 @@ func (s *Service) tools() []Tool {
 			Run: s.offer("questionnaire"),
 		},
 		{
+			Name: "offer_rating",
+			Description: "Show a card where the user rates how strong a feeling is right now, 0-10, with the feeling (and person or topic, if any) filled in. " +
+				"Use it when a feeling is clearly present and a number would help, such as before and after a skill or a practice rep, or when they ask to rate one. " +
+				"At most once or twice a session, never press, and not in the same reply as another card. Ask in your reply too, in a few words, so the card has context.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"feeling": map[string]any{"type": "string", "description": "The feeling in their words, such as anxiety or guilt."},
+					"about":   map[string]any{"type": "string", "description": "The person or topic it's about, if any; else empty."},
+				},
+				"required": []string{"feeling"},
+			},
+			Run: s.offerRating,
+		},
+		{
 			Name:        "read_person",
 			Description: "Read the full profile and notes for someone listed in people, by their #id.",
 			Schema: map[string]any{
@@ -800,6 +814,26 @@ func (s *Service) suggest(ctx context.Context, p database.ProfileSuggestion, fie
 	return shownCard, nil
 }
 
+// offerRating shows a card for the user to rate a feeling 0-10; what they save comes back in
+// ratings_this_session.
+func (s *Service) offerRating(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
+	var in struct {
+		Feeling string `json:"feeling"`
+		About   string `json:"about"`
+	}
+	_ = json.Unmarshal(input, &in)
+	feeling := strings.ToLower(strings.TrimSpace(in.Feeling))
+	if feeling == "" {
+		return "", errors.New("name the feeling to rate")
+	}
+	o, err := s.store.AddOffer(ctx, sessionID, string(database.OfferKindRating), feeling, strings.TrimSpace(in.About))
+	if err != nil {
+		return "", errors.New("could not show the card")
+	}
+	emit(Event{Type: "offer", Offer: &o})
+	return "Shown to the user as a card. Their number, if they save one, arrives with their next message.", nil
+}
+
 // offer returns a tool that shows a voice or questionnaire card and remembers it for the session.
 func (s *Service) offer(kind string) func(context.Context, int64, json.RawMessage, func(Event)) (string, error) {
 	return func(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
@@ -823,7 +857,7 @@ func (s *Service) offer(kind string) func(context.Context, int64, json.RawMessag
 				return "", fmt.Errorf("the user has switched %s off; offer it only if they ask for it", in.Code)
 			}
 		}
-		o, err := s.store.AddOffer(ctx, sessionID, kind, in.Code)
+		o, err := s.store.AddOffer(ctx, sessionID, kind, in.Code, "")
 		if err != nil {
 			return "", errors.New("could not show the card")
 		}

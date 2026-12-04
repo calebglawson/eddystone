@@ -346,7 +346,7 @@ func TestSearchHistoryTool(t *testing.T) {
 	if err := svc.Send(ctx, sess.ID, "money stuff again", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
-	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,read_person,suggest_person_update,suggest_identity_update,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,read_skill,get_measures,log_rep,add_therapy_item,log_evidence,read_evidence,look_up_current,find_books" {
+	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,suggest_person_update,suggest_identity_update,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,read_skill,get_measures,log_rep,add_therapy_item,log_evidence,read_evidence,look_up_current,find_books" {
 		t.Errorf("tools offered = %s", names)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)
@@ -509,6 +509,31 @@ func TestOfferMeasureRespectsChoice(t *testing.T) {
 	}
 	if offers, _ := store.Offers(ctx, sess.ID); len(offers) != 2 {
 		t.Errorf("unasked offer of a background questionnaire was refused: %+v", offers)
+	}
+}
+
+// A rating card keeps the feeling and its topic, and reaches the page as an offer.
+func TestOfferRating(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	sess, _ := store.CreateSession(ctx)
+	call := Reply{Blocks: json.RawMessage(`[]`), StopReason: "tool_use", ToolCalls: []ToolCall{{ID: "r1", Name: "offer_rating", Input: json.RawMessage(`{"feeling":" Anxiety ","about":"the recital"}`)}}}
+	end := Reply{Text: "ok", Blocks: json.RawMessage(`[{"type":"text","text":"ok"}]`), StopReason: "end_turn"}
+	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{replies: []Reply{call, end}})
+	var shown []database.Offer
+	if err := svc.Send(ctx, sess.ID, "I'm wound up about the recital", nil, false, func(e Event) {
+		if e.Type == "offer" {
+			shown = append(shown, *e.Offer)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	offers, _ := store.Offers(ctx, sess.ID)
+	if len(offers) != 1 || offers[0].Kind != database.OfferKindRating || offers[0].Code != "anxiety" || offers[0].About != "the recital" {
+		t.Fatalf("offers = %+v", offers)
+	}
+	if len(shown) != 1 || shown[0].ID != offers[0].ID {
+		t.Errorf("offer event = %+v", shown)
 	}
 }
 

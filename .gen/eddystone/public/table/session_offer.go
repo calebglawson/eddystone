@@ -22,6 +22,7 @@ type sessionOfferTable struct {
 	Kind      postgres.ColumnString
 	Code      postgres.ColumnString
 	CreatedAt postgres.ColumnTimestampz
+	About     postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -68,9 +69,10 @@ func newSessionOfferTableImpl(schemaName, tableName, alias string) sessionOfferT
 		KindColumn      = postgres.StringColumn("kind")
 		CodeColumn      = postgres.StringColumn("code")
 		CreatedAtColumn = postgres.TimestampzColumn("created_at")
-		allColumns      = postgres.ColumnList{IDColumn, SessionIDColumn, KindColumn, CodeColumn, CreatedAtColumn}
-		mutableColumns  = postgres.ColumnList{SessionIDColumn, KindColumn, CodeColumn, CreatedAtColumn}
-		defaultColumns  = postgres.ColumnList{IDColumn, CodeColumn, CreatedAtColumn}
+		AboutColumn     = postgres.StringColumn("about")
+		allColumns      = postgres.ColumnList{IDColumn, SessionIDColumn, KindColumn, CodeColumn, CreatedAtColumn, AboutColumn}
+		mutableColumns  = postgres.ColumnList{SessionIDColumn, KindColumn, CodeColumn, CreatedAtColumn, AboutColumn}
+		defaultColumns  = postgres.ColumnList{IDColumn, CodeColumn, CreatedAtColumn, AboutColumn}
 	)
 
 	return sessionOfferTable{
@@ -82,6 +84,7 @@ func newSessionOfferTableImpl(schemaName, tableName, alias string) sessionOfferT
 		Kind:      KindColumn,
 		Code:      CodeColumn,
 		CreatedAt: CreatedAtColumn,
+		About:     AboutColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

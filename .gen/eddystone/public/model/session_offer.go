@@ -17,4 +17,5 @@ type SessionOffer struct {
 	Kind      string
 	Code      string
 	CreatedAt time.Time
+	About     string
 }

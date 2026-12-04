@@ -434,7 +434,7 @@ func ThemesInUse(themes []database.ThemeCount) string {
 	return "\n\nThemes already used: " + strings.Join(names, "; ") + ". When one fits, reuse its exact wording; add a new theme only for something different."
 }
 
-// withRatings puts the user's own ratings from the rating button into a note's feelings: the
+// withRatings puts the user's own ratings from rating cards into a note's feelings: the
 // latest rating of a feeling about the same person or topic replaces Eddy's number, and a
 // feeling the note missed is added.
 func withRatings(fs []database.Feeling, ratings []database.FeelingRating) []database.Feeling {

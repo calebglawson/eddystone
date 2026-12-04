@@ -108,7 +108,7 @@ func feelingBalance(points []database.FeelingPoint, now time.Time) string {
 func feelingsBlock(c Context) string {
 	var b strings.Builder
 	if len(c.RatingsThisSession) > 0 {
-		b.WriteString("\n\n<ratings_this_session>\nFeelings they rated themselves with the rating button this session (0-10); treat these as their own numbers, and the session note will too.\n")
+		b.WriteString("\n\n<ratings_this_session>\nFeelings they rated themselves this session when you offered a rating card (0-10); treat these as their own numbers, and the session note will too.\n")
 		for _, r := range c.RatingsThisSession {
 			about := ""
 			if r.About != "" {
