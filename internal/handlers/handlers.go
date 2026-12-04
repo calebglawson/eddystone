@@ -105,6 +105,15 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/therapy-items", h.addTherapyItem)
 	r.PUT("/therapy-items/:id", h.updateTherapyItem)
 	r.DELETE("/therapy-items/:id", h.deleteTherapyItem)
+	r.GET("/sessions/:id/ratings", h.listFeelingRatings)
+	r.POST("/sessions/:id/ratings", h.addFeelingRating)
+	r.DELETE("/ratings/:id", h.deleteFeelingRating)
+	r.GET("/evidence", h.evidenceLog)
+	r.POST("/evidence", h.addEvidence)
+	r.PUT("/evidence/:id", h.updateEvidence)
+	r.DELETE("/evidence/:id", h.deleteEvidence)
+	r.PUT("/old-patterns/:id", h.updateOldPattern)
+	r.DELETE("/old-patterns/:id", h.deleteOldPattern)
 	r.GET("/goals", h.listGoals)
 	r.POST("/goals", h.createGoal)
 	r.PATCH("/goals/:id", h.patchGoal)
@@ -464,7 +473,9 @@ func (h *Handler) patterns(c *gin.Context) {
 			feelings[i].PersonID = &p.ID
 		}
 	}
-	c.JSON(http.StatusOK, Patterns{Skills: skills, SkillUse: use, Themes: themes, Feelings: feelings})
+	const familyDays = 60
+	families := database.FeelingFamilies(feelings, time.Now().AddDate(0, 0, -familyDays))
+	c.JSON(http.StatusOK, Patterns{Skills: skills, SkillUse: use, Themes: themes, Feelings: feelings, Families: families, FamilyDays: familyDays})
 }
 
 // --- library

@@ -62,6 +62,9 @@ type Patterns struct {
 	SkillUse database.SkillUse       `json:"skill_use"`
 	Themes   []database.ThemeCount   `json:"themes"`
 	Feelings []database.FeelingPoint `json:"feelings"`
+	// Families counts the basic feeling families over the last FamilyDays days, to notice what rarely comes up.
+	Families   []database.FamilyCount `json:"families"`
+	FamilyDays int                    `json:"family_days"`
 }
 
 type Explanation struct {
@@ -151,4 +154,10 @@ type ScorePoint struct {
 type TimeUse struct {
 	ThisWeek database.WeekUse `json:"this_week"`
 	LastWeek database.WeekUse `json:"last_week"`
+}
+
+// EvidenceLog is the old patterns and every moment logged against them, newest first.
+type EvidenceLog struct {
+	Patterns []database.OldPattern `json:"patterns"`
+	Evidence []database.Evidence   `json:"evidence"`
 }

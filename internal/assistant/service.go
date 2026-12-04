@@ -144,6 +144,18 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.TimeWithEddy, err = s.timeNote(ctx, sess); err != nil {
 		return Request{}, err
 	}
+	if c.RatingsThisSession, err = s.store.FeelingRatings(ctx, sessionID); err != nil {
+		return Request{}, err
+	}
+	if c.OldPatterns, err = s.store.OldPatterns(ctx); err != nil {
+		return Request{}, err
+	}
+	feelings, err := s.store.Feelings(ctx)
+	if err != nil {
+		return Request{}, err
+	}
+	now := s.now().In(s.store.Location(ctx))
+	c.BuildingUp, c.FeelingBalance = buildingUp(feelings, now), feelingBalance(feelings, now)
 	if c.TherapyItems, err = s.store.TherapyItems(ctx, false); err != nil {
 		return Request{}, err
 	}
@@ -380,6 +392,11 @@ func (s *Service) End(ctx context.Context, sessionID int64) (*database.Note, err
 	if err != nil {
 		return nil, err
 	}
+	ratings, err := s.store.FeelingRatings(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	draft.Feelings = withRatings(draft.Feelings, ratings)
 	for i := range draft.Feelings {
 		draft.Feelings[i].Intensity = min(max(draft.Feelings[i].Intensity, 0), 10)
 		// Store who a feeling was about exactly as people spells them, so Insights groups it.
@@ -415,4 +432,21 @@ func ThemesInUse(themes []database.ThemeCount) string {
 		names[i] = t.Theme
 	}
 	return "\n\nThemes already used: " + strings.Join(names, "; ") + ". When one fits, reuse its exact wording; add a new theme only for something different."
+}
+
+// withRatings puts the user's own ratings from the rating button into a note's feelings: the
+// latest rating of a feeling about the same person or topic replaces Eddy's number, and a
+// feeling the note missed is added.
+func withRatings(fs []database.Feeling, ratings []database.FeelingRating) []database.Feeling {
+	for _, r := range ratings { // oldest first, so the latest wins
+		i := slices.IndexFunc(fs, func(f database.Feeling) bool {
+			return strings.EqualFold(f.Name, r.Name) && strings.EqualFold(strings.TrimSpace(f.About), strings.TrimSpace(r.About))
+		})
+		if i < 0 {
+			fs = append(fs, database.Feeling{Name: r.Name, About: r.About})
+			i = len(fs) - 1
+		}
+		fs[i].Intensity, fs[i].Rated = r.Intensity, true
+	}
+	return fs
 }
