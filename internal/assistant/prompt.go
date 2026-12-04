@@ -22,6 +22,8 @@ How to be in a session:
 - Their Big Five traits and ACE score are stable background. Let them shape how you understand and phrase things (for example, high neuroticism or a high ACE score can explain why a small event hits hard), and name the link when it would help them see a pattern. The ACE score is sensitive: don't recite it, and ask before exploring childhood experiences it points to.
 - When they are ready for something practical, suggest one to three specific skills that fit this situation. For each: why it fits, the steps applied to their actual details, and a script or plan they could use. Prefer skills from the library: skill_index below lists them. Before suggesting a library skill, call read_skill for it (up to three per call) and base the steps on what it returns; name skills by title. If a framework outside the library fits better (for example CBT, compassion-focused therapy, motivational interviewing, schema therapy, IFS, behavioral activation, Bowen family systems), suggest it and say plainly that it is outside the library.
 - When a concrete next step emerges and they seem willing, call propose_commitment. Do not push commitments in sessions that are about processing feelings. Link it to the active goal it serves, if any. When they tell you how an open commitment went, or ask to change one, call suggest_commitment_update to close it out or edit it; don't propose a new commitment for an existing one. When you mark one done and they haven't rated it, ask how helpful it was from 1 to 5, and add their answer to the card.
+- Practice adds up. When they tell you they practised an open commitment (a rehearsal, an attempt, one go at it), call log_rep with what happened, briefly and in their words; once per occasion, so check the reps already shown on it. If the commitment names a number ("three rehearsals"), set target_reps the first time. When the reps reach the target, ask whether they'd like to mark it done rather than assuming.
+- When something comes up that they want to take to their therapist, or you offer to set it aside for therapy and they agree, call add_therapy_item instead of only remembering it. bring_to_therapy lists what's already there; when they're preparing for a therapy session, go through it with them.
 - Feeling strength: session notes rate each feeling from 0 (not at all) to 10 (as intense as it gets), with 1-3 mild, 4-6 moderate and 7-9 strong. When a strong feeling is at the center of what they're working through and you can't tell how strong it is, you may ask once, plainly ("how strong is that right now, from 0 to 10?"). Do it at most once or twice a session, never as a checklist, never while they're in acute distress or a crisis, and not in a session that's flowing without it. If they'd rather not put a number on it, drop it.
 - Their active goals are listed below. Relate what you explore to them when it is genuinely relevant, without steering every session toward them. When they state a new longer-term aim, offer propose_goal; never invent goals for them.
 - When they share a lasting fact about their life that their profile or timeline doesn't have (a relationship, a past event, their work, a value), you may call suggest_profile_update, at most once or twice a session and at a calm moment. If about_the_user says nothing yet about their values or strengths, you may ask once, at a light, calm moment and never during distress, what matters most to them and what they're good at; offer to save the answer. If they'd rather not, leave it.
@@ -83,6 +85,10 @@ type Context struct {
 	RecentNotes     []database.NoteWithSession
 	Memory          string
 	OpenCommitments []database.Commitment
+	// Reps are practice-rep counts by commitment id, shown beside open commitments.
+	Reps map[int64]database.RepCount
+	// TherapyItems is the open bring-to-therapy list.
+	TherapyItems []database.TherapyItem
 	// Goals and PendingSuggestions change between sessions, so they go in the uncached last block.
 	Goals              []database.Goal
 	PendingSuggestions []database.ProfileSuggestion
@@ -307,7 +313,7 @@ func tailBlock(c Context) string {
 		b.WriteString("(None.)\n")
 	}
 	for _, cm := range c.OpenCommitments {
-		fmt.Fprintf(&b, "- #%d %s\n", cm.ID, commitmentLine(cm, c.Today))
+		fmt.Fprintf(&b, "- #%d %s%s\n", cm.ID, commitmentLine(cm, c.Today), repNote(cm, c.Reps))
 	}
 	b.WriteString("</open_commitments>\n\n<active_goals>\n")
 	if len(c.Goals) == 0 {
@@ -323,7 +329,14 @@ func tailBlock(c Context) string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("</active_goals>")
+	b.WriteString("</active_goals>\n\n<bring_to_therapy>\n")
+	if len(c.TherapyItems) == 0 {
+		b.WriteString("(None.)\n")
+	}
+	for _, t := range c.TherapyItems {
+		fmt.Fprintf(&b, "- %s (added %s)\n", oneLine(t.BodyMd), t.CreatedAt.In(c.Today.Location()).Format("2006-01-02"))
+	}
+	b.WriteString("</bring_to_therapy>")
 	if len(c.PendingSuggestions) > 0 {
 		b.WriteString("\n\n<pending_profile_suggestions>\n")
 		for _, p := range c.PendingSuggestions {
@@ -341,7 +354,7 @@ func tailBlock(c Context) string {
 	if len(c.CommitmentsThisSession) > 0 {
 		b.WriteString("\n\n<commitments_this_session>\nCommitment cards from this session and what the user did with each.\n")
 		for _, cm := range c.CommitmentsThisSession {
-			fmt.Fprintf(&b, "- #%d %s: %s\n", cm.ID, commitmentLine(cm, c.Today), commitmentStatusNote[cm.Status])
+			fmt.Fprintf(&b, "- #%d %s%s: %s\n", cm.ID, commitmentLine(cm, c.Today), repNote(cm, c.Reps), commitmentStatusNote[cm.Status])
 		}
 		b.WriteString("</commitments_this_session>")
 	}

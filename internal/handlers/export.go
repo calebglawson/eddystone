@@ -47,6 +47,8 @@ type export struct {
 	Timeline               []database.TimelineEvent         `json:"timeline"`
 	Goals                  []database.Goal                  `json:"goals"`
 	Commitments            []database.Commitment            `json:"commitments"`
+	Reps                   []database.Rep                   `json:"reps"`
+	TherapyItems           []database.TherapyItem           `json:"therapy_items"`
 	Sessions               []exportSession                  `json:"sessions"`
 	QuestionnaireResponses []database.QuestionnaireResponse `json:"questionnaire_responses"`
 	QuestionnaireChoices   map[string]bool                  `json:"questionnaire_choices"`
@@ -76,6 +78,12 @@ func (h *Handler) gatherExport(ctx context.Context) (export, error) {
 		return e, err
 	}
 	if e.Commitments, err = s.Commitments(ctx, 0); err != nil {
+		return e, err
+	}
+	if e.Reps, err = s.Reps(ctx); err != nil {
+		return e, err
+	}
+	if e.TherapyItems, err = s.TherapyItems(ctx, true); err != nil {
 		return e, err
 	}
 	if e.QuestionnaireResponses, err = s.QuestionnaireResponses(ctx); err != nil {

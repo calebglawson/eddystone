@@ -136,6 +136,12 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.CommitmentsThisSession, err = s.store.Commitments(ctx, sessionID); err != nil {
 		return Request{}, err
 	}
+	if c.Reps, err = s.store.RepCounts(ctx); err != nil {
+		return Request{}, err
+	}
+	if c.TherapyItems, err = s.store.TherapyItems(ctx, false); err != nil {
+		return Request{}, err
+	}
 	if c.Goals, err = s.store.Goals(ctx, 0, "active"); err != nil {
 		return Request{}, err
 	}

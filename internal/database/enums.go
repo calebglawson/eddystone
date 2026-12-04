@@ -91,3 +91,11 @@ const (
 	SkillStatusApproved SkillStatus = "approved"
 	SkillStatusRetired  SkillStatus = "retired"
 )
+
+type TherapyItemStatus string
+
+const (
+	TherapyItemStatusOpen    TherapyItemStatus = "open"
+	TherapyItemStatusBrought TherapyItemStatus = "brought"
+	TherapyItemStatusDropped TherapyItemStatus = "dropped"
+)

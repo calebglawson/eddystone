@@ -30,6 +30,7 @@ type commitmentTable struct {
 	GoalID        postgres.ColumnInteger
 	DueTime       postgres.ColumnString
 	DueRemindedAt postgres.ColumnTimestampz
+	TargetReps    postgres.ColumnInteger
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -84,8 +85,9 @@ func newCommitmentTableImpl(schemaName, tableName, alias string) commitmentTable
 		GoalIDColumn        = postgres.IntegerColumn("goal_id")
 		DueTimeColumn       = postgres.StringColumn("due_time")
 		DueRemindedAtColumn = postgres.TimestampzColumn("due_reminded_at")
-		allColumns          = postgres.ColumnList{IDColumn, SessionIDColumn, SkillSlugColumn, DescriptionColumn, DueOnColumn, StatusColumn, OutcomeMdColumn, HelpfulnessColumn, FollowedUpAtColumn, CreatedAtColumn, GoalIDColumn, DueTimeColumn, DueRemindedAtColumn}
-		mutableColumns      = postgres.ColumnList{SessionIDColumn, SkillSlugColumn, DescriptionColumn, DueOnColumn, StatusColumn, OutcomeMdColumn, HelpfulnessColumn, FollowedUpAtColumn, CreatedAtColumn, GoalIDColumn, DueTimeColumn, DueRemindedAtColumn}
+		TargetRepsColumn    = postgres.IntegerColumn("target_reps")
+		allColumns          = postgres.ColumnList{IDColumn, SessionIDColumn, SkillSlugColumn, DescriptionColumn, DueOnColumn, StatusColumn, OutcomeMdColumn, HelpfulnessColumn, FollowedUpAtColumn, CreatedAtColumn, GoalIDColumn, DueTimeColumn, DueRemindedAtColumn, TargetRepsColumn}
+		mutableColumns      = postgres.ColumnList{SessionIDColumn, SkillSlugColumn, DescriptionColumn, DueOnColumn, StatusColumn, OutcomeMdColumn, HelpfulnessColumn, FollowedUpAtColumn, CreatedAtColumn, GoalIDColumn, DueTimeColumn, DueRemindedAtColumn, TargetRepsColumn}
 		defaultColumns      = postgres.ColumnList{IDColumn, StatusColumn, CreatedAtColumn}
 	)
 
@@ -106,6 +108,7 @@ func newCommitmentTableImpl(schemaName, tableName, alias string) commitmentTable
 		GoalID:        GoalIDColumn,
 		DueTime:       DueTimeColumn,
 		DueRemindedAt: DueRemindedAtColumn,
+		TargetReps:    TargetRepsColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

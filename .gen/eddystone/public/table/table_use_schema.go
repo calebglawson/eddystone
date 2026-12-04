@@ -14,6 +14,7 @@ func UseSchema(schema string) {
 	Book = Book.FromSchema(schema)
 	ClientMemory = ClientMemory.FromSchema(schema)
 	Commitment = Commitment.FromSchema(schema)
+	CommitmentRep = CommitmentRep.FromSchema(schema)
 	DebriefOffer = DebriefOffer.FromSchema(schema)
 	Document = Document.FromSchema(schema)
 	DocumentChunk = DocumentChunk.FromSchema(schema)
@@ -34,5 +35,6 @@ func UseSchema(schema string) {
 	SkillDraftJob = SkillDraftJob.FromSchema(schema)
 	SkillMergeSuggestion = SkillMergeSuggestion.FromSchema(schema)
 	ThemeAlias = ThemeAlias.FromSchema(schema)
+	TherapyItem = TherapyItem.FromSchema(schema)
 	TimelineEvent = TimelineEvent.FromSchema(schema)
 }

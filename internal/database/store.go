@@ -106,7 +106,9 @@ type Commitment struct {
 	Helpfulness  *int16           `alias:"commitment.helpfulness" json:"helpfulness"`
 	FollowedUpAt *time.Time       `alias:"commitment.followed_up_at" json:"followed_up_at"`
 	GoalID       *int64           `alias:"commitment.goal_id" json:"goal_id"`
-	CreatedAt    time.Time        `alias:"commitment.created_at" json:"created_at"`
+	// TargetReps is how many practice reps it asks for, when it names a number.
+	TargetReps *int32    `alias:"commitment.target_reps" json:"target_reps"`
+	CreatedAt  time.Time `alias:"commitment.created_at" json:"created_at"`
 }
 
 // --- profile & timeline
@@ -392,7 +394,7 @@ func (s *Store) RecentNotes(ctx context.Context, exclude int64, n int64) ([]Note
 // --- commitments
 
 var commitmentCols = ColumnList{tbl.Commitment.ID, tbl.Commitment.SessionID, tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn,
-	tbl.Commitment.DueTime, tbl.Commitment.Status, tbl.Commitment.OutcomeMd, tbl.Commitment.Helpfulness, tbl.Commitment.FollowedUpAt, tbl.Commitment.GoalID, tbl.Commitment.CreatedAt}
+	tbl.Commitment.DueTime, tbl.Commitment.Status, tbl.Commitment.OutcomeMd, tbl.Commitment.Helpfulness, tbl.Commitment.FollowedUpAt, tbl.Commitment.GoalID, tbl.Commitment.TargetReps, tbl.Commitment.CreatedAt}
 
 func (s *Store) CreateCommitment(ctx context.Context, sessionID int64, skill *string, description string, due *Day, dueTime *Clock, goalID *int64) (Commitment, error) {
 	var out Commitment

@@ -239,6 +239,36 @@ func (s *Service) tools() []Tool {
 			},
 			Run: s.getMeasures,
 		},
+		// Not strict, though they save data: the strict grammar is near its size limit (see Tool.Strict).
+		// Their few fields are checked in Run.
+		{
+			Name: "log_rep",
+			Description: "Record one time the user practised an open commitment: a rehearsal, an attempt, one go at it. " +
+				"Call it when they tell you they did it, once per occasion; the reps already logged show on the commitment in open_commitments. Saved straight away; they can delete it on their Trying page.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"commitment_id": map[string]any{"type": "integer", "description": "The #id from open_commitments or commitments_this_session (an accepted one)."},
+					"done_on":       map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD it happened, or null for today."},
+					"note":          map[string]any{"type": "string", "description": "What happened in a sentence or two, close to their words: what they did, what their body did, how it went."},
+					"target_reps":   map[string]any{"type": []string{"integer", "null"}, "description": "How many reps the commitment asks for, if it names a number and none is set yet (or they change it); else null."},
+				},
+				"required": []string{"commitment_id", "done_on", "note", "target_reps"},
+			},
+			Run: s.logRep,
+		},
+		{
+			Name: "add_therapy_item",
+			Description: "Add something to the user's bring-to-therapy list, to raise with their therapist. " +
+				"Only when they want to take it to therapy, or you offered to set it aside and they agreed; not just because it's heavy. Check bring_to_therapy first so it isn't added twice. " +
+				"Saved straight away; they see, edit and tick off the list on their You page.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"item": map[string]any{"type": "string", "description": "One short line they'd recognise later without the session, in their words where possible."},
+				},
+				"required": []string{"item"},
+			},
+			Run: s.addTherapyItem,
+		},
 	}, s.webToolDefs()...)
 }
 

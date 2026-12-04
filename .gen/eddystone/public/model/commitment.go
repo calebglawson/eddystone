@@ -25,4 +25,5 @@ type Commitment struct {
 	GoalID        *int64
 	DueTime       *string
 	DueRemindedAt *time.Time
+	TargetReps    *int32
 }
