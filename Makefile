@@ -1,8 +1,12 @@
-.PHONY: test
+.PHONY: test eval
 
 # Packages share the test database, so run them one at a time.
 test:
 	go test ./... -p 1
+
+# Behavior evals against the real model (costs money); run before a release. EVAL_N runs per scenario.
+eval:
+	go test -tags eval -p 1 -count 1 -timeout 30m -run TestEval -v ./internal/assistant -args -eval.n=$(or $(EVAL_N),3)
 
 .PHONY: dev
 # Runs the API with the local config; scripts/setup.sh creates it.
