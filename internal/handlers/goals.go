@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,6 +43,8 @@ type goalInput struct {
 	TargetOn   Optional[database.Day]   `json:"target_on"`
 	TargetTime Optional[database.Clock] `json:"target_time"`
 	Status     *database.GoalStatus     `json:"status"`
+	// LinkCommitmentIDs, when accepting a suggested goal, are the offered commitments the user kept ticked.
+	LinkCommitmentIDs *[]int64 `json:"link_commitment_ids"`
 }
 
 // apply copies the set fields onto g, checking the status transition from g's current status.
@@ -68,6 +71,21 @@ func (in goalInput) apply(g *database.Goal) error {
 		g.Status = *in.Status
 	}
 	return nil
+}
+
+// keptLinks is the offered commitments the user kept: all of them unless kept is given, and never one
+// that wasn't offered.
+func keptLinks(offered []int64, kept *[]int64) []int64 {
+	if kept == nil {
+		return offered
+	}
+	out := []int64{}
+	for _, id := range *kept {
+		if slices.Contains(offered, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func (h *Handler) createGoal(c *gin.Context) {
@@ -109,6 +127,7 @@ func (h *Handler) patchGoal(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	wasProposed := g.Status == database.GoalStatusProposed
 	if err := in.apply(&g); err != nil {
 		badRequest(c, err.Error())
 		return
@@ -117,6 +136,13 @@ func (h *Handler) patchGoal(c *gin.Context) {
 	if err != nil {
 		fail(c, err)
 		return
+	}
+	if wasProposed && out.Status == database.GoalStatusActive && len(out.LinkCommitmentIDs) > 0 {
+		if _, err := h.Store.LinkGoalCommitments(c, out.ID, keptLinks(out.LinkCommitmentIDs, in.LinkCommitmentIDs)); err != nil {
+			fail(c, err)
+			return
+		}
+		out.LinkCommitmentIDs = nil
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -216,7 +242,7 @@ func (h *Handler) patchSuggestion(c *gin.Context) {
 		return
 	}
 	out, err := h.Store.ResolveSuggestion(c, p)
-	if errors.Is(err, database.ErrResolved) || errors.Is(err, database.ErrCommitmentChanged) {
+	if errors.Is(err, database.ErrResolved) || errors.Is(err, database.ErrCommitmentChanged) || errors.Is(err, database.ErrGoalNotActive) {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
 	}

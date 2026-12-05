@@ -478,15 +478,19 @@ type CommitmentChange struct {
 	Description *string           `json:"description"`
 	DueOn       *Day              `json:"due_on"`
 	DueTime     *Clock            `json:"due_time"` // with DueOn: the new time, or none when nil
+	GoalID      *int64            `json:"goal_id"`  // link it to this active goal
 }
 
 // ErrCommitmentChanged means a suggested change no longer applies: the commitment
 // was closed (or deleted) after the card was made.
 var ErrCommitmentChanged = errors.New("this commitment is no longer open, so the change wasn't applied")
 
+// ErrGoalNotActive means a suggested link points at a goal that was since achieved, dropped or deleted.
+var ErrGoalNotActive = errors.New("that goal is no longer active, so the commitment wasn't linked")
+
 // Validate reports what's wrong with a change, or nil.
 func (ch CommitmentChange) Validate() error {
-	if ch.Status == nil && ch.OutcomeMd == nil && ch.Helpfulness == nil && ch.Description == nil && ch.DueOn == nil {
+	if ch.Status == nil && ch.OutcomeMd == nil && ch.Helpfulness == nil && ch.Description == nil && ch.DueOn == nil && ch.GoalID == nil {
 		return errors.New("nothing to change")
 	}
 	if ch.Status != nil && *ch.Status != CommitmentStatusDone && *ch.Status != CommitmentStatusDropped {
@@ -538,6 +542,17 @@ func applyCommitmentChange(ctx context.Context, tx *sql.Tx, id *int64, raw json.
 	}
 	if ch.DueOn != nil {
 		cur.DueOn, cur.DueTime = ch.DueOn, ch.DueTime
+	}
+	if ch.GoalID != nil {
+		var status string
+		err := tx.QueryRowContext(ctx, `SELECT status FROM goal WHERE id = $1`, *ch.GoalID).Scan(&status)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if status != string(GoalStatusActive) {
+			return ErrGoalNotActive
+		}
+		cur.GoalID = ch.GoalID
 	}
 	_, err = updateCommitment(ctx, tx, cur)
 	return err

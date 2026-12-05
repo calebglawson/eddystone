@@ -11,6 +11,7 @@ import (
 	tbl "eddystone/.gen/eddystone/public/table"
 
 	. "github.com/go-jet/jet/v2/postgres"
+	"github.com/lib/pq"
 )
 
 // ErrResolved means a suggestion was already accepted or dismissed.
@@ -26,17 +27,23 @@ type Goal struct {
 	Status     GoalStatus `alias:"goal.status" json:"status"`
 	TargetOn   *Day       `alias:"goal.target_on" json:"target_on"`
 	TargetTime *Clock     `alias:"goal.target_time" json:"target_time"` // refines TargetOn
-	CreatedAt  time.Time  `alias:"goal.created_at" json:"created_at"`
-	UpdatedAt  time.Time  `alias:"goal.updated_at" json:"updated_at"`
+	// LinkCommitmentIDs are open commitments a suggested goal offers to link; accepting the goal links them.
+	LinkCommitmentIDs pq.Int64Array `alias:"goal.link_commitment_ids" json:"link_commitment_ids"`
+	CreatedAt         time.Time     `alias:"goal.created_at" json:"created_at"`
+	UpdatedAt         time.Time     `alias:"goal.updated_at" json:"updated_at"`
 }
 
-var goalCols = ColumnList{tbl.Goal.ID, tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn, tbl.Goal.TargetTime, tbl.Goal.CreatedAt, tbl.Goal.UpdatedAt}
+var goalCols = ColumnList{tbl.Goal.ID, tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn, tbl.Goal.TargetTime, tbl.Goal.LinkCommitmentIds, tbl.Goal.CreatedAt, tbl.Goal.UpdatedAt}
 
 // CreateGoal stores a goal; status is "proposed" when a session suggests it, "active" when the user adds it.
 func (s *Store) CreateGoal(ctx context.Context, g Goal) (Goal, error) {
 	var out Goal
-	err := tbl.Goal.INSERT(tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn, tbl.Goal.TargetTime).
-		MODEL(model.Goal{SessionID: g.SessionID, Title: g.Title, WhyMd: g.WhyMd, Status: string(g.Status), TargetOn: timePtr(g.TargetOn), TargetTime: clockPtr(clockOn(g.TargetOn, g.TargetTime))}).
+	links := g.LinkCommitmentIDs
+	if links == nil {
+		links = pq.Int64Array{}
+	}
+	err := tbl.Goal.INSERT(tbl.Goal.SessionID, tbl.Goal.Title, tbl.Goal.WhyMd, tbl.Goal.Status, tbl.Goal.TargetOn, tbl.Goal.TargetTime, tbl.Goal.LinkCommitmentIds).
+		MODEL(model.Goal{SessionID: g.SessionID, Title: g.Title, WhyMd: g.WhyMd, Status: string(g.Status), TargetOn: timePtr(g.TargetOn), TargetTime: clockPtr(clockOn(g.TargetOn, g.TargetTime)), LinkCommitmentIds: links}).
 		RETURNING(goalCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
@@ -77,6 +84,25 @@ func (s *Store) UpdateGoal(ctx context.Context, g Goal) (Goal, error) {
 		tbl.Goal.UpdatedAt.SET(TimestampzExp(NOW())),
 	).WHERE(tbl.Goal.ID.EQ(Int64(g.ID))).RETURNING(goalCols).QueryContext(ctx, s.db, &out)
 	return out, notFound(err)
+}
+
+// LinkGoalCommitments links those of ids that are still open and have no goal to the goal, and clears
+// the goal's offered links. It returns how many it linked.
+func (s *Store) LinkGoalCommitments(ctx context.Context, goalID int64, ids []int64) (int, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	res, err := tx.ExecContext(ctx, `UPDATE commitment SET goal_id = $1 WHERE id = ANY($2) AND status = 'active' AND goal_id IS NULL`, goalID, pq.Int64Array(ids))
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE goal SET link_commitment_ids = '{}' WHERE id = $1`, goalID); err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), tx.Commit()
 }
 
 func (s *Store) DeleteGoal(ctx context.Context, id int64) error {

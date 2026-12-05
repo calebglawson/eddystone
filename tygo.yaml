@@ -3,6 +3,7 @@
 type_mappings:
   time.Time: "string /* RFC 3339 */"
   pq.StringArray: "string[]"
+  pq.Int64Array: "number[]"
   json.RawMessage: "unknown"
   database.Day: "database.Day"
   database.Clock: "database.Clock"

@@ -120,3 +120,76 @@ func TestGoalAndSuggestionTools(t *testing.T) {
 }
 
 func jsonInt(n int64) string { b, _ := json.Marshal(n); return string(b) }
+
+// Eddy can offer to link an unlinked open commitment to an active goal, and a suggested goal can
+// offer the open commitments that serve it; nothing links until the user accepts.
+func TestLinkCommitmentsToGoals(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := store.CreateGoal(ctx, database.Goal{Title: "Sleep before midnight", Status: "active"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.DeleteGoal(ctx, goal.ID) })
+	walk, _ := store.AddCommitment(ctx, nil, "Phone in the hallway at 11", nil, nil, nil)
+	read, _ := store.AddCommitment(ctx, nil, "Read a chapter in bed", nil, nil, nil)
+
+	// Existing goal: a link card; an inactive goal is refused.
+	link := func(cm database.Commitment, goalID int64) ([]Event, error) {
+		var events []Event
+		in := `{"commitment_id":` + jsonInt(cm.ID) + `,"status":"open","outcome_md":null,"helpfulness":null,"description":null,"due_on":null,"due_time":null,"goal_id":` + jsonInt(goalID) + `,"reason":"It serves your sleep goal."}`
+		_, err := svc.suggestCommitmentUpdate(ctx, sess.ID, json.RawMessage(in), func(e Event) { events = append(events, e) })
+		return events, err
+	}
+	if _, err := link(walk, 999999999); err == nil {
+		t.Error("unknown goal accepted")
+	}
+	events, err := link(walk, goal.ID)
+	if err != nil || len(events) != 1 || events[0].Suggestion == nil {
+		t.Fatalf("events = %+v, %v", events, err)
+	}
+	if got, _ := store.Commitment(ctx, walk.ID); got.GoalID != nil {
+		t.Fatal("linked before accept")
+	}
+	p := *events[0].Suggestion
+	p.Status = "accepted"
+	if _, err := store.ResolveSuggestion(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.Commitment(ctx, walk.ID); got.GoalID == nil || *got.GoalID != goal.ID {
+		t.Fatalf("goal_id = %v", got.GoalID)
+	}
+
+	// New goal: it carries the offered links, refuses one already linked, and accepting links the kept ones.
+	propose := func(ids string) (database.Goal, error) {
+		var g database.Goal
+		_, err := svc.proposeGoal(ctx, sess.ID, json.RawMessage(`{"title":"Wind down earlier","why_md":"","target_on":null,"target_time":null,"commitment_ids":`+ids+`}`), func(e Event) {
+			if e.Goal != nil {
+				g = *e.Goal
+			}
+		})
+		return g, err
+	}
+	if _, err := propose("[" + jsonInt(walk.ID) + "]"); err == nil {
+		t.Error("offered a commitment that already has a goal")
+	}
+	g, err := propose("[" + jsonInt(read.ID) + "]")
+	if err != nil || len(g.LinkCommitmentIDs) != 1 || g.LinkCommitmentIDs[0] != read.ID {
+		t.Fatalf("goal = %+v, %v", g, err)
+	}
+	t.Cleanup(func() { _ = store.DeleteGoal(ctx, g.ID) })
+	if n, err := store.LinkGoalCommitments(ctx, g.ID, g.LinkCommitmentIDs); err != nil || n != 1 {
+		t.Fatalf("linked %d, %v", n, err)
+	}
+	if got, _ := store.Commitment(ctx, read.ID); got.GoalID == nil || *got.GoalID != g.ID {
+		t.Fatalf("goal_id = %v", got.GoalID)
+	}
+	if after, _ := store.Goal(ctx, g.ID); len(after.LinkCommitmentIDs) != 0 {
+		t.Errorf("offered links not cleared: %v", after.LinkCommitmentIDs)
+	}
+}

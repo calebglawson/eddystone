@@ -11,6 +11,8 @@ import (
 	"eddystone/internal/database"
 	"eddystone/internal/instruments"
 	"eddystone/internal/library"
+
+	"github.com/lib/pq"
 )
 
 // searchResultLimit caps one search_history result (~2k tokens), since tool
@@ -52,8 +54,10 @@ func (s *Service) tools() []Tool {
 					"why_md":      map[string]any{"type": "string", "description": "Why it matters to them, in one to three sentences, from what they said."},
 					"target_on":   map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD if they named a time frame, else null."},
 					"target_time": map[string]any{"type": []string{"string", "null"}, "description": "HH:MM (24-hour, their local time) only if they named a time of day; else null. Needs target_on."},
+					"commitment_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"},
+						"description": "Ids from open_commitments that have no [goal #id] and clearly serve this goal. The card offers to link them when the goal is accepted. [] if none."},
 				},
-				"required": []string{"title", "why_md", "target_on", "target_time"},
+				"required": []string{"title", "why_md", "target_on", "target_time", "commitment_ids"},
 			},
 			Run: s.proposeGoal,
 		},
@@ -167,7 +171,7 @@ func (s *Service) tools() []Tool {
 		{
 			Name:   "suggest_commitment_update",
 			Strict: true,
-			Description: "Suggest closing out or changing one of the user's open commitments: marking it done or dropped with how it went, or rewording it or moving its due date. " +
+			Description: "Suggest closing out or changing one of the user's open commitments: marking it done or dropped with how it went, rewording it, moving its due date, or linking it to an active goal it serves. " +
 				"Use it only when the user has told you how it went or asked to change it; never guess an outcome or a rating. " +
 				"When marking it done without a rating from the user, make the card, then ask in your reply how helpful it was from 1 to 5; when they answer, call again with helpfulness to update the card. Don't ask for a rating when dropping it. " +
 				"The user sees a card they can accept, edit or dismiss; nothing changes until they accept. Calling it again for the same commitment updates that card.",
@@ -180,9 +184,10 @@ func (s *Service) tools() []Tool {
 					"description":   map[string]any{"type": []string{"string", "null"}, "description": "New wording, only if they asked to change it; else null."},
 					"due_on":        map[string]any{"type": []string{"string", "null"}, "description": "New due date YYYY-MM-DD, only if they asked to move it; else null."},
 					"due_time":      map[string]any{"type": []string{"string", "null"}, "description": "With due_on: the new time HH:MM (24-hour, their local time) if they named one, else null for none."},
+					"goal_id":       map[string]any{"type": []string{"integer", "null"}, "description": "Link it to this goal, an id from active_goals: when it has no [goal #id] and clearly serves that goal, or they asked. Else null."},
 					"reason":        map[string]any{"type": "string", "description": "One short sentence for the user."},
 				},
-				"required": []string{"commitment_id", "status", "outcome_md", "helpfulness", "description", "due_on", "due_time", "reason"},
+				"required": []string{"commitment_id", "status", "outcome_md", "helpfulness", "description", "due_on", "due_time", "goal_id", "reason"},
 			},
 			Run: s.suggestCommitmentUpdate,
 		},
@@ -457,10 +462,11 @@ func parseClock(v *string, field string) (*database.Clock, error) {
 
 func (s *Service) proposeGoal(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
 	var in struct {
-		Title      string  `json:"title"`
-		WhyMd      string  `json:"why_md"`
-		TargetOn   *string `json:"target_on"`
-		TargetTime *string `json:"target_time"`
+		Title         string  `json:"title"`
+		WhyMd         string  `json:"why_md"`
+		TargetOn      *string `json:"target_on"`
+		TargetTime    *string `json:"target_time"`
+		CommitmentIDs []int64 `json:"commitment_ids"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
@@ -477,7 +483,17 @@ func (s *Service) proposeGoal(ctx context.Context, sessionID int64, input json.R
 	if err != nil {
 		return "", err
 	}
-	g, err := s.store.CreateGoal(ctx, database.Goal{SessionID: &sessionID, Title: in.Title, WhyMd: strings.TrimSpace(in.WhyMd), Status: "proposed", TargetOn: target, TargetTime: targetTime})
+	links := pq.Int64Array{}
+	for _, id := range in.CommitmentIDs {
+		cm, err := s.store.Commitment(ctx, id)
+		if err != nil || cm.Status != database.CommitmentStatusActive || cm.GoalID != nil {
+			return "", fmt.Errorf("commitment #%d is not an open commitment without a goal; list only ids from open_commitments with no [goal #id]", id)
+		}
+		if !slices.Contains(links, id) {
+			links = append(links, id)
+		}
+	}
+	g, err := s.store.CreateGoal(ctx, database.Goal{SessionID: &sessionID, Title: in.Title, WhyMd: strings.TrimSpace(in.WhyMd), Status: "proposed", TargetOn: target, TargetTime: targetTime, LinkCommitmentIDs: links})
 	if err != nil {
 		return "", errors.New("could not save the goal")
 	}
@@ -742,6 +758,7 @@ func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, 
 		Description  *string `json:"description"`
 		DueOn        *string `json:"due_on"`
 		DueTime      *string `json:"due_time"`
+		GoalID       *int64  `json:"goal_id"`
 		Reason       string  `json:"reason"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
@@ -774,7 +791,15 @@ func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, 
 		st := database.CommitmentStatus(in.Status)
 		status = &st
 	}
-	ch := database.CommitmentChange{Status: status, OutcomeMd: blank(in.OutcomeMd), Helpfulness: in.Helpfulness, Description: blank(in.Description), DueOn: due, DueTime: dueTime}
+	if in.GoalID != nil {
+		if g, err := s.store.Goal(ctx, *in.GoalID); err != nil || g.Status != database.GoalStatusActive {
+			return "", fmt.Errorf("goal #%d is not an active goal; use an id from active_goals or null", *in.GoalID)
+		}
+		if cm.GoalID != nil && *cm.GoalID == *in.GoalID {
+			in.GoalID = nil // already linked
+		}
+	}
+	ch := database.CommitmentChange{Status: status, OutcomeMd: blank(in.OutcomeMd), Helpfulness: in.Helpfulness, Description: blank(in.Description), DueOn: due, DueTime: dueTime, GoalID: in.GoalID}
 	if err := ch.Validate(); err != nil {
 		return "", err
 	}

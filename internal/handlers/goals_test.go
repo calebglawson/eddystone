@@ -47,3 +47,13 @@ func TestGoalTargetPatch(t *testing.T) {
 		}
 	}
 }
+
+func TestKeptLinks(t *testing.T) {
+	offered := []int64{3, 5}
+	if got := keptLinks(offered, nil); len(got) != 2 {
+		t.Errorf("nil kept = %v, want all offered", got)
+	}
+	if got := keptLinks(offered, &[]int64{5, 9}); len(got) != 1 || got[0] != 5 {
+		t.Errorf("kept = %v, want [5] (9 wasn't offered)", got)
+	}
+}
