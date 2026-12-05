@@ -43,11 +43,11 @@ func Prepare(kind, filename, content string, selfLabel *string) error {
 
 const digestSystem = `You summarize one document from a person's therapy history for their private reflection app. Later, an AI reflection partner reads your summary instead of the full document, so capture what matters for their growth: what was explored, insights, homework or suggestions, recurring patterns, and how they felt. Write in second person ("you"). Use only what the document says; never infer diagnoses. In transcripts, lines labeled "You" are the person; other labels are their therapist or others present.`
 
-const conversationDigestSystem = `You summarize one conversation between a person and someone in their life (a chat export) for the person's private reflection app. Later, an AI reflection partner reads your summary instead of the full conversation, so capture what matters for their growth: what happened between them, what each seemed to feel and need, patterns in how they talk to each other, what's unresolved, and insights. Write in second person ("you"). Lines labeled "You" are the person; other labels are the people they were talking with. Bracketed text like [photo: ...] or [voice message: "..."] describes media they sent. Use only what the conversation says. Never diagnose or label anyone, least of all the other person, who isn't here to give their side. Profile suggestions are only about the person, never the other person. Homework is usually empty: leave it empty unless someone suggested something to try.`
+const conversationDigestSystem = `You summarize one conversation between a person and someone in their life (a chat export) for the person's private reflection app. Later, an AI reflection partner reads your summary instead of the full conversation, so capture what matters for their growth: what happened between them, what each seemed to feel and need, patterns in how they talk to each other, what's unresolved, and insights. Write in second person ("you"). Lines labeled "You" are the person; other labels are the people they were talking with. Bracketed text like [photo: ...] or [voice message: "..."] describes media they sent. Use only what the conversation says. Never diagnose or label anyone, least of all the other person, who isn't here to give their side. Homework is usually empty: leave it empty unless someone suggested something to try.`
 
 var digestSchema = map[string]any{
 	"type": "object", "additionalProperties": false,
-	"required": []string{"summary_md", "themes", "insights", "homework", "key_moments", "profile_suggestions"},
+	"required": []string{"summary_md", "themes", "insights", "homework", "key_moments"},
 	"properties": map[string]any{
 		"summary_md": map[string]any{"type": "string", "description": "What was explored and how it went. Markdown, under 250 words."},
 		"themes":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "3-7 short topic or pattern labels."},
@@ -56,8 +56,6 @@ var digestSchema = map[string]any{
 		"key_moments": map[string]any{"type": "array", "description": "At most 5 moments worth remembering, with a short exact quote (under 30 words).",
 			"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"speaker", "quote", "why"},
 				"properties": map[string]any{"speaker": map[string]any{"type": "string"}, "quote": map[string]any{"type": "string"}, "why": map[string]any{"type": "string"}}}},
-		"profile_suggestions": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
-			"description": "Durable facts or patterns about the person worth adding to their About me page, one sentence each, written in first person. Empty if none."},
 	},
 }
 

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	"eddystone/internal/database"
@@ -151,14 +150,6 @@ func (h *Handler) patchGoal(c *gin.Context) {
 
 func (h *Handler) listSuggestions(c *gin.Context) {
 	f := database.SuggestionFilter{Status: c.Query("status")}
-	if d := c.Query("document_id"); d != "" {
-		id, err := strconv.ParseInt(d, 10, 64)
-		if err != nil {
-			badRequest(c, "invalid document_id")
-			return
-		}
-		f.DocumentID = id
-	}
 	ps, err := h.Store.Suggestions(c, f)
 	if err != nil {
 		fail(c, err)

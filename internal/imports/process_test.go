@@ -21,7 +21,7 @@ func (f fakeStructurer) Structured(context.Context, assistant.Request, string, m
 	if f.err != nil {
 		return nil, f.err
 	}
-	return json.RawMessage(`{"summary_md":"You talked about your coworker.","themes":["perfectionism"],"insights":[],"homework":[],"key_moments":[],"profile_suggestions":[]}`), nil
+	return json.RawMessage(`{"summary_md":"You talked about your coworker.","themes":["perfectionism"],"insights":[],"homework":[],"key_moments":[]}`), nil
 }
 
 func testDB(t *testing.T) (*sql.DB, *database.Store) {

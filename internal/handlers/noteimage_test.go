@@ -27,7 +27,7 @@ func (m *noteImageModel) Structured(_ context.Context, req assistant.Request, _ 
 		m.sawImage = len(req.Turns) == 1 && strings.Contains(string(req.Turns[0].Blocks), `"image/jpeg"`)
 		return json.RawMessage(`{"description":"A handwritten page: \"slow down\"."}`), nil
 	}
-	return json.RawMessage(`{"summary_md":"A note to slow down.","themes":[],"insights":[],"homework":[],"key_moments":[],"profile_suggestions":[]}`), nil
+	return json.RawMessage(`{"summary_md":"A note to slow down.","themes":[],"insights":[],"homework":[],"key_moments":[]}`), nil
 }
 
 // A picture note keeps a resized JPEG, and the worker adds its description to the note's text.

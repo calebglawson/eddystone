@@ -21,7 +21,7 @@ func digestedTranscript(t *testing.T, store *database.Store, title string) datab
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.CompleteDocument(ctx, doc.ID, nil, json.RawMessage(`{"summary_md":"You talked about `+title+`.","themes":[],"insights":[],"homework":[],"key_moments":[],"profile_suggestions":[]}`)); err != nil {
+	if err := store.CompleteDocument(ctx, doc.ID, nil, json.RawMessage(`{"summary_md":"You talked about `+title+`.","themes":[],"insights":[],"homework":[],"key_moments":[]}`)); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.DeleteDocument(ctx, doc.ID) })

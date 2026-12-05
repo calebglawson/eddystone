@@ -35,7 +35,7 @@ func (m *recordingModel) Structured(_ context.Context, req assistant.Request, _ 
 	if req.Kind == "image_describe" {
 		return json.RawMessage(`{"description":"A cat with big pleading eyes."}`), nil
 	}
-	return json.RawMessage(`{"summary_md":"You and Sam made up.","themes":["repair"],"insights":[],"homework":[],"key_moments":[],"profile_suggestions":[]}`), nil
+	return json.RawMessage(`{"summary_md":"You and Sam made up.","themes":["repair"],"insights":[],"homework":[],"key_moments":[]}`), nil
 }
 
 func (m *recordingModel) count(kind string) int {

@@ -40,12 +40,11 @@ type KeyMoment struct {
 
 // Digest is a document's summary, written once when it is imported.
 type Digest struct {
-	SummaryMd          string      `json:"summary_md"`
-	Themes             []string    `json:"themes"`
-	Insights           []string    `json:"insights"`
-	Homework           []string    `json:"homework"`
-	KeyMoments         []KeyMoment `json:"key_moments"`
-	ProfileSuggestions []string    `json:"profile_suggestions"`
+	SummaryMd  string      `json:"summary_md"`
+	Themes     []string    `json:"themes"`
+	Insights   []string    `json:"insights"`
+	Homework   []string    `json:"homework"`
+	KeyMoments []KeyMoment `json:"key_moments"`
 }
 
 func (d *Digest) Scan(src any) error { return scanJSON(src, d) }

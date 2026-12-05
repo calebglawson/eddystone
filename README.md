@@ -127,7 +127,7 @@ On the Library page, upload a PDF you own, choose a page range (the whole book b
 
 ## Goals and profile suggestions
 
-The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal. In a session Eddy can call `propose_goal` when you state a goal, and `suggest_profile_update` when you share a lasting fact your About me or timeline lacks. Both appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me or adds a timeline event. Import digests' About-me suggestions use the same cards, on the import's page and at the top of Profile.
+The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal. In a session Eddy can call `propose_goal` when you state a goal, and `suggest_profile_update` when you share a lasting fact your About me or timeline lacks. Both appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me or adds a timeline event.
 
 ## Memory, greeting and safety
 

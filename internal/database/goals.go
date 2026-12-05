@@ -154,9 +154,8 @@ func (s *Store) CreateSuggestion(ctx context.Context, p ProfileSuggestion) (Prof
 
 // SuggestionFilter narrows Suggestions; zero fields don't filter.
 type SuggestionFilter struct {
-	Status     string
-	SessionID  int64
-	DocumentID int64
+	Status    string
+	SessionID int64
 }
 
 func (s *Store) Suggestions(ctx context.Context, f SuggestionFilter) ([]ProfileSuggestion, error) {
@@ -167,9 +166,6 @@ func (s *Store) Suggestions(ctx context.Context, f SuggestionFilter) ([]ProfileS
 	}
 	if f.SessionID != 0 {
 		cond = cond.AND(t.SessionID.EQ(Int64(f.SessionID)))
-	}
-	if f.DocumentID != 0 {
-		cond = cond.AND(t.DocumentID.EQ(Int64(f.DocumentID)))
 	}
 	out := []ProfileSuggestion{}
 	err := SELECT(suggestionCols).FROM(t).WHERE(cond).ORDER_BY(t.CreatedAt.ASC()).QueryContext(ctx, s.db, &out)

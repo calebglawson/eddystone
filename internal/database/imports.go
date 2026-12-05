@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	tbl "eddystone/.gen/eddystone/public/table"
@@ -150,30 +149,6 @@ func (s *Store) CompleteDocument(ctx context.Context, id int64, chunks []Chunk, 
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE document SET status = 'digested', error = NULL, digest = $2::jsonb WHERE id = $1`, id, string(digest)); err != nil {
 		return err
-	}
-	// The digest's About-me suggestions become reviewable rows; undecided ones from an earlier digest are replaced.
-	var d struct {
-		ProfileSuggestions []string `json:"profile_suggestions"`
-	}
-	if err := json.Unmarshal(digest, &d); err != nil {
-		return err
-	}
-	ps := tbl.ProfileSuggestion
-	if _, err := ps.DELETE().WHERE(ps.DocumentID.EQ(Int64(id)).AND(ps.Status.EQ(String("proposed")))).ExecContext(ctx, tx); err != nil {
-		return err
-	}
-	ins := ps.INSERT(ps.DocumentID, ps.Kind, ps.AboutText)
-	n := 0
-	for _, text := range d.ProfileSuggestions {
-		if text = strings.TrimSpace(text); text != "" {
-			ins = ins.VALUES(id, "about", text)
-			n++
-		}
-	}
-	if n > 0 {
-		if _, err := ins.ExecContext(ctx, tx); err != nil {
-			return err
-		}
 	}
 	return tx.Commit()
 }
