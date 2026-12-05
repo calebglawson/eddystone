@@ -34,7 +34,7 @@ func (h *Handler) createRecording(c *gin.Context) {
 	}
 	title, other := strings.TrimSpace(in.Title), strings.TrimSpace(in.OtherLabel)
 	if title == "" {
-		title = "Therapy session"
+		title = "Therapy recording"
 	}
 	if other == "" || strings.EqualFold(other, "you") {
 		other = "Therapist"

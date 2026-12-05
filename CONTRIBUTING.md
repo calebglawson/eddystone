@@ -18,5 +18,14 @@ The UI's words are the API's words. Database tables keep their original names, b
 | **Summarize** (again) | `POST /documents/:id/summarize`; the result is the `digest` field, status `digested` | `imports.Processor` | `document.digest` |
 | **Tidy tags & frameworks** | `/library/tidy-tags/preview`, `/apply` | `authoring.TidyTags`; config call key `skill_retag` (kept so existing configs work) | `skill` |
 | **Restore** an edited built-in skill | `POST /library/:slug/restore` | `restoreSkill` | deletes the `skill` row |
+| **Bring to therapy** (Trying tab): things to raise with a therapist | `/therapy-items` | `TherapyItem` | `therapy_item` |
+| **Eddy's notes**: what Eddy keeps between sessions (never "memory") | export section `memory` | | |
+| A **session** is a conversation with Eddy; a therapy appointment you record is a **recording** | `/sessions`, `/recordings` | | |
+| **Delete** your own record (with Undo), **Dismiss** a suggestion, **Drop** an active goal or commitment, **Discard** unsaved work, **Remove** a built-in skill from the library | | | |
+
+Two wording rules that have no API name:
+
+- Say **Eddy**, not Claude, except where the text tells you your data goes to Claude (the consent notice, explaining a questionnaire, drafting skills, summarizing imports). There it's a disclosure, so it names the model.
+- Empty lists: "No {things} yet." for a list that grows with use, "Nothing {state}." for a queue that empties ("Nothing waiting.", "Nothing to tidy.").
 
 Leftover old names that are deliberate: the UI moves `eddy.*` localStorage keys to `eddystone.*` once on load (`src/main.tsx`), and `.gitignore` still blocks `.eddy_config.json` so an older checkout can't commit its database URL.
