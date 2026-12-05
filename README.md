@@ -86,7 +86,7 @@ Tests that need Postgres skip when `EDDYSTONE_TEST_DATABASE_URL` is unset.
 ## Releasing
 
 1. Run `make types-check` and commit any generated files (UI types in eddystone-ui, `internal/handlers/contract.go` here).
-1. Run `make eval` (needs the test database and an Anthropic key; costs a few dollars): scripted turns against the real model, checked in code and graded by a cheaper model. Safety scenarios must pass every run, the rest 2 of 3.
+1. If the release changes what the model sees (prompts, tool definitions or descriptions, model or effort settings), run `make eval` (needs the test database and an Anthropic key; costs a few dollars). Skip it otherwise. It runs scripted turns against the real model, checked in code and graded by a cheaper model. Safety scenarios must pass every run, the rest 2 of 3.
 2. Pick the version (`vMAJOR.MINOR.PATCH`; while it's 0.x, bump MINOR when the API changes) and write it to `UI_VERSION`; commit.
 3. Tag both repos with the same version and push the tags: `git tag -a v0.2.0 -m v0.2.0 && git push origin main v0.2.0`, here and in `../eddystone-ui`.
 
