@@ -89,6 +89,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/sessions", h.createSession)
 	r.GET("/sessions/:id", h.getSession)
 	r.POST("/sessions/:id/messages", h.sendMessage)
+	r.POST("/sessions/:id/react", h.react)
 	r.POST("/sessions/:id/greet", h.greet)
 	r.GET("/sessions/:id/stream", h.resumeStream)
 	r.POST("/sessions/:id/stop", h.stopReply)
@@ -655,6 +656,45 @@ func (h *Handler) sendMessage(c *gin.Context) {
 	}
 	h.stream(c, id, "Something went wrong getting a reply. Your message was saved; try again.", func(ctx context.Context, emit func(assistant.Event)) error {
 		return h.Assistant.Send(ctx, id, in.Text, in.DocumentIDs, in.Voice, emit)
+	})
+}
+
+// react streams Eddy's reply to what the user just did on cards, with no message from them.
+func (h *Handler) react(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Events []assistant.CardEvent `json:"events"`
+		Voice  bool                  `json:"voice"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || len(in.Events) == 0 || len(in.Events) > 20 {
+		badRequest(c, "send 1 to 20 card events")
+		return
+	}
+	for _, e := range in.Events {
+		if !slices.Contains(assistant.CardEventKinds, e.Kind) {
+			badRequest(c, "unknown card event kind")
+			return
+		}
+	}
+	if sess, err := h.Store.Session(c, id); err != nil {
+		fail(c, err)
+		return
+	} else if ending, err := h.expireIfOver(c, sess); err != nil || ending {
+		fail(c, cmp.Or(err, assistant.ErrSessionEnded))
+		return
+	} else if sess.EndedAt != nil {
+		fail(c, assistant.ErrSessionEnded)
+		return
+	}
+	h.stream(c, id, "Eddy couldn't reply to that. Say something to carry on.", func(ctx context.Context, emit func(assistant.Event)) error {
+		err := h.Assistant.React(ctx, id, in.Events, in.Voice, emit)
+		if errors.Is(err, assistant.ErrNoCardEvents) {
+			return nil // undone before the reply started: nothing to say
+		}
+		return err
 	})
 }
 

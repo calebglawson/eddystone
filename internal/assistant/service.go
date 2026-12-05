@@ -257,7 +257,34 @@ func (s *Service) Send(ctx context.Context, sessionID int64, text string, attach
 	if _, err := s.store.AddMessages(ctx, sessionID, database.NewMessage{Role: "user", Text: text, Blocks: user}); err != nil {
 		return err
 	}
+	return s.reply(ctx, sessionID, voice, emit)
+}
 
+// React stores what the user just did on cards (see CardEvent) as a turn they didn't
+// type, then streams the reply, so Eddy answers a tap without waiting for a message.
+func (s *Service) React(ctx context.Context, sessionID int64, events []CardEvent, voice bool, emit func(Event)) error {
+	defer s.lock(sessionID)()
+	sess, err := s.store.Session(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if sess.EndedAt != nil {
+		return ErrSessionEnded
+	}
+	cue, err := s.describeCardEvents(ctx, sessionID, events)
+	if err != nil {
+		return err
+	}
+	// No Text: the cue stays out of the visible transcript, like tool results.
+	if _, err := s.store.AddMessages(ctx, sessionID, database.NewMessage{Role: "user", Blocks: userText(cue).Blocks}); err != nil {
+		return err
+	}
+	return s.reply(ctx, sessionID, voice, emit)
+}
+
+// reply streams the assistant's answer to the latest user turn, running tool calls
+// until the model stops asking for them. The caller holds the session lock.
+func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit func(Event)) error {
 	wroteText := false
 	for range maxToolRounds {
 		req, err := s.request(ctx, sessionID, voice)
