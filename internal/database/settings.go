@@ -17,28 +17,25 @@ type Settings struct {
 	Headphones    bool    `json:"headphones"`
 	DebriefOffers bool    `json:"debrief_offers"`
 	TimeZone      string  `json:"time_zone"` // IANA name the user picked; empty until they do (the server's zone is used)
-	// SessionCheckInMinutes: after this much active time in one session Eddy asks once about keeping going; 0 is off.
-	SessionCheckInMinutes int `json:"session_check_in_minutes"`
 }
 
 // SettingsUpdate changes the fields that are set. VoiceMode can't go back to unchosen.
 type SettingsUpdate struct {
-	Theme                 *string `json:"theme"`
-	VoiceMode             *string `json:"voice_mode"`
-	ReadAloud             *bool   `json:"read_aloud"`
-	Voice                 *string `json:"voice"`
-	Headphones            *bool   `json:"headphones"`
-	DebriefOffers         *bool   `json:"debrief_offers"`
-	TimeZone              *string `json:"time_zone"`
-	SessionCheckInMinutes *int    `json:"session_check_in_minutes"`
+	Theme         *string `json:"theme"`
+	VoiceMode     *string `json:"voice_mode"`
+	ReadAloud     *bool   `json:"read_aloud"`
+	Voice         *string `json:"voice"`
+	Headphones    *bool   `json:"headphones"`
+	DebriefOffers *bool   `json:"debrief_offers"`
+	TimeZone      *string `json:"time_zone"`
 }
 
-const settingsCols = `theme, voice_mode, read_aloud, voice, headphones, debrief_offers, time_zone, session_check_in_minutes`
+const settingsCols = `theme, voice_mode, read_aloud, voice, headphones, debrief_offers, time_zone`
 
 func (s *Store) Settings(ctx context.Context) (Settings, error) {
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `SELECT `+settingsCols+` FROM preference WHERE id = 1`).
-		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.SessionCheckInMinutes)
+		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone)
 	return out, err
 }
 
@@ -73,15 +70,12 @@ func (s *Store) UpdateSettings(ctx context.Context, u SettingsUpdate) (Settings,
 	if u.TimeZone != nil {
 		add("time_zone", *u.TimeZone)
 	}
-	if u.SessionCheckInMinutes != nil {
-		add("session_check_in_minutes", *u.SessionCheckInMinutes)
-	}
 	if len(sets) == 0 {
 		return s.Settings(ctx)
 	}
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `UPDATE preference SET `+strings.Join(sets, ", ")+` WHERE id = 1 RETURNING `+settingsCols, args...).
-		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.SessionCheckInMinutes)
+		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone)
 	return out, err
 }
 

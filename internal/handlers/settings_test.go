@@ -16,9 +16,6 @@ func TestValidSettings(t *testing.T) {
 		`{"time_zone":"America/Denver"}`:                         true,
 		`{"time_zone":"Mars/Olympus"}`:                           false,
 		`{"time_zone":"Local"}`:                                  false,
-		`{"session_check_in_minutes":0}`:                         true,
-		`{"session_check_in_minutes":45}`:                        true,
-		`{"session_check_in_minutes":5}`:                         false,
 	} {
 		var u database.SettingsUpdate
 		if err := json.Unmarshal([]byte(body), &u); err != nil {

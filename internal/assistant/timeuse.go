@@ -86,26 +86,41 @@ func hours(m int) string {
 	return fmt.Sprintf("%.1f hours", h)
 }
 
-// sessionLength is the session_length block for an open session past the user's check-in setting, or "".
+// The session schedule, in active minutes: check-ins from checkInFirst every checkInStep,
+// a gentle wrap-up from WrapUpAt, and the session is over at OverAt.
+const (
+	checkInFirst = 45
+	checkInStep  = 15
+	WrapUpAt     = 85
+	OverAt       = 90
+)
+
+// sessionLength is the session_length block for an open session past the first check-in, or "".
 func (s *Service) sessionLength(ctx context.Context, sess database.Session) (string, error) {
 	if sess.EndedAt != nil {
 		return "", nil
 	}
-	set, err := s.store.Settings(ctx)
-	if err != nil || set.SessionCheckInMinutes <= 0 {
-		return "", err
-	}
 	m, err := s.store.SessionActiveMinutes(ctx, sess.ID)
-	if err != nil || m < set.SessionCheckInMinutes {
+	if err != nil {
 		return "", err
 	}
 	return sessionLengthNote(m), nil
 }
 
-// sessionLengthNote asks Eddy to check in once about keeping going. "Once" comes from the
-// conversation: Eddy can see that it already asked.
+// sessionLengthNote tells Eddy where the session stands on the schedule. "Once per mark"
+// comes from the conversation: Eddy can see whether it already asked at this mark.
 func sessionLengthNote(minutes int) string {
-	return fmt.Sprintf(`<session_length>
-This session has run about %s of active time. At the next natural pause (not in the middle of something hard, never during distress), ask once whether they want to keep going or find a stopping point, as a real choice. Whatever they choose goes. If you've already asked in this session, don't ask again.
-</session_length>`, hours(minutes))
+	var body string
+	switch {
+	case minutes < checkInFirst:
+		return ""
+	case minutes < WrapUpAt:
+		mark := checkInFirst + (minutes-checkInFirst)/checkInStep*checkInStep
+		body = fmt.Sprintf(`This is the %d-minute check-in. At the next natural pause (not in the middle of something hard, never during distress), ask whether they want to keep going or find a stopping point, as a real choice. Whatever they choose goes. Ask once for this mark: if you've already asked since about %d minutes, don't ask again. Wrapping up starts at %d minutes either way.`, mark, mark, WrapUpAt)
+	case minutes < OverAt:
+		body = fmt.Sprintf(`The session is near its end: about %d minutes are left. Begin wrapping up gently now, without waiting for a pause: don't open new threads, help them settle (grounding if they're stirred up), and offer a brief summary of what they're taking with them. If they're in distress, go slowly and close with care, but still close.`, OverAt-minutes)
+	default:
+		body = `The session is over. Close warmly in a few words and don't take up new topics; anything new can wait for the next session. If they raise safety or are in crisis, respond fully, as always.`
+	}
+	return fmt.Sprintf("<session_length>\nThis session has run about %s of active time. %s\n</session_length>", hours(minutes), body)
 }

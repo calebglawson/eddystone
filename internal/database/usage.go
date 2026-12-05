@@ -58,6 +58,13 @@ func (s *Store) SessionActiveMinutes(ctx context.Context, sessionID int64) (int,
 	return m, err
 }
 
+// LastMessageAt is when the session's latest message was written, or nil if it has none.
+func (s *Store) LastMessageAt(ctx context.Context, sessionID int64) (*time.Time, error) {
+	var at *time.Time
+	err := s.db.QueryRowContext(ctx, `SELECT max(created_at) FROM message WHERE session_id = $1`, sessionID).Scan(&at)
+	return at, err
+}
+
 // TimeNoted is when and in which session Eddy was last asked to reflect back time spent; zero values if never.
 func (s *Store) TimeNoted(ctx context.Context) (at *time.Time, session *int64, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT time_noted_at, time_noted_session FROM preference WHERE id = 1`).Scan(&at, &session)

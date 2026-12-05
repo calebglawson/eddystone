@@ -48,8 +48,6 @@ func validSettings(u database.SettingsUpdate) string {
 		return "voice name is too long"
 	case u.TimeZone != nil && !validZone(*u.TimeZone):
 		return "time_zone must be an IANA time zone name"
-	case u.SessionCheckInMinutes != nil && *u.SessionCheckInMinutes != 0 && (*u.SessionCheckInMinutes < 15 || *u.SessionCheckInMinutes > 240):
-		return "session_check_in_minutes must be 0 (off) or 15 to 240"
 	}
 	return ""
 }

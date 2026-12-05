@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -545,6 +546,10 @@ func (h *Handler) getSession(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	if _, err := h.expireIfOver(c, s); err != nil {
+		fail(c, err)
+		return
+	}
 	msgs, err := h.Store.Messages(c, id)
 	if err != nil {
 		fail(c, err)
@@ -640,6 +645,13 @@ func (h *Handler) sendMessage(c *gin.Context) {
 			badRequest(c, "attachments must be personal notes")
 			return
 		}
+	}
+	if sess, err := h.Store.Session(c, id); err != nil {
+		fail(c, err)
+		return
+	} else if ending, err := h.expireIfOver(c, sess); err != nil || ending {
+		fail(c, cmp.Or(err, assistant.ErrSessionEnded))
+		return
 	}
 	h.stream(c, id, "Something went wrong getting a reply. Your message was saved; try again.", func(ctx context.Context, emit func(assistant.Event)) error {
 		return h.Assistant.Send(ctx, id, in.Text, in.DocumentIDs, in.Voice, emit)
@@ -763,6 +775,12 @@ func (h *Handler) endSession(c *gin.Context) {
 		fail(c, assistant.ErrEmptySession)
 		return
 	}
+	h.beginEnd(id)
+	c.Status(http.StatusAccepted)
+}
+
+// beginEnd stops any reply and writes the session note (then memory) in the background, once.
+func (h *Handler) beginEnd(id int64) {
 	h.runs.stop(id)
 	if h.notes.begin(id) {
 		go func() {
@@ -780,7 +798,27 @@ func (h *Handler) endSession(c *gin.Context) {
 			}
 		}()
 	}
-	c.Status(http.StatusAccepted)
+}
+
+// sessionIdleEnd is how long a session past assistant.OverAt can sit idle before it ends for good.
+const sessionIdleEnd = 10 * time.Minute
+
+// expireIfOver ends a session that ran past assistant.OverAt and then went idle, so
+// coming back to it later finds it closed. It reports whether the session is ending.
+func (h *Handler) expireIfOver(ctx context.Context, s database.Session) (bool, error) {
+	if s.EndedAt != nil {
+		return false, nil
+	}
+	last, err := h.Store.LastMessageAt(ctx, s.ID)
+	if err != nil || last == nil || time.Since(*last) < sessionIdleEnd {
+		return false, err
+	}
+	m, err := h.Store.SessionActiveMinutes(ctx, s.ID)
+	if err != nil || m < assistant.OverAt {
+		return false, err
+	}
+	h.beginEnd(s.ID)
+	return true, nil
 }
 
 // deleteSession removes a session for good. If it had a note, the client memory
