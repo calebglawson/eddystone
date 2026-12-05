@@ -343,6 +343,10 @@ func (s *Service) Greet(ctx context.Context, sessionID int64, voice bool, emit f
 	if sess.EndedAt != nil {
 		return ErrSessionEnded
 	}
+	// No greeting while another session is in progress: that one is where the person is.
+	if busy, err := s.store.HasSessionInProgress(ctx, sessionID); err != nil || busy {
+		return err
+	}
 	if msgs, err := s.store.Messages(ctx, sessionID); err != nil {
 		return err
 	} else if len(msgs) == 0 {

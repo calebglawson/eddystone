@@ -24,7 +24,7 @@ func TestNext(t *testing.T) {
 
 func TestDigestAndSend(t *testing.T) {
 	body, path := Digest{CheckIns: []string{"PHQ-9", "GAD-7"}, Commitments: 1}.Text()
-	if body != "2 check-ins due (PHQ-9, GAD-7) · 1 commitment due" || path != "/insights" {
+	if body != "2 check-ins due (PHQ-9, GAD-7) · 1 commitment due" || path != "/insights/check-ins" {
 		t.Errorf("text = %q %q", body, path)
 	}
 	if _, path := (Digest{Commitments: 2}).Text(); path != "/trying" {

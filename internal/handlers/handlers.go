@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"eddystone/internal/assistant"
@@ -40,6 +41,8 @@ type Handler struct {
 
 	runs  runs
 	notes noteJobs
+	// opening serializes POST /sessions/opening so two calls at once make one session.
+	opening sync.Mutex
 }
 
 func (h *Handler) Register(r gin.IRouter) {
@@ -87,6 +90,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/sessions", h.listSessions)
 	r.GET("/sessions/search", h.searchSessions)
 	r.POST("/sessions", h.createSession)
+	r.POST("/sessions/opening", h.openingSession)
 	r.GET("/sessions/:id", h.getSession)
 	r.POST("/sessions/:id/messages", h.sendMessage)
 	r.POST("/sessions/:id/react", h.react)
@@ -501,6 +505,14 @@ func (h *Handler) listSessions(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	waiting, err := h.Store.WaitingSessions(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	ss = slices.DeleteFunc(ss, func(s database.SessionListItem) bool {
+		return slices.ContainsFunc(waiting, func(w database.Session) bool { return w.ID == s.ID })
+	})
 	c.JSON(http.StatusOK, ss)
 }
 
@@ -511,22 +523,12 @@ func (h *Handler) createSession(c *gin.Context) {
 		Setup bool `json:"setup"`
 	}
 	_ = c.ShouldBindJSON(&in)
-	kind := "regular"
-	if in.Setup {
-		kind = "setup"
-	} else {
-		ended, err := h.Store.HasEndedSession(c)
-		if err != nil {
+	kind := "setup"
+	if !in.Setup {
+		var err error
+		if kind, err = h.newSessionKind(c); err != nil {
 			fail(c, err)
 			return
-		}
-		p, err := h.Store.Profile(c)
-		if err != nil {
-			fail(c, err)
-			return
-		}
-		if !ended && strings.TrimSpace(p.AboutMd) == "" && p.Name == "" {
-			kind = "setup"
 		}
 	}
 	s, err := h.Store.CreateSessionOfKind(c, kind)
@@ -535,6 +537,83 @@ func (h *Handler) createSession(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, s)
+}
+
+// newSessionKind is setup for a new user (no ended sessions, nothing in their profile), else regular.
+func (h *Handler) newSessionKind(ctx context.Context) (string, error) {
+	ended, err := h.Store.HasEndedSession(ctx)
+	if err != nil {
+		return "", err
+	}
+	p, err := h.Store.Profile(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !ended && strings.TrimSpace(p.AboutMd) == "" && p.Name == "" {
+		return "setup", nil
+	}
+	return "regular", nil
+}
+
+// greetingTTL is how long a greeting nobody answered stays fresh.
+const greetingTTL = time.Hour
+
+// openingSession gets or makes the waiting session that holds Home's greeting. It reuses
+// the newest one that is fresh and of the kind a new session would be, and deletes the
+// rest. While a session is in progress there is no greeting: 204, and nothing is made.
+func (h *Handler) openingSession(c *gin.Context) {
+	h.opening.Lock()
+	defer h.opening.Unlock()
+	if busy, err := h.Store.HasSessionInProgress(c, 0); err != nil {
+		fail(c, err)
+		return
+	} else if busy {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	kind, err := h.newSessionKind(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	waiting, err := h.Store.WaitingSessions(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	var keep *database.Session
+	for _, w := range waiting {
+		if keep == nil && string(w.Kind) == kind && time.Since(w.StartedAt) < greetingTTL {
+			keep = &w
+			continue
+		}
+		if _, err := h.Store.DeleteSession(c, w.ID); err != nil {
+			fail(c, err)
+			return
+		}
+	}
+	if keep != nil {
+		c.JSON(http.StatusOK, keep)
+		return
+	}
+	s, err := h.Store.CreateSessionOfKind(c, kind)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, s)
+}
+
+// dropStaleGreeting clears the greeting of a waiting session older than greetingTTL, so
+// nobody answers or continues from a greeting that no longer fits the moment.
+func (h *Handler) dropStaleGreeting(ctx context.Context, s database.Session) error {
+	if time.Since(s.StartedAt) < greetingTTL {
+		return nil
+	}
+	if waiting, err := h.Store.IsWaiting(ctx, s.ID); err != nil || !waiting {
+		return err
+	}
+	return h.Store.ClearGreeting(ctx, s.ID)
 }
 
 func (h *Handler) getSession(c *gin.Context) {
@@ -653,6 +732,9 @@ func (h *Handler) sendMessage(c *gin.Context) {
 	} else if ending, err := h.expireIfOver(c, sess); err != nil || ending {
 		fail(c, cmp.Or(err, assistant.ErrSessionEnded))
 		return
+	} else if err := h.dropStaleGreeting(c, sess); err != nil {
+		fail(c, err)
+		return
 	}
 	h.stream(c, id, "Something went wrong getting a reply. Your message was saved; try again.", func(ctx context.Context, emit func(assistant.Event)) error {
 		return h.Assistant.Send(ctx, id, in.Text, in.DocumentIDs, in.Voice, emit)
@@ -708,6 +790,13 @@ func (h *Handler) greet(c *gin.Context) {
 		Voice bool `json:"voice"`
 	}
 	_ = c.ShouldBindJSON(&in)
+	if sess, err := h.Store.Session(c, id); err != nil {
+		fail(c, err)
+		return
+	} else if err := h.dropStaleGreeting(c, sess); err != nil {
+		fail(c, err)
+		return
+	}
 	h.stream(c, id, "Eddy couldn't open the session. Start wherever you like.", func(ctx context.Context, emit func(assistant.Event)) error {
 		return h.Assistant.Greet(ctx, id, in.Voice, emit)
 	})

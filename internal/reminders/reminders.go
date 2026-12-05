@@ -79,7 +79,7 @@ func (d Digest) Text() (body, path string) {
 	}
 	path = "/trying"
 	if len(d.CheckIns) > 0 {
-		path = "/insights"
+		path = "/insights/check-ins"
 	}
 	return strings.Join(parts, " · "), path
 }

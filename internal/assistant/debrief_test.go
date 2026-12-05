@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"eddystone/internal/database"
+
+	"github.com/lib/pq"
 )
 
 type fakeDebriefs map[int64]DebriefText
@@ -86,6 +88,9 @@ func TestDebriefOfferAndStart(t *testing.T) {
 	}
 
 	// Already talked through: the next session's greeting offers nothing.
+	if err := store.EndSession(ctx, sess.ID, "Tuesday", database.Note{Themes: pq.StringArray{}, SkillsDiscussed: pq.StringArray{}}); err != nil {
+		t.Fatal(err)
+	}
 	model.replies = []Reply{textReply("Hi.")}
 	next, _ := store.CreateSession(ctx)
 	if err := svc.Greet(ctx, next.ID, false, func(Event) {}); err != nil {

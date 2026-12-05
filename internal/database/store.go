@@ -655,3 +655,69 @@ func (s *Store) DiscardReply(ctx context.Context, sessionID int64, userText stri
 	n, _ := res.RowsAffected()
 	return n, tx.Commit()
 }
+
+// A waiting session is open, has no user message yet and debriefs nothing: at most
+// Eddy's greeting. It isn't a session yet, so it isn't listed or in progress.
+const waitingWhere = `s.ended_at IS NULL AND s.document_id IS NULL
+	AND NOT EXISTS (SELECT 1 FROM message m WHERE m.session_id = s.id AND m.role = 'user')`
+
+// WaitingSessions lists waiting sessions, newest first.
+func (s *Store) WaitingSessions(ctx context.Context) ([]Session, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id FROM session s WHERE `+waitingWhere+` ORDER BY s.started_at DESC, s.id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]Session, 0, len(ids))
+	for _, id := range ids {
+		sess, err := s.Session(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sess)
+	}
+	return out, nil
+}
+
+// IsWaiting reports whether a session is a waiting session.
+func (s *Store) IsWaiting(ctx context.Context, id int64) (bool, error) {
+	var ok bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM session s WHERE s.id = $1 AND `+waitingWhere+`)`, id).Scan(&ok)
+	return ok, err
+}
+
+// HasSessionInProgress reports whether a session other than exceptID is open and
+// has a user message.
+func (s *Store) HasSessionInProgress(ctx context.Context, exceptID int64) (bool, error) {
+	var ok bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM session s WHERE s.id <> $1 AND s.ended_at IS NULL
+		AND EXISTS (SELECT 1 FROM message m WHERE m.session_id = s.id AND m.role = 'user'))`, exceptID).Scan(&ok)
+	return ok, err
+}
+
+// ClearGreeting removes a waiting session's greeting and the debrief it offered.
+func (s *Store) ClearGreeting(ctx context.Context, id int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if _, err := tx.ExecContext(ctx, `DELETE FROM message WHERE session_id = $1`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM debrief_offer WHERE session_id = $1`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

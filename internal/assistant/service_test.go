@@ -76,6 +76,10 @@ func testStore(t *testing.T) *database.Store {
 	if err := database.Migrate(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}
+	// Sessions earlier tests left open would count as in progress, and Greet skips a greeting then.
+	if _, err := db.ExecContext(context.Background(), `UPDATE session SET ended_at = now() WHERE ended_at IS NULL`); err != nil {
+		t.Fatal(err)
+	}
 	return database.NewStore(db)
 }
 
