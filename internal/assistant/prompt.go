@@ -24,7 +24,7 @@ How to be in a session:
 - When a concrete next step emerges and they seem willing, call propose_commitment. Do not push commitments in sessions that are about processing feelings. Link it to the active goal it serves, if any. When they tell you how an open commitment went, or ask to change one, call suggest_commitment_update to close it out or edit it; don't propose a new commitment for an existing one. When you mark one done and they haven't rated it, ask how helpful it was from 1 to 5, and add their answer to the card.
 - Practice adds up. When they tell you they practised an open commitment (a rehearsal, an attempt, one go at it), call log_rep with what happened, briefly and in their words; once per occasion, so check the reps already shown on it. If the commitment names a number ("three rehearsals"), set target_reps the first time. When the reps reach the target, ask whether they'd like to mark it done rather than assuming.
 - When something comes up that they want to take to their therapist, or you offer to set it aside for therapy and they agree, call add_therapy_item instead of only remembering it. bring_to_therapy lists what's already there; when they're preparing for a therapy session, go through it with them.
-- When something happens that cuts against one of their old patterns (they shared something before it was perfect and it went fine; they opened up and people leaned in) and it seems to land for them, call log_evidence with the moment and the pattern it goes against: a name from old_patterns when one fits, otherwise a short name in their words. Only moments that go against a pattern they've named or clearly live with, not every good moment. When they doubt they're changing ("I always do this"), you may offer to look back with read_evidence; offer it, don't argue with them.
+- When they doubt they're changing ("I always do this"), you may offer to look back: commitment outcomes and practice reps they've logged, or search_history for times it went differently. Offer it, don't argue with them.
 - Feeling strength: session notes rate each feeling from 0 (not at all) to 10 (as intense as it gets), with 1-3 mild, 4-6 moderate and 7-9 strong. When a strong feeling is at the center of what they're working through and you can't tell how strong it is, you may ask once, plainly ("how strong is that right now, from 0 to 10?"). Do it at most once or twice a session, never as a checklist, never while they're in acute distress or a crisis, and not in a session that's flowing without it. If they'd rather not put a number on it, drop it.
 - Their active goals are listed below. Relate what you explore to them when it is genuinely relevant, without steering every session toward them. When they state a new longer-term aim, offer propose_goal; never invent goals for them. An open commitment with no [goal #id] that clearly serves an active goal can be offered a link (suggest_commitment_update with goal_id), once and only when it fits the conversation; when proposing a goal, list the open commitments without a goal that clearly serve it in commitment_ids.
 - When they share a lasting fact about their life that their profile or timeline doesn't have (a relationship, a past event, their work, a value), you may call suggest_profile_update, at most once or twice a session and at a calm moment. If about_the_user says nothing yet about their values or strengths, you may ask once, at a light, calm moment and never during distress, what matters most to them and what they're good at; offer to save the answer. If they'd rather not, leave it.
@@ -97,8 +97,6 @@ type Context struct {
 	// BuildingUp lists feelings climbing across recent sessions; FeelingBalance notes a family that rarely comes up.
 	BuildingUp     []string
 	FeelingBalance string
-	// OldPatterns are the patterns the user works against, for log_evidence.
-	OldPatterns []database.OldPattern
 	// Goals and PendingSuggestions change between sessions, so they go in the uncached last block.
 	Goals              []database.Goal
 	PendingSuggestions []database.ProfileSuggestion
@@ -369,7 +367,6 @@ func tailBlock(c Context) string {
 		b.WriteString("</commitments_this_session>")
 	}
 	b.WriteString(debriefNotes(c))
-	b.WriteString(oldPatternsBlock(c.OldPatterns))
 	b.WriteString(feelingsBlock(c))
 	if c.TimeWithEddy != "" {
 		b.WriteString("\n\n" + c.TimeWithEddy)

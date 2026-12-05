@@ -155,9 +155,3 @@ type TimeUse struct {
 	ThisWeek database.WeekUse `json:"this_week"`
 	LastWeek database.WeekUse `json:"last_week"`
 }
-
-// EvidenceLog is the old patterns and every moment logged against them, newest first.
-type EvidenceLog struct {
-	Patterns []database.OldPattern `json:"patterns"`
-	Evidence []database.Evidence   `json:"evidence"`
-}

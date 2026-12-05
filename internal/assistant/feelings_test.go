@@ -1,8 +1,6 @@
 package assistant
 
 import (
-	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -55,51 +53,5 @@ func TestBuildingUpAndBalance(t *testing.T) {
 	}
 	if b := feelingBalance(pts, now); !strings.Contains(b, "name guilt 10 times, but shame, joy hardly or never") {
 		t.Errorf("balance = %q", b)
-	}
-}
-
-// log_evidence makes a pattern the first time and reuses it whatever the case; read_evidence
-// filters by it; a moment goes with the session that logged it.
-func TestEvidenceTools(t *testing.T) {
-	ctx := context.Background()
-	store := testStore(t)
-	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})
-	sess, _ := store.CreateSession(ctx)
-	noop := func(Event) {}
-	name := "Hiding until it's perfect " + jsonInt(sess.ID)
-	log := func(moment, pattern, on string) (string, error) {
-		in, _ := json.Marshal(map[string]any{"moment": moment, "pattern": pattern, "occurred_on": on})
-		if on == "" {
-			in, _ = json.Marshal(map[string]any{"moment": moment, "pattern": pattern, "occurred_on": nil})
-		}
-		return svc.logEvidence(ctx, sess.ID, in, noop)
-	}
-	if got, err := log("Shared the rough draft and the team built on it.", name, ""); err != nil || !strings.Contains(got, "is a new old pattern") {
-		t.Fatalf("first = %q, %v", got, err)
-	}
-	if got, err := log("Posted the sketch before polishing it.", strings.ToUpper(name), ""); err != nil || strings.Contains(got, "new old pattern") {
-		t.Fatalf("second = %q, %v", got, err)
-	}
-	if _, err := log("Tomorrow's win.", name, "2999-01-01"); err == nil {
-		t.Error("accepted a future day")
-	}
-	got, err := svc.readEvidence(ctx, sess.ID, json.RawMessage(`{"pattern":"`+strings.ToLower(name)+`"}`), noop)
-	if err != nil || strings.Count(got, "\n") != 2 || !strings.Contains(got, "rough draft") {
-		t.Errorf("read = %q, %v", got, err)
-	}
-	if _, err := svc.readEvidence(ctx, sess.ID, json.RawMessage(`{"pattern":"no such pattern"}`), noop); err == nil {
-		t.Error("read an unknown pattern")
-	}
-	if _, err := store.DeleteSession(ctx, sess.ID); err != nil {
-		t.Fatal(err)
-	}
-	ps, _ := store.OldPatterns(ctx)
-	for _, p := range ps {
-		if strings.EqualFold(p.Name, name) {
-			if p.Evidence != 0 {
-				t.Errorf("evidence outlived its session: %d", p.Evidence)
-			}
-			_ = store.DeleteOldPattern(ctx, p.ID)
-		}
 	}
 }

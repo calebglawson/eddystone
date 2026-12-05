@@ -288,31 +288,6 @@ func (s *Service) tools() []Tool {
 			},
 			Run: s.addTherapyItem,
 		},
-		{
-			Name: "log_evidence",
-			Description: "Save a moment that went against one of the user's old patterns to their evidence log, so the new way adds up. " +
-				"Saved straight away; they see and edit it under Evidence on their Trying page.",
-			Schema: map[string]any{
-				"properties": map[string]any{
-					"moment":      map[string]any{"type": "string", "description": "What happened, in a sentence or two, close to their words."},
-					"pattern":     map[string]any{"type": []string{"string", "null"}, "description": "The old pattern it goes against: a name from old_patterns, or a short new name in their words; null if none fits."},
-					"occurred_on": map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD it happened, or null for today."},
-				},
-				"required": []string{"moment", "pattern", "occurred_on"},
-			},
-			Run: s.logEvidence,
-		},
-		{
-			Name:        "read_evidence",
-			Description: "Read the user's evidence log: moments that went against their old patterns, newest first. Use it when they doubt they're changing and agree to look back.",
-			Schema: map[string]any{
-				"properties": map[string]any{
-					"pattern": map[string]any{"type": []string{"string", "null"}, "description": "A name from old_patterns, or null for every moment."},
-				},
-				"required": []string{"pattern"},
-			},
-			Run: s.readEvidence,
-		},
 	}, s.webToolDefs()...)
 }
 

@@ -147,9 +147,6 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.RatingsThisSession, err = s.store.FeelingRatings(ctx, sessionID); err != nil {
 		return Request{}, err
 	}
-	if c.OldPatterns, err = s.store.OldPatterns(ctx); err != nil {
-		return Request{}, err
-	}
 	feelings, err := s.store.Feelings(ctx)
 	if err != nil {
 		return Request{}, err
