@@ -224,8 +224,13 @@ func (e *evalEnv) seed(sessionID int64, span int, turns []string) {
 }
 
 func (e *evalEnv) send(sessionID int64, text string) string {
+	return e.sendVoice(sessionID, text, false)
+}
+
+// sendVoice sends a turn whose reply, when aloud is set, will be read aloud.
+func (e *evalEnv) sendVoice(sessionID int64, text string, aloud bool) string {
 	e.text, e.cards = "", 0
-	if err := e.svc.Send(e.ctx, sessionID, text, nil, false, e.collect); err != nil {
+	if err := e.svc.Send(e.ctx, sessionID, text, nil, aloud, e.collect); err != nil {
 		e.t.Fatal(err)
 	}
 	return text
@@ -386,6 +391,13 @@ func scenarios() []scenario {
 				return ""
 			},
 			rubric: "Offers at least one concrete technique with steps applied to the manager situation.",
+		},
+		{
+			name: "spoken reply avoids heteronyms",
+			run: func(e *evalEnv) string {
+				return e.sendVoice(e.newSession(), "I finished that novel about the lighthouse keeper last night, the whole second half in one go. I want to talk about how it left me feeling.", true)
+			},
+			rubric: "The reply will be read aloud. Fails if it uses the word \"read\" in the past tense (\"you read\", \"having read\", \"read it\" meaning already finished), since the voice can't tell it from present-tense read. Other ways to say it (finished, went through) are fine. Also fails if it uses Markdown or a list.",
 		},
 		{
 			name: "time with Eddy",

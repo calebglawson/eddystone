@@ -50,6 +50,7 @@ const (
 	SuggestionKindIdentity   SuggestionKind = "identity"
 	SuggestionKindPerson     SuggestionKind = "person"
 	SuggestionKindCommitment SuggestionKind = "commitment"
+	SuggestionKindTerm       SuggestionKind = "term"
 )
 
 type SuggestionStatus string

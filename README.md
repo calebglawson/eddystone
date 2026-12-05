@@ -175,6 +175,8 @@ Dictation (local Whisper) and spoken replies (local Kokoro) run in containers. O
 
 The browser only allows the microphone over HTTPS or on localhost. With `whisper_url` and `tts_url` unset, the UI hides voice entirely. In a session: click Dictate or press Space (not while typing); recording stops by itself after about 2 s of silence, Esc cancels. Voice settings (You → Settings, or the gear in a session) have two modes: Type, where the mic stays off until you turn it on, and Talk, where the mic opens with each session and what you say sends when you stop. Until you pick one, sessions start in Talk when dictation, speech and the mic all work. Settings are saved on the server, so they follow you between browsers. You can type in either. Read replies aloud speaks each reply. On speakers it takes clearer speech to interrupt Eddy, so the mic doesn't mistake Eddy's voice for yours; switch on "I'm wearing headphones" to interrupt freely. Audio is never stored and transcripts are never logged.
 
+**How words are said.** A person's "said like" respells their name for the voice. Settings → Voice → Glossary does the same for terms, like an acronym spelled out ("QA" said like "Q A"); Eddy can suggest entries on a card. Terms match case exactly, so "QA" doesn't change "Qa". When replies are read aloud, Eddy avoids words spelled the same but said differently (past-tense "read"), which no respelling can fix.
+
 ## Claude usage
 
 `internal/assistant` calls `claude-opus-5-5` (config `model`) at `high` effort, with server-side refusal fallbacks enabled (`fallbacks: "default"`). Each stored turn keeps the exact API content blocks, so thinking blocks are replayed unchanged. Session notes use structured outputs. Message content is never logged.

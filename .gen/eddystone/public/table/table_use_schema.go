@@ -20,6 +20,7 @@ func UseSchema(schema string) {
 	DocumentChunk = DocumentChunk.FromSchema(schema)
 	DocumentMedia = DocumentMedia.FromSchema(schema)
 	FeelingRating = FeelingRating.FromSchema(schema)
+	GlossaryTerm = GlossaryTerm.FromSchema(schema)
 	Goal = Goal.FromSchema(schema)
 	InstrumentResponse = InstrumentResponse.FromSchema(schema)
 	MeasureChoice = MeasureChoice.FromSchema(schema)

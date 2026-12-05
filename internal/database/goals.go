@@ -232,6 +232,10 @@ func (s *Store) ResolveSuggestion(ctx context.Context, p ProfileSuggestion) (Pro
 			if err := applyPerson(ctx, tx, out.PersonID, out.Fields); err != nil {
 				return ProfileSuggestion{}, err
 			}
+		case "term":
+			if err := applyTerm(ctx, tx, out.Fields); err != nil {
+				return ProfileSuggestion{}, err
+			}
 		case "commitment":
 			if err := applyCommitmentChange(ctx, tx, out.CommitmentID, out.Fields); err != nil {
 				return ProfileSuggestion{}, err

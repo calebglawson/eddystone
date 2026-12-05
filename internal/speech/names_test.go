@@ -29,3 +29,17 @@ func TestSayAsKeys(t *testing.T) {
 		}
 	}
 }
+
+// Glossary terms match case exactly, as whole words: an acronym doesn't rewrite a
+// word spelled the same in lowercase.
+func TestReplaceTerms(t *testing.T) {
+	terms := map[string]string{"QA": "Q A", "K8s": "kates"}
+	for in, want := range map[string]string{
+		"QA signed off on K8s.":    "Q A signed off on kates.",
+		"Qa and qa stay; QAs too.": "Qa and qa stay; QAs too.",
+	} {
+		if got := ReplaceTerms(in, terms); got != want {
+			t.Errorf("ReplaceTerms(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

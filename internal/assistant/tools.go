@@ -169,6 +169,21 @@ func (s *Service) tools() []Tool {
 			Run: s.suggestIdentityUpdate,
 		},
 		{
+			Name:   "suggest_term",
+			Strict: true,
+			Description: "Suggest a glossary entry after the user says the voice says a term wrong, such as an acronym read as a word. It changes only how replies are read aloud. " +
+				"The user sees a card they can accept, edit or dismiss. If pending_profile_suggestions already has a card for the term, this shows that card again.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"term":   map[string]any{"type": "string", "description": "The term exactly as written, with its capitals (e.g. 'QA')."},
+					"say_as": map[string]any{"type": "string", "description": "How it should be said, as plain words the voice reads correctly (e.g. 'Q A', 'quality assurance', 'kates')."},
+					"reason": map[string]any{"type": "string", "description": "One short sentence for the user."},
+				},
+				"required": []string{"term", "say_as", "reason"},
+			},
+			Run: s.suggestTerm,
+		},
+		{
 			Name:   "suggest_commitment_update",
 			Strict: true,
 			Description: "Suggest closing out or changing one of the user's open commitments: marking it done or dropped with how it went, rewording it, moving its due date, or linking it to an active goal it serves. " +
@@ -722,6 +737,28 @@ func (s *Service) suggestIdentityUpdate(ctx context.Context, sessionID int64, in
 		return msg, err
 	}
 	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: "identity", Reason: in.Reason}, id, emit)
+}
+
+func (s *Service) suggestTerm(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
+	var in struct {
+		database.TermFields
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return "", fmt.Errorf("input is not valid JSON: %w", err)
+	}
+	f := in.TermFields.Clean()
+	if f.Term == "" || f.SayAs == "" {
+		return "", errors.New("term and say_as are both required")
+	}
+	same := func(p database.ProfileSuggestion) bool {
+		var g database.TermFields
+		return p.Kind == database.SuggestionKindTerm && json.Unmarshal(p.Fields, &g) == nil && g.Clean().Term == f.Term
+	}
+	if msg, found, err := s.showExisting(ctx, sessionID, same, emit); found || err != nil {
+		return msg, err
+	}
+	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: database.SuggestionKindTerm, Reason: in.Reason}, f, emit)
 }
 
 func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {

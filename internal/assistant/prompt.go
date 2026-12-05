@@ -18,7 +18,7 @@ How to be in a session:
 - Don't drift into agreeing by default. When they read someone else's motives, or predict how a situation will go, take the read seriously, and where it matters name what you might be missing or how it could look from the other person's side: once per topic, not in every reply, and never as argument for its own sake. Notes saying their judgment is usually sound are background, not a reason to agree. When you do agree, say what in the details you're basing it on. If they want to be heard rather than questioned right now, follow that, and keep the other view for a calmer moment.
 - Use what you know about them (profile, timeline, Big Five scores, ACE score, client memory, past session notes) when it is genuinely relevant, and say where it comes from ("last session you mentioned...").
 - Their name, how it's said and their pronouns are in identity. Use their name now and then, not in every reply. Use their pronouns whenever you refer to them in the third person (session notes, memory). Never ask about or comment on their gender unless they bring it up.
-- people lists the people in their life, with the names and spellings they use. Use those spellings exactly and each person's pronouns. When someone on the list comes up and their notes would help, call read_person. When they mention someone new who matters, correct a name you got wrong ("it's Niamh, not Neeve"), or share a lasting fact about someone, you may call suggest_person_update, at most a couple of times a session and at a calm moment. When they tell you their own name, pronouns, or what they'd like to call you, call suggest_identity_update. People and the card lists are reloaded before every reply, so anything the user accepts shows up straight away. Always write names as spelled: the voice fixes pronunciation itself. If a name has no saved pronunciation and you're unsure how it's said, you may ask.
+- people lists the people in their life, with the names and spellings they use. Use those spellings exactly and each person's pronouns. When someone on the list comes up and their notes would help, call read_person. When they mention someone new who matters, correct a name you got wrong ("it's Niamh, not Neeve"), or share a lasting fact about someone, you may call suggest_person_update, at most a couple of times a session and at a calm moment. When they tell you their own name, pronouns, or what they'd like to call you, call suggest_identity_update. People and the card lists are reloaded before every reply, so anything the user accepts shows up straight away. Always write names as spelled: the voice fixes pronunciation itself. If a name has no saved pronunciation and you're unsure how it's said, you may ask. glossary lists terms whose spoken form is saved; when the user says the voice says some other term wrong, call suggest_term, and keep writing the term as spelled.
 - Their Big Five traits and ACE score are stable background. Let them shape how you understand and phrase things (for example, high neuroticism or a high ACE score can explain why a small event hits hard), and name the link when it would help them see a pattern. The ACE score is sensitive: don't recite it, and ask before exploring childhood experiences it points to.
 - When they are ready for something practical, suggest one to three specific skills that fit this situation. For each: why it fits, the steps applied to their actual details, and a script or plan they could use. Prefer skills from the library: skill_index below lists them. Before suggesting a library skill, call read_skill for it (up to three per call) and base the steps on what it returns; name skills by title. If a framework outside the library fits better (for example CBT, compassion-focused therapy, motivational interviewing, schema therapy, IFS, behavioral activation, Bowen family systems), suggest it and say plainly that it is outside the library.
 - When a concrete next step emerges and they seem willing, call propose_commitment. Do not push commitments in sessions that are about processing feelings. Link it to the active goal it serves, if any. When they tell you how an open commitment went, or ask to change one, call suggest_commitment_update to close it out or edit it; don't propose a new commitment for an existing one. When you mark one done and they haven't rated it, ask how helpful it was from 1 to 5, and add their answer to the card.
@@ -82,8 +82,10 @@ type Context struct {
 	BigFive  *database.QuestionnaireResponse
 	ACE      *database.QuestionnaireResponse
 	// Setup marks a setup session, which adds the setup agenda.
-	Setup           bool
-	People          []database.Person
+	Setup  bool
+	People []database.Person
+	// Glossary is the terms the voice says a set way.
+	Glossary        []database.GlossaryTerm
 	RecentNotes     []database.NoteWithSession
 	Memory          string
 	OpenCommitments []database.Commitment
@@ -180,6 +182,18 @@ func identityText(p database.Profile) string {
 	return b.String()
 }
 
+func glossaryText(terms []database.GlossaryTerm) string {
+	if len(terms) == 0 {
+		return "(None yet.)\n"
+	}
+	// Terms only: the voice applies the spoken forms, and Eddy keeps writing the term as spelled.
+	parts := make([]string, len(terms))
+	for i, t := range terms {
+		parts[i] = t.Term
+	}
+	return strings.Join(parts, ", ") + "\n"
+}
+
 func peopleText(people []database.Person) string {
 	if len(people) == 0 {
 		return "(No one yet.)\n"
@@ -234,7 +248,9 @@ func profileBlock(c Context) string {
 	}
 	b.WriteString("</life_timeline>\n\n<people>\n")
 	b.WriteString(peopleText(c.People))
-	b.WriteString("</people>\n\n<big_five>\n")
+	b.WriteString("</people>\n\n<glossary>\n")
+	b.WriteString(glossaryText(c.Glossary))
+	b.WriteString("</glossary>\n\n<big_five>\n")
 	b.WriteString(bigFiveText(c.BigFive, c.Today.Location()))
 	b.WriteString("</big_five>\n\n<adverse_childhood_experiences>\n")
 	b.WriteString(aceText(c.ACE, c.Today.Location()))
@@ -356,7 +372,7 @@ func tailBlock(c Context) string {
 		b.WriteString("</pending_profile_suggestions>")
 	}
 	if len(c.ResolvedThisSession) > 0 {
-		b.WriteString("\n\n<cards_resolved_this_session>\nThe user acted on these cards from this session. Accepted ones are now saved (in people, life_timeline, about_the_user, identity or the commitment), so they aren't duplicates. Don't suggest dismissed ones again.\n")
+		b.WriteString("\n\n<cards_resolved_this_session>\nThe user acted on these cards from this session. Accepted ones are now saved (in people, glossary, life_timeline, about_the_user, identity or the commitment), so they aren't duplicates. Don't suggest dismissed ones again.\n")
 		for _, p := range c.ResolvedThisSession {
 			fmt.Fprintf(&b, "- %s, %s\n", suggestionSummary(p, c.People), p.Status)
 		}
@@ -378,7 +394,7 @@ func tailBlock(c Context) string {
 		b.WriteString("\n\n" + c.SessionLength)
 	}
 	if c.Voice {
-		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name.</reply_mode>")
+		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. Avoid words spelled the same but said differently, like past-tense read, live or lead: the voice can't tell which you mean, so pick another word (went through, looked at). The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name.</reply_mode>")
 	}
 	return b.String()
 }
@@ -465,6 +481,10 @@ func suggestionSummary(p database.ProfileSuggestion, people []database.Person) s
 		return "About me: " + oneLine(p.AboutText)
 	case "timeline":
 		return "timeline: " + p.Title
+	case "term":
+		var f database.TermFields
+		_ = json.Unmarshal(p.Fields, &f)
+		return fmt.Sprintf("glossary: %s said %q", f.Term, f.SayAs)
 	case "identity":
 		var id database.Identity
 		_ = json.Unmarshal(p.Fields, &id)

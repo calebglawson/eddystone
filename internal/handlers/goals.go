@@ -217,6 +217,13 @@ func (h *Handler) patchSuggestion(c *gin.Context) {
 			return
 		}
 	}
+	if p.Status == "accepted" && p.Kind == database.SuggestionKindTerm {
+		var f database.TermFields
+		if json.Unmarshal(p.Fields, &f) != nil || f.Clean().Term == "" || f.Clean().SayAs == "" {
+			badRequest(c, database.ErrTermIncomplete.Error())
+			return
+		}
+	}
 	if p.Status == "accepted" && p.Kind == database.SuggestionKindCommitment {
 		var ch database.CommitmentChange
 		if json.Unmarshal(p.Fields, &ch) != nil {

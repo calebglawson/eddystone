@@ -112,7 +112,7 @@ func (h *Handler) speak(c *gin.Context) {
 		badRequest(c, err.Error())
 		return
 	}
-	text := speech.ReplaceWords(speech.StripMarkdown(in.Text), h.names(c).sayAs)
+	text := speech.ReplaceTerms(speech.ReplaceWords(speech.StripMarkdown(in.Text), h.names(c).sayAs), h.terms(c))
 	if text == "" {
 		badRequest(c, "text is required")
 		return
@@ -164,6 +164,24 @@ func HostPort(raw string) (string, error) {
 		return u.Host + ":443", nil
 	}
 	return u.Host + ":80", nil
+}
+
+// terms maps glossary terms to how the voice should say them. Failing to load them
+// only costs accuracy, so errors are logged and an empty map returned.
+func (h *Handler) terms(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	if h.Store == nil {
+		return out
+	}
+	ts, err := h.Store.GlossaryTerms(ctx)
+	if err != nil {
+		slog.Error("loading glossary failed", "error", err)
+		return out
+	}
+	for _, t := range ts {
+		out[t.Term] = t.SayAs
+	}
+	return out
 }
 
 // maxPromptNames keeps the whisper prompt well under its ~224-token window.
