@@ -48,7 +48,7 @@ func (s *Service) describeCardEvents(ctx context.Context, sessionID int64, event
 		return "", ErrNoCardEvents
 	}
 	return "<card_actions>\nNo message from them: they just did this on the cards.\n- " + strings.Join(lines, "\n- ") +
-		"\nRespond briefly to what they did. If your last message also asked them something they haven't answered, acknowledge this in a sentence and leave that question open for them.\n</card_actions>", nil
+		"\nRespond briefly to what they did, and don't offer the same card again. If your last message also asked them something they haven't answered, acknowledge this in a sentence and leave that question open for them.\n</card_actions>", nil
 }
 
 func (s *Service) describeCardEvent(ctx context.Context, sessionID int64, e CardEvent) (string, error) {
