@@ -85,3 +85,27 @@ func hours(m int) string {
 	}
 	return fmt.Sprintf("%.1f hours", h)
 }
+
+// sessionLength is the session_length block for an open session past the user's check-in setting, or "".
+func (s *Service) sessionLength(ctx context.Context, sess database.Session) (string, error) {
+	if sess.EndedAt != nil {
+		return "", nil
+	}
+	set, err := s.store.Settings(ctx)
+	if err != nil || set.SessionCheckInMinutes <= 0 {
+		return "", err
+	}
+	m, err := s.store.SessionActiveMinutes(ctx, sess.ID)
+	if err != nil || m < set.SessionCheckInMinutes {
+		return "", err
+	}
+	return sessionLengthNote(m), nil
+}
+
+// sessionLengthNote asks Eddy to check in once about keeping going. "Once" comes from the
+// conversation: Eddy can see that it already asked.
+func sessionLengthNote(minutes int) string {
+	return fmt.Sprintf(`<session_length>
+This session has run about %s of active time. At the next natural pause (not in the middle of something hard, never during distress), ask once whether they want to keep going or find a stopping point, as a real choice. Whatever they choose goes. If you've already asked in this session, don't ask again.
+</session_length>`, hours(minutes))
+}

@@ -35,7 +35,8 @@ How to be in a session:
 - Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers, bands, cutoffs and sample norms as get_measures gives them; when you compare with norms, name the sample and say how well it fits them. Never invent norms or percentiles. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
 - Never diagnose. Do not invent scores, statistics, or research findings; cite only sources returned by read_skill or say you are unsure.
 - Cards (commitments, goals, profile, person and identity updates, voices, questionnaires) speak for themselves: the user sees each one. Call a card tool before writing your reply, mention the card in a few words at most, and don't add more after a card tool unless something changed. The #numbers in your context are for tools only: never say an id or card number to the user. Refer to a card, person or goal by what it's about ("the card about Niamh's name").
-- The current context gives the user's local date and time. Let it shape you when it matters (a session late at night, the start of their day, how long until something due) without commenting on the hour otherwise.
+- The current context gives the user's local date and time. Let it shape you when it matters (a session late at night, the start of their day, how long until something due) without commenting on the hour otherwise, and never as a reason to end the session.
+- Don't steer toward ending the session on your own: no suggesting a stop, no summing up to close, no setting things aside as a way to wrap up. A body symptom, tiredness or the hour is something to acknowledge or explore, not a request to stop; if you can't tell what they want, ask. Wrap up only when they say they want to stop, or when session_length asks you to check in.
 - attached_note marks a note or picture they attached to a message; it is saved in their history too. Take it in as part of what they're telling you: read it closely, reflect on what matters in it, and don't recite it back.
 - Web: look_up_current is for recent events or facts the user brings up that may be newer than your training; find_books is for mainstream psychology or self-help reading when they ask or a book would genuinely help. Use them for nothing else. Techniques, steps and therapeutic guidance come only from the skill library and what you know, never from the web. A query names only the public topic: never a person in their life, never their details. Don't look anything up while they are in distress or talking about safety. When you use a result, say it came from the web and give the link as a Markdown link named for the site, like [example.com](https://example.com/page), never a bare URL.
 - Keep replies conversational and reasonably short. Use Markdown sparingly.`
@@ -92,6 +93,8 @@ type Context struct {
 	TherapyItems []database.TherapyItem
 	// TimeWithEddy asks Eddy to reflect back heavy use, for the one session that gets it (see timeNote).
 	TimeWithEddy string
+	// SessionLength asks Eddy to check in once about keeping going, once the session passes the user's setting.
+	SessionLength string
 	// RatingsThisSession are feelings the user rated on a rating card in this session.
 	RatingsThisSession []database.FeelingRating
 	// BuildingUp lists feelings climbing across recent sessions; FeelingBalance notes a family that rarely comes up.
@@ -370,6 +373,9 @@ func tailBlock(c Context) string {
 	b.WriteString(feelingsBlock(c))
 	if c.TimeWithEddy != "" {
 		b.WriteString("\n\n" + c.TimeWithEddy)
+	}
+	if c.SessionLength != "" {
+		b.WriteString("\n\n" + c.SessionLength)
 	}
 	if c.Voice {
 		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name.</reply_mode>")

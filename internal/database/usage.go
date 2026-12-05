@@ -17,6 +17,7 @@ type DayUse struct {
 
 // activeGap caps the time between two messages that counts as active, so a session left open
 // (or resumed the next day) doesn't count the hours in between.
+// A session's first message has no gap and adds nothing (LEAST would count a NULL gap as the full cap).
 const activeGap = 10 * time.Minute
 
 // DailyUse is each day since `since` that has messages: how many sessions, and active minutes
@@ -29,7 +30,7 @@ func (s *Store) DailyUse(ctx context.Context, since time.Time) ([]DayUse, error)
 			FROM message WHERE created_at >= $1::timestamptz - $2::interval
 		)
 		SELECT (created_at AT TIME ZONE `+userTZ+`)::date AS day, array_agg(DISTINCT session_id),
-		       COALESCE(extract(epoch FROM sum(LEAST(gap, $2::interval))), 0)::int / 60
+		       COALESCE(extract(epoch FROM sum(CASE WHEN gap > $2::interval THEN $2::interval ELSE gap END)), 0)::int / 60
 		FROM m WHERE created_at >= $1 GROUP BY 1 ORDER BY 1`, since, activeGap.String())
 	if err != nil {
 		return nil, err
@@ -45,6 +46,16 @@ func (s *Store) DailyUse(ctx context.Context, since time.Time) ([]DayUse, error)
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// SessionActiveMinutes is one session's active time: the gaps between its messages, each capped at activeGap.
+func (s *Store) SessionActiveMinutes(ctx context.Context, sessionID int64) (int, error) {
+	var m int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COALESCE(extract(epoch FROM sum(CASE WHEN gap > $2::interval THEN $2::interval ELSE gap END)), 0)::int / 60 FROM (
+			SELECT created_at - lag(created_at) OVER (ORDER BY created_at, id) AS gap FROM message WHERE session_id = $1
+		) m`, sessionID, activeGap.String()).Scan(&m)
+	return m, err
 }
 
 // TimeNoted is when and in which session Eddy was last asked to reflect back time spent; zero values if never.

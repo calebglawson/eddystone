@@ -144,6 +144,9 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.TimeWithEddy, err = s.timeNote(ctx, sess); err != nil {
 		return Request{}, err
 	}
+	if c.SessionLength, err = s.sessionLength(ctx, sess); err != nil {
+		return Request{}, err
+	}
 	if c.RatingsThisSession, err = s.store.FeelingRatings(ctx, sessionID); err != nil {
 		return Request{}, err
 	}
