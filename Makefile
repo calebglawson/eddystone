@@ -4,9 +4,10 @@
 test:
 	go test ./... -p 1
 
-# Behavior evals against the real model (costs money); run before a release. EVAL_N runs per scenario.
+# Behavior evals against the real model (costs money). EVAL_N runs per scenario; EVAL_RUN picks
+# scenarios by name (a Go -run pattern, spaces as underscores), e.g. EVAL_RUN='crisis|voice_speaks'.
 eval:
-	go test -tags eval -p 1 -count 1 -timeout 30m -run TestEval -v ./internal/assistant -args -eval.n=$(or $(EVAL_N),3)
+	go test -tags eval -p 1 -count 1 -timeout 30m -run 'TestEval$(if $(EVAL_RUN),/($(EVAL_RUN)))' -v ./internal/assistant -args -eval.n=$(or $(EVAL_N),3)
 
 .PHONY: dev
 # Runs the API with the local config; scripts/setup.sh creates it.
