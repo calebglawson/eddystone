@@ -11,14 +11,36 @@ import (
 	"eddystone/internal/database"
 )
 
-func TestNext(t *testing.T) {
+// Each switched-on slot goes once, at its time or a few minutes after; an empty morning
+// time uses the config's default.
+func TestSlotsDue(t *testing.T) {
 	loc := time.FixedZone("MST", -7*3600)
-	now := time.Date(2026, 11, 27, 10, 0, 0, 0, loc)
-	if got := Next(now, "09:00"); !got.Equal(time.Date(2026, 11, 28, 9, 0, 0, 0, loc)) {
-		t.Errorf("past today's time: %v", got)
+	s := database.Settings{MorningReminder: true, NightReminder: true, NightReminderAt: "18:00"}
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 6, h, m, 30, 0, loc) }
+	sent := map[string]bool{}
+	if got := SlotsDue(s, "07:30", at(7, 29), sent); len(got) != 0 {
+		t.Errorf("before morning: %v", got)
 	}
-	if got := Next(now, "18:30"); !got.Equal(time.Date(2026, 11, 27, 18, 30, 0, 0, loc)) {
-		t.Errorf("later today: %v", got)
+	got := SlotsDue(s, "07:30", at(7, 31), sent)
+	if len(got) != 1 || got[0] != "morning 2026-12-06" {
+		t.Fatalf("morning: %v", got)
+	}
+	sent[got[0]] = true
+	if got := SlotsDue(s, "07:30", at(7, 32), sent); len(got) != 0 {
+		t.Errorf("sent twice: %v", got)
+	}
+	if got := SlotsDue(s, "07:30", at(18, 10), sent); len(got) != 0 {
+		t.Errorf("too late for night: %v", got)
+	}
+	if got := SlotsDue(s, "07:30", at(18, 0), sent); len(got) != 1 || got[0] != "night 2026-12-06" {
+		t.Errorf("night: %v", got)
+	}
+	s.NightReminder, s.MorningReminderAt = false, "06:15"
+	if got := SlotsDue(s, "07:30", at(6, 15), map[string]bool{}); len(got) != 1 {
+		t.Errorf("saved morning time: %v", got)
+	}
+	if got := SlotsDue(s, "07:30", at(18, 0), map[string]bool{}); len(got) != 0 {
+		t.Errorf("night off: %v", got)
 	}
 }
 

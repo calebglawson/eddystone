@@ -138,28 +138,13 @@ func (r *Daily) SendNow(ctx context.Context) (bool, error) {
 	return true, r.Ntfy.Send(ctx, "Eddystone", body, click)
 }
 
-// Run sends the digest every day at At, in the user's time zone, until ctx ends.
+// Run checks every minute until ctx ends: it sends the digest at the morning and night
+// times from Settings, read each time so a change needs no restart, and each commitment's
+// reminder when its due time comes.
 func (r *Daily) Run(ctx context.Context) {
-	for {
-		wait := time.Until(Next(time.Now().In(r.Store.Location(ctx)), r.At))
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(wait):
-		}
-		sent, err := r.SendNow(ctx)
-		if err != nil {
-			slog.Error("daily reminder failed", "error", err)
-		} else {
-			slog.Info("daily reminder", "sent", sent)
-		}
-	}
-}
-
-// RunTimed sends a reminder when a commitment's due time comes, checking every minute until ctx ends.
-func (r *Daily) RunTimed(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
+	sent := map[string]bool{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -169,7 +154,50 @@ func (r *Daily) RunTimed(ctx context.Context) {
 		if err := r.SendTimed(ctx, time.Now()); err != nil {
 			slog.Error("timed reminder failed", "error", err)
 		}
+		s, err := r.Store.Settings(ctx)
+		if err != nil {
+			slog.Error("daily reminder failed", "error", err)
+			continue
+		}
+		for _, key := range SlotsDue(s, r.At, time.Now().In(r.Store.Location(ctx)), sent) {
+			sent[key] = true
+			ok, err := r.SendNow(ctx)
+			if err != nil {
+				slog.Error("daily reminder failed", "error", err)
+			} else {
+				slog.Info("daily reminder", "slot", key, "sent", ok)
+			}
+		}
 	}
+}
+
+// slotWindow is how late a reminder may still go out, for a tick that lands just past its minute.
+const slotWindow = 5 * time.Minute
+
+// SlotsDue names the switched-on reminder slots ("morning 2026-12-06") whose time today
+// passed within slotWindow and that aren't in sent. defaultAt stands in for an empty
+// morning time; an unreadable time sends nothing.
+func SlotsDue(s database.Settings, defaultAt string, now time.Time, sent map[string]bool) []string {
+	morning := s.MorningReminderAt
+	if morning == "" {
+		morning = defaultAt
+	}
+	var due []string
+	for _, slot := range []struct {
+		name, at string
+		on       bool
+	}{{"morning", morning, s.MorningReminder}, {"night", s.NightReminderAt, s.NightReminder}} {
+		t, err := time.Parse("15:04", slot.at)
+		if !slot.on || err != nil {
+			continue
+		}
+		at := time.Date(now.Year(), now.Month(), now.Day(), t.Hour(), t.Minute(), 0, 0, now.Location())
+		key := slot.name + " " + now.Format("2006-01-02")
+		if !now.Before(at) && now.Sub(at) < slotWindow && !sent[key] {
+			due = append(due, key)
+		}
+	}
+	return due
 }
 
 // SendTimed sends each commitment whose due time has come and marks it, so it goes once.
@@ -207,17 +235,4 @@ func DueNow(cs []database.Commitment, now time.Time) []database.Commitment {
 		}
 	}
 	return out
-}
-
-// Next is the next time after now at the local clock time at ("HH:MM"; 09:00 if unreadable).
-func Next(now time.Time, at string) time.Time {
-	t, err := time.Parse("15:04", at)
-	if err != nil {
-		t, _ = time.Parse("15:04", "09:00")
-	}
-	next := time.Date(now.Year(), now.Month(), now.Day(), t.Hour(), t.Minute(), 0, 0, now.Location())
-	if !next.After(now) {
-		next = next.AddDate(0, 0, 1)
-	}
-	return next
 }

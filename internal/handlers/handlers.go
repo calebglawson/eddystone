@@ -39,6 +39,10 @@ type Handler struct {
 	UsageLog *assistant.UsageLog
 	// Crisis is the crisis-resources text the app shows.
 	Crisis string
+	// Reminders is set when ntfy is configured; ReminderDefault is the config's
+	// reminder_time, shown and used while the morning time isn't set.
+	Reminders       bool
+	ReminderDefault string
 
 	runs  runs
 	notes noteJobs

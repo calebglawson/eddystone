@@ -43,8 +43,9 @@ type Config struct {
 	// ShortCache keeps the cached profile and conversation for 5 minutes instead
 	// of an hour: cheaper to write, but a pause longer than that re-sends them.
 	ShortCache bool `json:"short_cache"`
-	// Ntfy* turn on a daily notification at ReminderTime ("HH:MM", local) when check-ins or
-	// commitments are due; off while NtfyURL or NtfyTopic is empty. AppURL is the link it opens.
+	// Ntfy* turn on notifications when check-ins or commitments are due, at the morning and
+	// night times in Settings; off while NtfyURL or NtfyTopic is empty. ReminderTime ("HH:MM",
+	// local) is the morning time until one is picked there. AppURL is the link it opens.
 	NtfyURL      string `json:"ntfy_url"`
 	NtfyTopic    string `json:"ntfy_topic"`
 	NtfyToken    string `json:"ntfy_token"`

@@ -18,6 +18,8 @@ type AppInfo struct {
 	CrisisResources string `json:"crisis_resources"`
 	// APIContract identifies the API's JSON types; see contract.go.
 	APIContract string `json:"api_contract"`
+	// Reminders says ntfy is configured, so Settings offers the reminder times.
+	Reminders bool `json:"reminders"`
 }
 
 // SessionDetail is a session with everything shown on its page.

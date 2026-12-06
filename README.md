@@ -171,7 +171,7 @@ A session's Delete removes its messages, note, commitments and pending cards for
 
 ## Reminders
 
-With `ntfy_url` and `ntfy_topic` set, eddystone-api posts one ntfy notification a day at `reminder_time` (local, default 09:00) when check-ins or commitments are due, using the same rules as Progress and Trying. Nothing is sent on days with nothing due. `ntfy_token` is sent as a bearer token. `app_url` is the link the notification opens. To send one now and exit: `go run ./cmd/eddystone-api -config <cfg> -remind-now`.
+With `ntfy_url` and `ntfy_topic` set, eddystone-api posts an ntfy notification when check-ins or commitments are due, using the same rules as Progress and Trying: in the morning, and at night if you switch that on. Settings → Reminders sets both times; until you pick a morning time it's `reminder_time` (local, default 09:00), and night defaults to 21:00. Nothing is sent when nothing is due. `ntfy_token` is sent as a bearer token. `app_url` is the link the notification opens. To send one now and exit: `go run ./cmd/eddystone-api -config <cfg> -remind-now`.
 
 ## Voice
 

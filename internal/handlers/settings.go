@@ -16,7 +16,15 @@ func (h *Handler) getSettings(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, s)
+	c.JSON(http.StatusOK, h.withDefaults(s))
+}
+
+// withDefaults shows the morning time the reminders actually use.
+func (h *Handler) withDefaults(s database.Settings) database.Settings {
+	if s.MorningReminderAt == "" {
+		s.MorningReminderAt = h.ReminderDefault
+	}
+	return s
 }
 
 func (h *Handler) patchSettings(c *gin.Context) {
@@ -34,7 +42,7 @@ func (h *Handler) patchSettings(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, s)
+	c.JSON(http.StatusOK, h.withDefaults(s))
 }
 
 // validSettings returns what's wrong with u, or "" when it can be saved.
@@ -50,8 +58,15 @@ func validSettings(u database.SettingsUpdate) string {
 		return "time_zone must be an IANA time zone name"
 	case u.SupportRegion != nil && len([]rune(*u.SupportRegion)) > 80:
 		return "support_region is too long; a city or region is enough"
+	case u.MorningReminderAt != nil && !validClock(*u.MorningReminderAt), u.NightReminderAt != nil && !validClock(*u.NightReminderAt):
+		return "reminder times must be HH:MM"
 	}
 	return ""
+}
+
+func validClock(s string) bool {
+	_, err := time.Parse("15:04", s)
+	return err == nil && len(s) == 5
 }
 
 func validZone(name string) bool {

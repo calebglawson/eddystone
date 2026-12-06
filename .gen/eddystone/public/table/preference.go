@@ -30,6 +30,10 @@ type preferenceTable struct {
 	TimeNotedSession     postgres.ColumnInteger
 	WebLookups           postgres.ColumnBool
 	SupportRegion        postgres.ColumnString
+	MorningReminder      postgres.ColumnBool
+	MorningReminderAt    postgres.ColumnString
+	NightReminder        postgres.ColumnBool
+	NightReminderAt      postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -84,9 +88,13 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		TimeNotedSessionColumn     = postgres.IntegerColumn("time_noted_session")
 		WebLookupsColumn           = postgres.BoolColumn("web_lookups")
 		SupportRegionColumn        = postgres.StringColumn("support_region")
-		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn}
-		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn}
-		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, WebLookupsColumn, SupportRegionColumn}
+		MorningReminderColumn      = postgres.BoolColumn("morning_reminder")
+		MorningReminderAtColumn    = postgres.StringColumn("morning_reminder_at")
+		NightReminderColumn        = postgres.BoolColumn("night_reminder")
+		NightReminderAtColumn      = postgres.StringColumn("night_reminder_at")
+		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn}
+		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn}
+		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn}
 	)
 
 	return preferenceTable{
@@ -106,6 +114,10 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		TimeNotedSession:     TimeNotedSessionColumn,
 		WebLookups:           WebLookupsColumn,
 		SupportRegion:        SupportRegionColumn,
+		MorningReminder:      MorningReminderColumn,
+		MorningReminderAt:    MorningReminderAtColumn,
+		NightReminder:        NightReminderColumn,
+		NightReminderAt:      NightReminderAtColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

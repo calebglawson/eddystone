@@ -192,8 +192,8 @@ func main() {
 			return
 		}
 		go daily.Run(context.Background())
-		go daily.RunTimed(context.Background())
-		slog.Info("daily reminders on", "at", cfg.ReminderTime)
+		h.Reminders, h.ReminderDefault = true, daily.At
+		slog.Info("reminders on", "default_morning", daily.At)
 	} else if *remindNow {
 		fatal("reminder failed", errors.New("set ntfy_url and ntfy_topic in the config"))
 	}

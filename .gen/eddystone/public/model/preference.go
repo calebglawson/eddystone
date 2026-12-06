@@ -25,4 +25,8 @@ type Preference struct {
 	TimeNotedSession     *int64
 	WebLookups           bool
 	SupportRegion        string
+	MorningReminder      bool
+	MorningReminderAt    string
+	NightReminder        bool
+	NightReminderAt      string
 }

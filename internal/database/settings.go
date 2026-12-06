@@ -20,27 +20,39 @@ type Settings struct {
 	WebLookups    bool    `json:"web_lookups"`
 	// SupportRegion is a city or region the user typed, sent only with find_support lookups.
 	SupportRegion string `json:"support_region"`
+	// Morning and night reminders send the due digest at their "HH:MM" times when switched on.
+	// An empty MorningReminderAt means the config's reminder_time.
+	MorningReminder   bool   `json:"morning_reminder"`
+	MorningReminderAt string `json:"morning_reminder_at"`
+	NightReminder     bool   `json:"night_reminder"`
+	NightReminderAt   string `json:"night_reminder_at"`
 }
 
 // SettingsUpdate changes the fields that are set. VoiceMode can't go back to unchosen.
 type SettingsUpdate struct {
-	Theme         *string `json:"theme"`
-	VoiceMode     *string `json:"voice_mode"`
-	ReadAloud     *bool   `json:"read_aloud"`
-	Voice         *string `json:"voice"`
-	Headphones    *bool   `json:"headphones"`
-	DebriefOffers *bool   `json:"debrief_offers"`
-	TimeZone      *string `json:"time_zone"`
-	WebLookups    *bool   `json:"web_lookups"`
-	SupportRegion *string `json:"support_region"`
+	Theme             *string `json:"theme"`
+	VoiceMode         *string `json:"voice_mode"`
+	ReadAloud         *bool   `json:"read_aloud"`
+	Voice             *string `json:"voice"`
+	Headphones        *bool   `json:"headphones"`
+	DebriefOffers     *bool   `json:"debrief_offers"`
+	TimeZone          *string `json:"time_zone"`
+	WebLookups        *bool   `json:"web_lookups"`
+	SupportRegion     *string `json:"support_region"`
+	MorningReminder   *bool   `json:"morning_reminder"`
+	MorningReminderAt *string `json:"morning_reminder_at"`
+	NightReminder     *bool   `json:"night_reminder"`
+	NightReminderAt   *string `json:"night_reminder_at"`
 }
 
-const settingsCols = `theme, voice_mode, read_aloud, voice, headphones, debrief_offers, time_zone, web_lookups, support_region`
+const settingsCols = `theme, voice_mode, read_aloud, voice, headphones, debrief_offers, time_zone, web_lookups, support_region,
+	morning_reminder, morning_reminder_at, night_reminder, night_reminder_at`
 
 func (s *Store) Settings(ctx context.Context) (Settings, error) {
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `SELECT `+settingsCols+` FROM preference WHERE id = 1`).
-		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion)
+		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion,
+			&out.MorningReminder, &out.MorningReminderAt, &out.NightReminder, &out.NightReminderAt)
 	return out, err
 }
 
@@ -81,12 +93,25 @@ func (s *Store) UpdateSettings(ctx context.Context, u SettingsUpdate) (Settings,
 	if u.SupportRegion != nil {
 		add("support_region", strings.TrimSpace(*u.SupportRegion))
 	}
+	if u.MorningReminder != nil {
+		add("morning_reminder", *u.MorningReminder)
+	}
+	if u.MorningReminderAt != nil {
+		add("morning_reminder_at", *u.MorningReminderAt)
+	}
+	if u.NightReminder != nil {
+		add("night_reminder", *u.NightReminder)
+	}
+	if u.NightReminderAt != nil {
+		add("night_reminder_at", *u.NightReminderAt)
+	}
 	if len(sets) == 0 {
 		return s.Settings(ctx)
 	}
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `UPDATE preference SET `+strings.Join(sets, ", ")+` WHERE id = 1 RETURNING `+settingsCols, args...).
-		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion)
+		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion,
+			&out.MorningReminder, &out.MorningReminderAt, &out.NightReminder, &out.NightReminderAt)
 	return out, err
 }
 

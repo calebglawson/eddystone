@@ -29,6 +29,22 @@ func TestUpdateSettings(t *testing.T) {
 	if _, err := store.UpdateSettings(ctx, SettingsUpdate{Theme: &bad}); err == nil {
 		t.Error("the database accepted an unknown theme")
 	}
+
+	// Reminder times: night starts off at 21:00, morning follows the config until set.
+	if got.NightReminder || got.NightReminderAt != "21:00" || !got.MorningReminder || got.MorningReminderAt != "" {
+		t.Errorf("reminder defaults = %+v", got)
+	}
+	night, morning := "18:00", "07:30"
+	t.Cleanup(func() {
+		nine, empty := "21:00", ""
+		_, _ = store.UpdateSettings(ctx, SettingsUpdate{NightReminder: &off, NightReminderAt: &nine, MorningReminderAt: &empty})
+	})
+	if s, err = store.UpdateSettings(ctx, SettingsUpdate{NightReminder: &on, NightReminderAt: &night, MorningReminderAt: &morning}); err != nil {
+		t.Fatal(err)
+	}
+	if !s.NightReminder || s.NightReminderAt != "18:00" || s.MorningReminderAt != "07:30" || !s.MorningReminder {
+		t.Errorf("reminders = %+v", s)
+	}
 }
 
 // Dates follow the user's zone: an evening session in Denver on Nov 30 is Dec 1 in UTC but counts in November.

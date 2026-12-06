@@ -17,7 +17,7 @@ func (h *Handler) getApp(c *gin.Context) {
 		return
 	}
 	acknowledged := ack != nil && ack.Version == NoticeVersion
-	c.JSON(http.StatusOK, AppInfo{NoticeVersion: NoticeVersion, Acknowledged: acknowledged, CrisisResources: h.Crisis, APIContract: APIContract})
+	c.JSON(http.StatusOK, AppInfo{NoticeVersion: NoticeVersion, Acknowledged: acknowledged, CrisisResources: h.Crisis, APIContract: APIContract, Reminders: h.Reminders})
 }
 
 func (h *Handler) acknowledge(c *gin.Context) {
