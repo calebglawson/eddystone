@@ -7,9 +7,9 @@ A self-hosted reflection app: talk through whatever you want to reflect on with 
 ## Screenshots
 
 <p>
-  <img src="docs/screenshots/01-session-reply.png" width="260" alt="Session chat: the user says the new guitar strings have sat on the shelf for two weeks and asks to make the job smaller, and Eddy explains a card that shrinks it to one string tomorrow after dinner">
-  <img src="docs/screenshots/02-suggestion-cards.png" width="260" alt="A suggestion card asking &quot;Update this commitment?&quot; for &quot;Put new strings on the guitar&quot;, with new wording to change just one string after dinner, a due date, and Update, edit and Dismiss buttons">
-  <img src="docs/screenshots/03-home.png" width="260" alt="Home screen with Eddy's greeting offering to help write tonight's text to Jamie, a Start a session button, check-ins due, and the suggestion waiting for the user">
+  <img src="docs/screenshots/01-session-reply.png" width="260" alt="Session chat: the user asks to make restringing the guitar smaller and give it a day, and Eddy explains a card that shrinks it to one string after dinner, on a day that avoids tonight's text to Jamie">
+  <img src="docs/screenshots/02-suggestion-cards.png" width="260" alt="A suggestion card asking &quot;Update this commitment?&quot; for &quot;Put new strings on the guitar&quot;, with new wording to change just one string after dinner, a due date, and an Update button beside edit and dismiss icons">
+  <img src="docs/screenshots/03-home.png" width="260" alt="Home screen with Eddy's greeting mentioning the waiting card about the guitar strings, a Start a session button, check-ins due, and that suggestion below">
   <img src="docs/screenshots/04-home-lower.png" width="260" alt="Further down Home: things you're trying with one overdue and two due soon, a Bring to therapy list, and recent sessions with short summaries">
   <img src="docs/screenshots/05-trying.png" width="260" alt="Trying page sorted by due date: the overdue commitment to restring the guitar, linked to the goal of playing guitar most days, followed by the text to Jamie due tonight">
   <img src="docs/screenshots/06-sessions.png" width="260" alt="Past sessions, each with a title, a short summary and themes, plus search across everything said">
