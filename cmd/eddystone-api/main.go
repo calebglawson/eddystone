@@ -150,6 +150,11 @@ func main() {
 	if !booksEnabled {
 		slog.Warn("book uploads disabled", "hint", authoring.InstallHint)
 	}
+	if ocr := (authoring.OCR{Lang: cfg.OCRLanguage}); ocr.Available() {
+		drafter.OCR = &ocr
+	} else if booksEnabled {
+		slog.Warn("scanned books can't be read", "lang", cfg.OCRLanguage, "hint", authoring.OCRHint)
+	}
 	voice := handlers.Voice{DefaultVoice: cfg.TTSVoice}
 	if cfg.WhisperURL != "" {
 		voice.Whisper = transcribe.NewWhisper(cfg.WhisperURL)

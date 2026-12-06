@@ -104,6 +104,9 @@ type Estimate struct {
 	BatchPages       int    `json:"batch_pages"`
 	FirstPagePreview string `json:"first_page_preview"`
 	PreviewPage      int    `json:"preview_page"`
+	// ScannedPages have no text layer; OCR says whether the server can read them.
+	ScannedPages int  `json:"scanned_pages"`
+	OCR          bool `json:"ocr"`
 }
 
 type TidyTagsPreview struct {

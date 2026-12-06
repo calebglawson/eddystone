@@ -7,7 +7,7 @@ COPY . .
 RUN CGO_ENABLED=0 go build -o /eddystone-api ./cmd/eddystone-api
 
 FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils ffmpeg ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng ffmpeg ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/eddystone
 COPY --from=build /eddystone-api /usr/local/bin/eddystone-api
 COPY library ./library

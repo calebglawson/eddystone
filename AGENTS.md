@@ -11,7 +11,7 @@ Prerequisites: Docker with compose v2, Go 1.27+, Node 20+, git, curl, and an Ant
 3. `make dev` (API on 127.0.0.1:8090), and in `../eddystone-ui`: `npm run dev` (http://localhost:5173).
 4. Check: `curl -s -H "Authorization: Bearer $(node -p 'require("./.eddystone_config.json").api_token')" localhost:8090/api/app` returns JSON. The UI's first screen is the "Before you start" notice.
 
-Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice (below), `poppler-utils` for book uploads (`pdftotext`, `pdfinfo`), ntfy reminders (`ntfy_*`), `crisis_resources` for non-US users.
+Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice (below), `poppler-utils` for book uploads (`pdftotext`, `pdfinfo`), tesseract + language data for scanned books (`ocr_language`, default `eng`), ntfy reminders (`ntfy_*`), `crisis_resources` for non-US users.
 
 ## Voice (optional)
 

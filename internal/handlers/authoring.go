@@ -126,25 +126,40 @@ func (h *Handler) estimateBook(c *gin.Context) {
 	if !ok {
 		return
 	}
-	pages, err := authoring.ExtractPages(c, h.Drafter.BookPath(book.ID), r.First, r.Last)
+	path := h.Drafter.BookPath(book.ID)
+	// Read text layers only: OCR of a whole range is too slow for a request and runs while drafting.
+	pages, scanned, err := authoring.ReadPages(c, path, r.First, r.Last, nil)
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	text := authoring.TagPages(pages, r.First, r.Offset)
+	tokens := authoring.EstimateTokens(authoring.TagPages(pages, r.First, r.Offset))
 	// Preview the first page with text: page 1 is often a blank or image-only cover.
 	preview, previewPage := "", 0
 	for i, p := range pages {
-		if p != "" {
+		if !authoring.Scanned(p) {
 			preview, previewPage = p, r.First+i
-			if rs := []rune(preview); len(rs) > 400 {
-				preview = string(rs[:400]) + "…"
-			}
 			break
 		}
 	}
+	if scanned > 0 && h.Drafter.OCR != nil {
+		// Sample one scanned page (from a few pages in, past covers) to preview OCR and size the estimate.
+		sample := min(r.First+min(10, len(pages)/2), r.Last)
+		sp, _, err := authoring.ReadPages(c, path, sample, sample, h.Drafter.OCR)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		tokens += scanned * authoring.EstimateTokens(sp[0])
+		if preview == "" {
+			preview, previewPage = sp[0], sample
+		}
+	}
+	if rs := []rune(preview); len(rs) > 400 {
+		preview = string(rs[:400]) + "…"
+	}
 	batches := len(authoring.Batches(r.First, r.Last, authoring.BatchPages))
-	c.JSON(http.StatusOK, Estimate{Pages: len(pages), EstimatedTokens: authoring.EstimateTokens(text), Batches: batches, BatchPages: authoring.BatchPages, FirstPagePreview: preview, PreviewPage: previewPage})
+	c.JSON(http.StatusOK, Estimate{Pages: len(pages), EstimatedTokens: tokens, Batches: batches, BatchPages: authoring.BatchPages, FirstPagePreview: preview, PreviewPage: previewPage, ScannedPages: scanned, OCR: h.Drafter.OCR != nil})
 }
 
 func (h *Handler) createDraftJob(c *gin.Context) {

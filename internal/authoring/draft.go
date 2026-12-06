@@ -22,6 +22,8 @@ type Drafter struct {
 	BookDir string
 	// BatchPages overrides the package default (tests use small batches).
 	BatchPages int
+	// OCR reads scanned pages; nil when tesseract isn't installed.
+	OCR *OCR
 }
 
 // vocabulary lists the library's frameworks and tags for a drafting or merging prompt.
@@ -134,7 +136,7 @@ func (d *Drafter) process(ctx context.Context, id int64) (int, error) {
 
 	for i := done; i < len(batches); i++ {
 		b := batches[i]
-		pages, err := ExtractPages(ctx, d.BookPath(book.ID), b[0], b[1])
+		pages, _, err := ReadPages(ctx, d.BookPath(book.ID), b[0], b[1], d.OCR)
 		if err != nil {
 			return saved, err
 		}
@@ -157,8 +159,11 @@ func (d *Drafter) process(ctx context.Context, id int64) (int, error) {
 			return saved, err
 		}
 	}
-	if !sawText && done == 0 {
-		return 0, fmt.Errorf("no text on these pages; the PDF may be scanned images without a text layer")
+	if saved == 0 && !sawText {
+		if d.OCR == nil {
+			return 0, fmt.Errorf("these pages are scanned images with no text. %s", OCRHint)
+		}
+		return 0, fmt.Errorf("no text found on these pages, even with OCR")
 	}
 	if saved == 0 {
 		return 0, fmt.Errorf("no usable skills found on these pages")

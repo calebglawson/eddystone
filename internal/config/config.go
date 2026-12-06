@@ -33,6 +33,8 @@ type Config struct {
 	CrisisResources string `json:"crisis_resources"`
 	// DataDir holds uploaded book PDFs.
 	DataDir string `json:"data_dir"`
+	// OCRLanguage is tesseract's language for scanned books, "+"-separated for several (eng+deu).
+	OCRLanguage string `json:"ocr_language"`
 	// WhisperURL and TTSURL point at the local speech services; empty turns the feature off.
 	WhisperURL string `json:"whisper_url"`
 	TTSURL     string `json:"tts_url"`
@@ -118,6 +120,9 @@ func Load(path string) (*Config, error) {
 	}
 	if c.DataDir == "" {
 		c.DataDir = "data"
+	}
+	if c.OCRLanguage == "" {
+		c.OCRLanguage = "eng"
 	}
 	return &c, nil
 }
