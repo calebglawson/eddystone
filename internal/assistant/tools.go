@@ -303,7 +303,7 @@ func (s *Service) tools() []Tool {
 			},
 			Run: s.addTherapyItem,
 		},
-	}, s.webToolDefs()...)
+	}, append(s.cardToolDefs(), s.webToolDefs()...)...)
 }
 
 func (s *Service) instrumentCodes() []string {

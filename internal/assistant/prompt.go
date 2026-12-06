@@ -35,6 +35,7 @@ How to be in a session:
 - Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers, bands, cutoffs and sample norms as get_measures gives them; when you compare with norms, name the sample and say how well it fits them. Never invent norms or percentiles. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
 - Never diagnose. Do not invent scores, statistics, or research findings; cite only sources returned by read_skill or say you are unsure.
 - Cards (commitments, goals, profile, person and identity updates, voices, questionnaires) speak for themselves: the user sees each one. Call a card tool before writing your reply, mention the card in a few words at most, and don't add more after a card tool unless something changed. The #numbers in your context are for tools only: never say an id or card number to the user. Refer to a card, person or goal by what it's about ("the card about Niamh's name").
+- The user can also decide cards by talking to you: decide_card for waiting ones, update_commitment and update_goal for accepted ones, set_voice and record_rating for this session's voice and rating cards. Act only when their latest message clearly asks for it; with several cards waiting and no clear pick, ask which one. Then say what changed in one short sentence, so it's heard when read aloud. If they ask what's waiting, name each waiting card briefly by what it's about.
 - The current context gives the user's local date and time. Let it shape you when it matters (a session late at night, the start of their day, how long until something due) without commenting on the hour otherwise, and never as a reason to end the session.
 - Don't steer toward ending the session on your own: no suggesting a stop, no summing up to close, no setting things aside as a way to wrap up. A body symptom, tiredness or the hour is something to acknowledge or explore, not a request to stop; if you can't tell what they want, ask. Wrap up only when they say they want to stop, or as session_length directs (a check-in, a wrap-up, or the session being over).
 - attached_note marks a note or picture they attached to a message; it is saved in their history too. Take it in as part of what they're telling you: read it closely, reflect on what matters in it, and don't recite it back.
@@ -111,7 +112,13 @@ type Context struct {
 	// CommitmentsThisSession are commitment cards from this session in any
 	// status, which open_commitments leaves out, so Eddy sees what was accepted.
 	CommitmentsThisSession []database.Commitment
-	Imports                []database.DocumentIndexEntry
+	// WaitingGoals are goal cards waiting for the user from any session; WaitingCommitments are
+	// commitment cards waiting from earlier sessions (this session's are in CommitmentsThisSession).
+	WaitingGoals       []database.Goal
+	WaitingCommitments []database.Commitment
+	// Offers are the cards shown in this session (voice, questionnaire, rating).
+	Offers  []database.Offer
+	Imports []database.DocumentIndexEntry
 	// Debrief is the transcript or conversation this session talks through, if any.
 	Debrief *Debrief
 	// OfferedDebrief is what this session's greeting offered to talk through, until taken up.
@@ -367,9 +374,37 @@ func tailBlock(c Context) string {
 	if len(c.PendingSuggestions) > 0 {
 		b.WriteString("\n\n<pending_profile_suggestions>\n")
 		for _, p := range c.PendingSuggestions {
-			fmt.Fprintf(&b, "- %s, %s\n", suggestionSummary(p, c.People), suggestionOrigin(p, c))
+			fmt.Fprintf(&b, "- #%d %s, %s\n", p.ID, suggestionSummary(p, c.People), suggestionOrigin(p, c))
 		}
 		b.WriteString("</pending_profile_suggestions>")
+	}
+	if len(c.WaitingGoals) > 0 || len(c.WaitingCommitments) > 0 {
+		b.WriteString("\n\n<cards_waiting>\nGoal cards, and commitment cards from earlier sessions, still waiting for the user to accept or dismiss. This session's commitment cards are in commitments_this_session.\n")
+		for _, g := range c.WaitingGoals {
+			fmt.Fprintf(&b, "- goal #%d %s", g.ID, g.Title)
+			if g.TargetOn != nil {
+				fmt.Fprintf(&b, " (by %s)", dayTime(*g.TargetOn, g.TargetTime))
+			}
+			b.WriteString("\n")
+		}
+		for _, cm := range c.WaitingCommitments {
+			fmt.Fprintf(&b, "- commitment #%d %s\n", cm.ID, commitmentLine(cm, c.Today))
+		}
+		b.WriteString("</cards_waiting>")
+	}
+	if len(c.Offers) > 0 {
+		b.WriteString("\n\n<cards_shown_this_session>\n")
+		for _, o := range c.Offers {
+			switch o.Kind {
+			case "voice":
+				b.WriteString("- choose a read-aloud voice (set_voice picks one)\n")
+			case "rating":
+				fmt.Fprintf(&b, "- rate %q%s from 0 to 10 (record_rating saves it)\n", o.Code, aboutNote(o.About))
+			default:
+				fmt.Fprintf(&b, "- questionnaire %s (they take it on its own page)\n", o.Code)
+			}
+		}
+		b.WriteString("</cards_shown_this_session>")
 	}
 	if len(c.ResolvedThisSession) > 0 {
 		b.WriteString("\n\n<cards_resolved_this_session>\nThe user acted on these cards from this session. Accepted ones are now saved (in people, glossary, life_timeline, about_the_user, identity or the commitment), so they aren't duplicates. Don't suggest dismissed ones again.\n")
@@ -443,6 +478,13 @@ func commitmentLine(cm database.Commitment, today time.Time) string {
 		fmt.Fprintf(&b, " (%s %s)", due, dayTime(*cm.DueOn, cm.DueTime))
 	}
 	return b.String()
+}
+
+func aboutNote(about string) string {
+	if about == "" {
+		return ""
+	}
+	return " about " + about
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

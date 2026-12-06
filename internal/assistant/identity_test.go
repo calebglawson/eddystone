@@ -106,9 +106,9 @@ func TestSuggestPersonShowsExistingCard(t *testing.T) {
 	}
 }
 
-// Pending cards carry no id, and a card made during the reply in progress
+// Pending cards carry an id for the card tools (the prompt says never to speak it), and a card made during the reply in progress
 // doesn't read as one from earlier.
-func TestPendingCardsNoIDsAndOrigin(t *testing.T) {
+func TestPendingCardsIDsAndOrigin(t *testing.T) {
 	sid := int64(14)
 	start := time.Date(2026, 11, 28, 17, 0, 0, 0, time.UTC)
 	c := Context{SessionID: sid, ReplyStarted: start, PendingSuggestions: []database.ProfileSuggestion{
@@ -120,13 +120,10 @@ func TestPendingCardsNoIDsAndOrigin(t *testing.T) {
 		all.WriteString(b.Text)
 	}
 	text := all.String()
-	for _, want := range []string{"- About me: Older card, suggested earlier this session", "- About me: New card, you just suggested this in your current reply", "never say an id or card number"} {
+	for _, want := range []string{"- #41 About me: Older card, suggested earlier this session", "- #42 About me: New card, you just suggested this in your current reply", "never say an id or card number"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}
-	}
-	if strings.Contains(text, "#41") || strings.Contains(text, "#42") {
-		t.Error("pending cards show their ids")
 	}
 }
 

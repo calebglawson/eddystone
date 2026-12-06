@@ -16,6 +16,7 @@ import (
 
 	"eddystone/internal/assistant"
 	"eddystone/internal/authoring"
+	"eddystone/internal/cards"
 	"eddystone/internal/database"
 	"eddystone/internal/instruments"
 	"eddystone/internal/library"
@@ -165,6 +166,23 @@ func fail(c *gin.Context, err error) {
 		slog.Error("request failed", "path", c.FullPath(), "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
 	}
+}
+
+// cardResult answers a card decision's error: 400 for a fixable request, 409 when the card changed
+// underneath it. It reports whether there was no error.
+func cardResult(c *gin.Context, err error) bool {
+	var bad cards.Invalid
+	switch {
+	case err == nil:
+		return true
+	case errors.As(err, &bad):
+		badRequest(c, bad.Error())
+	case cards.Conflict(err):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	default:
+		fail(c, err)
+	}
+	return false
 }
 
 func badRequest(c *gin.Context, msg string) {
@@ -999,14 +1017,6 @@ func (h *Handler) listCommitments(c *gin.Context) {
 	c.JSON(http.StatusOK, cs)
 }
 
-// commitmentTransitions is the commitment lifecycle; any other status change is rejected.
-var commitmentTransitions = map[database.CommitmentStatus][]database.CommitmentStatus{
-	"proposed": {"proposed", "active", "dropped"},
-	"active":   {"active", "done", "dropped"},
-	"done":     {"done"},
-	"dropped":  {"dropped", "active"},
-}
-
 // createCommitment adds one the user typed in; it starts active.
 func (h *Handler) createCommitment(c *gin.Context) {
 	var in struct {
@@ -1068,60 +1078,13 @@ func (h *Handler) patchCommitment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var in struct {
-		Description *string                    `json:"description"`
-		DueOn       Optional[database.Day]     `json:"due_on"`
-		DueTime     Optional[database.Clock]   `json:"due_time"`
-		Status      *database.CommitmentStatus `json:"status"`
-		OutcomeMd   Optional[string]           `json:"outcome_md"`
-		Helpfulness Optional[int16]            `json:"helpfulness"`
-		GoalID      Optional[int64]            `json:"goal_id"`
-	}
+	var in cards.CommitmentPatch
 	if err := c.ShouldBindJSON(&in); err != nil {
 		badRequest(c, err.Error())
 		return
 	}
-	cur, err := h.Store.Commitment(c, id)
-	if err != nil {
-		fail(c, err)
-		return
-	}
-	if in.Description != nil {
-		if strings.TrimSpace(*in.Description) == "" {
-			badRequest(c, "description cannot be empty")
-			return
-		}
-		cur.Description = *in.Description
-	}
-	in.DueOn.apply(&cur.DueOn)
-	in.DueTime.apply(&cur.DueTime)
-	if in.GoalID.Value != nil {
-		if _, err := h.Store.Goal(c, *in.GoalID.Value); err != nil {
-			badRequest(c, "unknown goal")
-			return
-		}
-	}
-	in.GoalID.apply(&cur.GoalID)
-	if in.Status != nil {
-		allowed := false
-		for _, s := range commitmentTransitions[cur.Status] {
-			allowed = allowed || s == *in.Status
-		}
-		if !allowed {
-			badRequest(c, fmt.Sprintf("cannot change status from %s to %s", cur.Status, *in.Status))
-			return
-		}
-		cur.Status = *in.Status
-	}
-	in.OutcomeMd.apply(&cur.OutcomeMd)
-	if v := in.Helpfulness.Value; v != nil && (*v < 1 || *v > 5) {
-		badRequest(c, "helpfulness must be 1-5")
-		return
-	}
-	in.Helpfulness.apply(&cur.Helpfulness)
-	out, err := h.Store.UpdateCommitment(c, cur)
-	if err != nil {
-		fail(c, err)
+	out, err := cards.PatchCommitment(c, h.Store, id, in)
+	if !cardResult(c, err) {
 		return
 	}
 	c.JSON(http.StatusOK, out)

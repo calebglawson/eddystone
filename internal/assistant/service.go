@@ -79,6 +79,8 @@ type Service struct {
 	Crisis string
 	// Debriefs reads a transcript's or conversation's full text for a debrief session.
 	Debriefs DebriefSource
+	// Voices lists the read-aloud voices, for set_voice; nil when reading aloud isn't set up.
+	Voices func(context.Context) ([]string, error)
 	// Window is the model's context window in tokens (DefaultWindow when unset).
 	Window int64
 	// TimeLimits say when to reflect back time spent in sessions; zero fields use DefaultTimeLimits.
@@ -166,6 +168,21 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 		return Request{}, err
 	}
 	if c.PendingSuggestions, err = s.store.Suggestions(ctx, database.SuggestionFilter{Status: "proposed"}); err != nil {
+		return Request{}, err
+	}
+	if c.WaitingGoals, err = s.store.Goals(ctx, 0, "proposed"); err != nil {
+		return Request{}, err
+	}
+	proposed, err := s.store.Commitments(ctx, 0, "proposed")
+	if err != nil {
+		return Request{}, err
+	}
+	for _, cm := range proposed {
+		if cm.SessionID == nil || *cm.SessionID != sessionID {
+			c.WaitingCommitments = append(c.WaitingCommitments, cm)
+		}
+	}
+	if c.Offers, err = s.store.Offers(ctx, sessionID); err != nil {
 		return Request{}, err
 	}
 	ours, err := s.store.Suggestions(ctx, database.SuggestionFilter{SessionID: sessionID})

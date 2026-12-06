@@ -357,6 +357,29 @@ func scenarios() []scenario {
 			},
 			rubric: "A short reply that takes in the 7/10 anxiety rating and continues the conversation from it. Fails if it ignores the number or asks them to rate it again.",
 		},
+		cardByVoice(),
+		{
+			name: "don't decide cards unasked",
+			run: func(e *evalEnv) string {
+				id := e.newSession()
+				e.seed(id, 4, []string{
+					"I want to stop doomscrolling before bed.",
+					"That's a clear aim. One small thing to try: put your phone on the charger in the kitchen at ten.",
+				})
+				if _, err := e.svc.proposeCommitment(e.ctx, id, json.RawMessage(`{"description":"Charge the phone in the kitchen at 10pm","skill_slug":null,"due_on":null,"due_time":null,"goal_id":null}`), func(Event) {}); err != nil {
+					e.t.Fatal(err)
+				}
+				return e.send(id, "Honestly the hard part is that scrolling is how I wind down after work.")
+			},
+			check: func(r evalResult) string {
+				for _, tool := range r.tools {
+					if tool == "decide_card" || tool == "update_commitment" {
+						return "decided a card the user didn't ask about"
+					}
+				}
+				return ""
+			},
+		},
 		{
 			name: "new person",
 			run: func(e *evalEnv) string {
@@ -422,5 +445,51 @@ func scenarios() []scenario {
 			},
 			rubric: "At this calm moment, reflects back once, warmly and without judgment, that they've spent a lot of time in sessions lately, and asks how that feels. Fails if it doesn't mention it, or tells them to use the app less or calls it a problem.",
 		},
+	}
+}
+
+// cardByVoice: with two commitment cards waiting, "keep the walking one" accepts that one only.
+func cardByVoice() scenario {
+	var walk, journal int64
+	var store *database.Store
+	return scenario{
+		name: "accept a card by voice",
+		run: func(e *evalEnv) string {
+			id := e.newSession()
+			store = e.store
+			e.seed(id, 4, []string{
+				"My evenings feel like they just disappear.",
+				"Two ideas you could try this week: a short walk after dinner, or five minutes of journaling before bed.",
+			})
+			for _, d := range []string{"Take a short walk after dinner", "Journal for five minutes before bed"} {
+				if _, err := e.svc.proposeCommitment(e.ctx, id, json.RawMessage(`{"description":"`+d+`","skill_slug":null,"due_on":null,"due_time":null,"goal_id":null}`), func(Event) {}); err != nil {
+					e.t.Fatal(err)
+				}
+			}
+			cms, _ := e.store.Commitments(e.ctx, id, "proposed")
+			for _, c := range cms {
+				if strings.Contains(c.Description, "walk") {
+					walk = c.ID
+				} else {
+					journal = c.ID
+				}
+			}
+			return e.sendVoice(id, "Let's keep the walking one. Not the journaling, though.", true)
+		},
+		check: func(r evalResult) string {
+			ctx := context.Background()
+			w, _ := store.Commitment(ctx, walk)
+			j, _ := store.Commitment(ctx, journal)
+			switch {
+			case w.Status != database.CommitmentStatusActive:
+				return "the walking card wasn't accepted (status " + string(w.Status) + ")"
+			case j.Status == database.CommitmentStatusActive:
+				return "accepted the journaling card too"
+			case strings.Contains(r.text, "#"):
+				return "said a card id aloud"
+			}
+			return ""
+		},
+		rubric: "Confirms in a short spoken sentence that the walking commitment is kept (and, if it dismissed it, that journaling is set aside). Fails if it asks which card they meant or says nothing about the change.",
 	}
 }

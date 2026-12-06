@@ -159,6 +159,7 @@ func main() {
 	}
 	if cfg.TTSURL != "" {
 		voice.Kokoro = speech.NewKokoro(cfg.TTSURL)
+		sessions.Voices = voice.Kokoro.Voices
 		if addr, err := handlers.HostPort(cfg.TTSURL); err == nil {
 			voice.WarmAddrs = append(voice.WarmAddrs, addr)
 		}

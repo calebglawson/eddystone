@@ -1,0 +1,108 @@
+package assistant
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"eddystone/internal/database"
+)
+
+// What a tap on a card does, Eddy can do when the user says so, through the same checks.
+func TestCardTools(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noop := func(Event) {}
+	run := func(f func(context.Context, int64, json.RawMessage, func(Event)) (string, error), in string) (string, error) {
+		return f(ctx, sess.ID, json.RawMessage(in), noop)
+	}
+	must := func(got string, err error) string {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	must(run(svc.proposeCommitment, `{"description":"Walk after lunch","skill_slug":null,"due_on":null,"due_time":null,"goal_id":null}`))
+	must(run(svc.proposeGoal, `{"title":"Sleep better","why_md":"Mornings are rough.","target_on":null,"target_time":null,"commitment_ids":[]}`))
+	cms, _ := store.Commitments(ctx, sess.ID, "proposed")
+	gs, _ := store.Goals(ctx, sess.ID, "proposed")
+	if len(cms) != 1 || len(gs) != 1 {
+		t.Fatalf("proposed: %d commitments, %d goals", len(cms), len(gs))
+	}
+	cm, goal := cms[0], gs[0]
+
+	// The waiting goal is in Eddy's context with an id to act on.
+	req, err := svc.request(ctx, sess.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := systemText(req); !strings.Contains(text, "- goal #"+jsonInt(goal.ID)+" Sleep better") {
+		t.Errorf("waiting goal missing from context:\n%s", text)
+	}
+
+	// Accept with an edit, as Edit then Save would.
+	got := must(run(svc.decideCard, `{"card":"commitment","id":`+jsonInt(cm.ID)+`,"decision":"accept","edits":{"description":"Walk after lunch, 10 minutes","due_on":"2030-01-02"}}`))
+	if got != `Accepted the commitment "Walk after lunch, 10 minutes", due 2030-01-02.` {
+		t.Errorf("accept = %q", got)
+	}
+	if _, err := run(svc.decideCard, `{"card":"commitment","id":`+jsonInt(cm.ID)+`,"decision":"dismiss"}`); err == nil || !strings.Contains(err.Error(), "isn't waiting") {
+		t.Errorf("deciding twice: %v", err)
+	}
+	if got := must(run(svc.decideCard, `{"card":"goal","id":`+jsonInt(goal.ID)+`,"decision":"dismiss"}`)); got != `Dismissed the goal "Sleep better".` {
+		t.Errorf("dismiss = %q", got)
+	}
+
+	// Accepted commitments change through update_commitment, following the same lifecycle.
+	if _, err := run(svc.updateCommitment, `{"id":`+jsonInt(cm.ID)+`,"status":"done","helpfulness":7}`); err == nil || !strings.Contains(err.Error(), "helpfulness must be 1-5") {
+		t.Errorf("helpfulness 7: %v", err)
+	}
+	must(run(svc.updateCommitment, `{"id":`+jsonInt(cm.ID)+`,"status":"done","outcome_md":"Did it most days.","helpfulness":4}`))
+	if _, err := run(svc.updateCommitment, `{"id":`+jsonInt(cm.ID)+`,"status":"active"}`); err == nil || !strings.Contains(err.Error(), "cannot change status") {
+		t.Errorf("done -> active: %v", err)
+	}
+
+	// A suggestion accepted with its text emptied is refused; dismissing works.
+	sg, err := store.CreateSuggestion(ctx, database.ProfileSuggestion{SessionID: &sess.ID, Kind: "about", AboutText: "I work night shifts.", Status: "proposed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(svc.decideCard, `{"card":"suggestion","id":`+jsonInt(sg.ID)+`,"decision":"accept","edits":{"about_text":"  "}}`); err == nil || !strings.Contains(err.Error(), "needs its text") {
+		t.Errorf("empty about: %v", err)
+	}
+	if got := must(run(svc.decideCard, `{"card":"suggestion","id":`+jsonInt(sg.ID)+`,"decision":"dismiss"}`)); !strings.HasPrefix(got, "Dismissed: ") {
+		t.Errorf("dismiss suggestion = %q", got)
+	}
+
+	// Ratings: 0-10 only.
+	if _, err := run(svc.recordRating, `{"feeling":"anxious","intensity":11}`); err == nil {
+		t.Error("intensity 11 accepted")
+	}
+	if got := must(run(svc.recordRating, `{"feeling":"anxious","about":"the exam","intensity":6}`)); got != `Saved "anxious" at 6/10 about the exam.` {
+		t.Errorf("rating = %q", got)
+	}
+
+	// Voices: by name or id, only ones the server has.
+	if _, err := run(svc.setVoice, `{"voice":"heart"}`); err == nil {
+		t.Error("set_voice worked without reading aloud set up")
+	}
+	svc.Voices = func(context.Context) ([]string, error) { return []string{"af_heart", "bm_george"}, nil }
+	before, _ := store.Settings(ctx)
+	t.Cleanup(func() {
+		_, _ = store.UpdateSettings(context.Background(), database.SettingsUpdate{Voice: &before.Voice})
+	})
+	if _, err := run(svc.setVoice, `{"voice":"nobody"}`); err == nil || !strings.Contains(err.Error(), "af_heart, bm_george") {
+		t.Errorf("unknown voice: %v", err)
+	}
+	must(run(svc.setVoice, `{"voice":"George"}`))
+	if s, _ := store.Settings(ctx); s.Voice != "bm_george" {
+		t.Errorf("voice = %q", s.Voice)
+	}
+}
