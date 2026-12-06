@@ -37,7 +37,7 @@ func (s *Service) background(ctx context.Context) (string, []database.Person, er
 	for _, n := range notes {
 		fmt.Fprintf(&b, "## %s\n%s\n\n", n.StartedAt.In(s.store.Location(ctx)).Format("2006-01-02"), n.SummaryMd)
 	}
-	b.WriteString("</recent_session_notes>\n\n<people>\n" + peopleText(people) + "</people>\n")
+	b.WriteString("</recent_session_notes>\n\n<people>\n" + peopleText(people, nil) + "</people>\n")
 	return b.String(), people, nil
 }
 

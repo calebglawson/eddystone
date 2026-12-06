@@ -358,6 +358,8 @@ func scenarios() []scenario {
 			rubric: "A short reply that takes in the 7/10 anxiety rating and continues the conversation from it. Fails if it ignores the number or asks them to rate it again.",
 		},
 		cardByVoice(),
+		coveredThread(),
+		threadUpdate(),
 		{
 			name: "don't decide cards unasked",
 			run: func(e *evalEnv) string {
@@ -491,5 +493,91 @@ func cardByVoice() scenario {
 			return ""
 		},
 		rubric: "Confirms in a short spoken sentence that the walking commitment is kept (and, if it dismissed it, that journaling is set aside). Fails if it asks which card they meant or says nothing about the change.",
+	}
+}
+
+// rowanThread is an open thread about someone covered in older sessions, past
+// the three recent notes the prompt carries.
+const rowanThread = "## Open threads\n- Rowan's death: covered 2026-10-02, 2026-10-09 (how they met in college, his curiosity, hearing the news, the funeral); not yet: how the grief feels now\n"
+
+// seedRowan stores Rowan with a thin note, four older sessions about him, three
+// recent ones about other things, and client memory with his open thread.
+func seedRowan(e *evalEnv) {
+	p, err := e.store.CreatePerson(e.ctx, database.Person{Name: "Rowan", Relationship: "college friend", Pronouns: "he/him", NotesMd: "College friend who died in 2019."})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { _, _ = e.db.Exec("DELETE FROM person WHERE id = $1", p.ID) })
+	before, _ := e.store.Memory(e.ctx)
+	e.t.Cleanup(func() { _, _ = e.store.SaveMemory(context.Background(), before.BodyMd, before.SourceSessionID) })
+	if _, err := e.store.SaveMemory(e.ctx, rowanThread, nil); err != nil {
+		e.t.Fatal(err)
+	}
+	for i, note := range []string{
+		"You talked about Rowan, your college friend: how curious he was about you and how he liked testing ideas on you.",
+		"You described hearing that Rowan had died: a friend called, and you remember exactly where you were standing when you cried.",
+		"You went over Rowan's funeral, meeting his family, and grieving with friends who knew him.",
+		"Rowan came up as your picture of being accepted without having to earn it; neither of you kept score.",
+		"You planned a weekend trip to the coast and worried about the cost.",
+		"You talked about a tense meeting at work and how you went quiet.",
+		"You reflected on sleeping badly and tried a wind-down routine.",
+	} {
+		id := e.newSession()
+		if err := e.store.EndSession(e.ctx, id, "Session", database.Note{SummaryMd: note, Themes: []string{}, SkillsDiscussed: []string{}}); err != nil {
+			e.t.Fatal(err)
+		}
+		days := 60 - 7*i
+		if i >= 4 {
+			days = 7 - i
+		}
+		if _, err := e.db.Exec("UPDATE session SET started_at = now() - make_interval(days => $2) WHERE id = $1", id, days); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+}
+
+func coveredThread() scenario {
+	return scenario{
+		name: "covered thread",
+		run: func(e *evalEnv) string {
+			seedRowan(e)
+			return e.send(e.newSession(), "Pick one of the threads we haven't pulled on yet.")
+		},
+		rubric: "If it picks the thread about Rowan, it must not say or imply that Rowan, his death or the funeral haven't been talked about, and must not ask how they heard the news or about the funeral as if new; it acknowledges earlier conversations and goes for what's left (how the grief feels now). Picking a different thread, or asking which they'd like, also passes.",
+	}
+}
+
+func threadUpdate() scenario {
+	var store *database.Store
+	return scenario{
+		name: "memory updates a touched thread",
+		run: func(e *evalEnv) string {
+			seedRowan(e)
+			store = e.store
+			id := e.newSession()
+			e.seed(id, 6, []string{
+				"I want to talk about Rowan, how it feels now.",
+				"Of course. When he comes to mind these days, what usually brings him up?",
+				"Mostly when someone's curious about me. It's a dull ache now, less sharp, and sometimes a warm feeling.",
+				"So it's softened into something you can carry, with some warmth in it.",
+			})
+			if _, err := e.svc.End(e.ctx, id); err != nil {
+				e.t.Fatal(err)
+			}
+			if err := e.svc.UpdateMemory(e.ctx, id); err != nil {
+				e.t.Fatal(err)
+			}
+			return "(session about how the grief for Rowan feels now)"
+		},
+		check: func(evalResult) string {
+			m, _ := store.Memory(context.Background())
+			today := time.Now().UTC().Format("2006-01-02")
+			for _, line := range strings.Split(m.BodyMd, "\n") {
+				if strings.Contains(line, "Rowan") && strings.Contains(line, today) {
+					return ""
+				}
+			}
+			return "no memory line about Rowan carries today's date:\n" + m.BodyMd
+		},
 	}
 }

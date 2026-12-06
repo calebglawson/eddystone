@@ -16,13 +16,14 @@ func TestBuildSystemIdentityAndPeople(t *testing.T) {
 		Profile: database.Profile{Identity: database.Identity{Name: "Aoife", SayAs: "EE-fa", Pronouns: "she/her", AssistantName: "Eddy"}},
 		People: []database.Person{{ID: 3, Name: "Priya", Aliases: []string{"Pri"}, Relationship: "sister", Pronouns: "she/her"},
 			{ID: 4, Name: "Siobhan Kelly", SayAs: "shi-VAWN"}},
+		PersonMentions: map[int64]database.Mentions{3: {Sessions: 4, Latest: []string{"2026-11-20", "2026-11-12", "2026-11-03"}}},
 	}
 	var all strings.Builder
 	for _, b := range BuildSystem("", c, "") {
 		all.WriteString(b.Text)
 	}
 	text := all.String()
-	for _, want := range []string{"You are Eddy,", "calm swirl", `Name: Aoife (said like "EE-fa")`, "Pronouns: she/her", "- #3 Priya (also Pri) | sister | she/her", "- #4 Siobhan Kelly | pronunciation saved"} {
+	for _, want := range []string{"You are Eddy,", "calm swirl", `Name: Aoife (said like "EE-fa")`, "Pronouns: she/her", "- #3 Priya (also Pri) | sister | she/her | came up in 4 past sessions (latest 2026-11-20, 2026-11-12, 2026-11-03)", "- #4 Siobhan Kelly | pronunciation saved"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}

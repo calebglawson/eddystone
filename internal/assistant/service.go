@@ -128,6 +128,9 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.People, err = s.store.People(ctx); err != nil {
 		return Request{}, err
 	}
+	if c.PersonMentions, err = s.store.PersonMentions(ctx, sessionID); err != nil {
+		return Request{}, err
+	}
 	if c.Glossary, err = s.store.GlossaryTerms(ctx); err != nil {
 		return Request{}, err
 	}

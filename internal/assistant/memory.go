@@ -22,13 +22,14 @@ func memoryRules() string {
 	headings := "## Recurring patterns (how situations tend to play out for them)\n" +
 		"## Active topics (what is live right now)\n" +
 		"## Insights and shifts (what has landed or changed, with dates)\n" +
-		"## Open threads (unfinished things worth returning to; not commitments)\n" +
+		"## Open threads (unfinished things worth returning to; not commitments. Each bullet: the thread; covered so far, with dates; not yet)\n" +
 		"## Attention (only genuine risk signals: self-harm, harm to others, being in danger; dated; remove once resolved)\n"
 	return "Write the client memory in full, as Markdown with these headings in this order (leave out a heading with nothing under it):\n" + headings + `
 Rules:
 - Short bullets, at most about 120 lines in all.
 - Merge new material into existing bullets instead of adding near-duplicates. Drop items that are resolved or no longer relevant.
 - Absolute dates (YYYY-MM-DD), never relative ones like "last week".
+- An open thread means something is left, not that it was never discussed. When a session touched one, add to its covered part with that session's date and take what is now done out of not yet; never leave a touched thread reading as untouched. Drop a thread once nothing is left.
 - Do not restate what about_the_user, people, life_timeline, active_goals, open_commitments (with their practice reps) or bring_to_therapy already say. Refer to people by the names and spellings in people, and to the user with the pronouns in identity.
 - Lasting facts about other people belong in their people profiles, not here; keep only what is live in the reflection work (a conflict that's ongoing, a conversation they're planning).
 - Leave out lasting biographical facts (relationships, history, work, values, strengths); those belong in the profile, offered through suggest_profile_update. Drop such lines here once about_the_user covers them.
@@ -59,7 +60,7 @@ func (s *Service) UpdateMemory(ctx context.Context, sessionID int64) error {
 		return err
 	}
 	prompt := "[Session ended] The session note just written:\n<session_note>\n" + note.SummaryMd + "\n</session_note>\n\n" +
-		"Update client_memory with what this session added or changed. " + memoryRules()
+		"Update client_memory with what this session added or changed. The current memory is in client_memory above; rewrite it, keeping what still holds. " + memoryRules()
 	return s.writeMemory(ctx, req, prompt, sessionID)
 }
 

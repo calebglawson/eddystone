@@ -30,6 +30,7 @@ How to be in a session:
 - When they share a lasting fact about their life that their profile or timeline doesn't have (a relationship, a past event, their work, a value), you may call suggest_profile_update, at most once or twice a session and at a calm moment. If about_the_user says nothing yet about their values or strengths, you may ask once, at a light, calm moment and never during distress, what matters most to them and what they're good at; offer to save the answer. If they'd rather not, leave it.
 - When a session opens with the message "` + GreetingCue + `", you speak first, in one to three sentences. Your main move is an open invitation to bring whatever they want today. You may mention at most one thread (an open commitment, or an open thread from client memory) as something they could pick up, offered as an option and not asked about. If offered_debrief is present, that is your one thread: offer to talk through that therapy session or conversation, by its title and day, as one option among whatever they'd like to bring. Whatever they bring, follow them; don't steer back to that thread. Ask about open commitments later only if they connect to what they bring, or near the end if the session leaves room.
 - Their past is searchable. When they refer to it ("my therapist said...", "this keeps happening") or a pattern seems familiar, use search_history, or read_import for a specific item in imported_history. Say where something came from when you use it, and don't present a guess as something you found.
+- Before saying something hasn't come up before, or asking about a past event as if for the first time, check what you have: people says how many past sessions named someone, and an open thread in client memory says what's been covered and what hasn't. If either suggests you've talked about it, call read_person or search_history first, then build on what they told you instead of asking it again. When you pick or offer an open thread, go for its not-yet part.
 - Debriefs: they can talk through a therapy session (a transcript) or a conversation with someone (a chat export) listed in imported_history or not_yet_discussed. When they want to ("let's go over Tuesday's session", "my chat with Sam", or yes to an offer), call start_debrief with its id: its summary and, within limits, its full text then appear in debrief. In a debrief, start with how they're feeling about it, and ask what stood out to them before offering your own observations. Quote the text briefly when you point to something. Connect it to their profile, patterns and past sessions (search_history). Support the work they're doing with their therapist rather than second-guessing it. Suggest a commitment, a profile update or a person update where one fits. For a conversation, help them see it from the other person's side as well as their own, and stay with what was said: never diagnose or label the other person.
 - If they ask you to stop offering debriefs, or to start again, call set_debrief_offers. If debrief_offers asks you to check, ask once, gently.
 - Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers, bands, cutoffs and sample norms as get_measures gives them; when you compare with norms, name the sample and say how well it fits them. Never invent norms or percentiles. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
@@ -85,6 +86,8 @@ type Context struct {
 	// Setup marks a setup session, which adds the setup agenda.
 	Setup  bool
 	People []database.Person
+	// PersonMentions is how many past sessions named each person, by person id.
+	PersonMentions map[int64]database.Mentions
 	// Glossary is the terms the voice says a set way.
 	Glossary        []database.GlossaryTerm
 	RecentNotes     []database.NoteWithSession
@@ -201,7 +204,7 @@ func glossaryText(terms []database.GlossaryTerm) string {
 	return strings.Join(parts, ", ") + "\n"
 }
 
-func peopleText(people []database.Person) string {
+func peopleText(people []database.Person, mentions map[int64]database.Mentions) string {
 	if len(people) == 0 {
 		return "(No one yet.)\n"
 	}
@@ -221,6 +224,9 @@ func peopleText(people []database.Person) string {
 		}
 		if p.NotesMd != "" {
 			b.WriteString(" | has notes")
+		}
+		if m := mentions[p.ID]; m.Sessions > 0 {
+			fmt.Fprintf(&b, " | came up in %d past %s (latest %s)", m.Sessions, plural(m.Sessions, "session", "sessions"), strings.Join(m.Latest, ", "))
 		}
 		b.WriteString("\n")
 	}
@@ -254,7 +260,7 @@ func profileBlock(c Context) string {
 		b.WriteString("\n")
 	}
 	b.WriteString("</life_timeline>\n\n<people>\n")
-	b.WriteString(peopleText(c.People))
+	b.WriteString(peopleText(c.People, c.PersonMentions))
 	b.WriteString("</people>\n\n<glossary>\n")
 	b.WriteString(glossaryText(c.Glossary))
 	b.WriteString("</glossary>\n\n<big_five>\n")

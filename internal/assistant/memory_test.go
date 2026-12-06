@@ -90,7 +90,7 @@ func TestUpdateMemory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := len(model.prompts); n != 2 || !strings.Contains(model.prompts[1], "You weighed the move.") {
+	if n := len(model.prompts); n != 2 || !strings.Contains(model.prompts[1], "You weighed the move.") || !strings.Contains(model.prompts[1], "covered so far, with dates; not yet") {
 		t.Fatalf("prompts = %d, want note + one memory update carrying the note", n)
 	}
 	m, _ := store.Memory(ctx)

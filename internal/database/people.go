@@ -60,6 +60,50 @@ func (s *Store) People(ctx context.Context) ([]Person, error) {
 	return out, err
 }
 
+// Mentions is how often someone has come up in past sessions, so Eddy can tell
+// a person it knows little about from one it has never discussed.
+type Mentions struct {
+	Sessions int
+	// Latest is up to three of the most recent session days, newest first, as YYYY-MM-DD.
+	Latest []string
+}
+
+// PersonMentions counts, per person, the past sessions whose note or user
+// messages name them (by name or alias), leaving out excludeSession.
+func (s *Store) PersonMentions(ctx context.Context, excludeSession int64) (map[int64]Mentions, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		WITH terms AS (
+			SELECT p.id AS person_id, phraseto_tsquery('english', t.term) AS q
+			FROM person p, unnest(array_prepend(p.name, p.aliases)) AS t(term)
+			WHERE btrim(t.term) <> ''
+		), hits AS (
+			SELECT t.person_id, n.session_id FROM terms t JOIN session_note n ON n.tsv @@ t.q
+			UNION
+			SELECT t.person_id, m.session_id FROM terms t JOIN message m ON m.role = 'user' AND m.tsv @@ t.q
+		)
+		SELECT h.person_id, count(*),
+			(array_agg(to_char(s.started_at AT TIME ZONE `+userTZ+`, 'YYYY-MM-DD') ORDER BY s.started_at DESC))[1:3]
+		FROM hits h JOIN session s ON s.id = h.session_id
+		WHERE s.id <> $1
+		GROUP BY h.person_id`, excludeSession)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+	out := map[int64]Mentions{}
+	for rows.Next() {
+		var id int64
+		var m Mentions
+		var latest pq.StringArray
+		if err := rows.Scan(&id, &m.Sessions, &latest); err != nil {
+			return nil, err
+		}
+		m.Latest = latest
+		out[id] = m
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) Person(ctx context.Context, id int64) (Person, error) {
 	var out Person
 	err := SELECT(personCols).FROM(tbl.Person).WHERE(tbl.Person.ID.EQ(Int64(id))).QueryContext(ctx, s.db, &out)
