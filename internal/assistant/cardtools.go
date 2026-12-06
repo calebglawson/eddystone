@@ -76,6 +76,19 @@ func (s *Service) cardToolDefs() []Tool {
 			Run: s.updateGoal,
 		},
 		{
+			Name: "delete_rep",
+			Description: "Take back a practice rep when the user says it was logged by mistake or twice (\"undo that last one\", \"Tuesday's didn't happen\"). " +
+				"Deletes the latest rep on that commitment, or the latest one on done_on.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"commitment_id": idOf("open_commitments or commitments_this_session"),
+					"done_on":       map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD of the rep to take back, or null for the latest."},
+				},
+				"required": []string{"commitment_id"},
+			},
+			Run: s.deleteRep,
+		},
+		{
 			Name:        "set_voice",
 			Description: "Change the voice replies are read aloud in, when the user picks one (from the voice card or by name).",
 			Schema: map[string]any{
@@ -293,4 +306,40 @@ func (s *Service) recordRating(ctx context.Context, sessionID int64, input json.
 		return cardError(err)
 	}
 	return fmt.Sprintf("Saved %q at %d/10%s.", r.Name, r.Intensity, aboutNote(r.About)), nil
+}
+
+func (s *Service) deleteRep(ctx context.Context, _ int64, input json.RawMessage, _ func(Event)) (string, error) {
+	var in struct {
+		CommitmentID int64   `json:"commitment_id"`
+		DoneOn       *string `json:"done_on"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return "", err
+	}
+	reps, err := s.store.Reps(ctx) // oldest first
+	if err != nil {
+		return "", err
+	}
+	var mine []database.Rep
+	for _, r := range reps {
+		if r.CommitmentID == in.CommitmentID {
+			mine = append(mine, r)
+		}
+	}
+	pick := -1
+	for i, r := range mine {
+		if in.DoneOn == nil || r.DoneOn.String() == *in.DoneOn {
+			pick = i
+		}
+	}
+	if pick < 0 {
+		if in.DoneOn != nil {
+			return "", fmt.Errorf("not changed: no rep on %s for that commitment", *in.DoneOn)
+		}
+		return "", errors.New("not changed: that commitment has no reps")
+	}
+	if err := s.store.DeleteRep(ctx, mine[pick].ID); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Deleted the rep from %s. %d left on this commitment.", mine[pick].DoneOn, len(mine)-1), nil
 }

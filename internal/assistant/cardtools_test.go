@@ -69,6 +69,21 @@ func TestCardTools(t *testing.T) {
 		t.Errorf("done -> active: %v", err)
 	}
 
+	// Reps: the latest goes, or the latest on a day.
+	for _, day := range []string{"2026-12-01", "2026-12-03", "2026-12-03"} {
+		if _, err := store.AddRep(ctx, cm.ID, &sess.ID, mustDay(t, day), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := must(run(svc.deleteRep, `{"commitment_id":`+jsonInt(cm.ID)+`,"done_on":"2026-12-01"}`)); got != "Deleted the rep from 2026-12-01. 2 left on this commitment." {
+		t.Errorf("delete by day = %q", got)
+	}
+	must(run(svc.deleteRep, `{"commitment_id":`+jsonInt(cm.ID)+`,"done_on":null}`))
+	must(run(svc.deleteRep, `{"commitment_id":`+jsonInt(cm.ID)+`}`))
+	if _, err := run(svc.deleteRep, `{"commitment_id":`+jsonInt(cm.ID)+`}`); err == nil || !strings.Contains(err.Error(), "no reps") {
+		t.Errorf("no reps left: %v", err)
+	}
+
 	// A suggestion accepted with its text emptied is refused; dismissing works.
 	sg, err := store.CreateSuggestion(ctx, database.ProfileSuggestion{SessionID: &sess.ID, Kind: "about", AboutText: "I work night shifts.", Status: "proposed"})
 	if err != nil {
@@ -105,4 +120,13 @@ func TestCardTools(t *testing.T) {
 	if s, _ := store.Settings(ctx); s.Voice != "bm_george" {
 		t.Errorf("voice = %q", s.Voice)
 	}
+}
+
+func mustDay(t *testing.T, s string) database.Day {
+	t.Helper()
+	d, err := database.ParseDay(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
 }
