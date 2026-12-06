@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -24,7 +25,7 @@ var (
 const maxToolRounds = 4
 
 type Event struct {
-	Type       string                      `json:"type"` // text | commitment | goal | suggestion | offer | tool | usage | error | done
+	Type       string                      `json:"type"` // text | text_end | commitment | goal | suggestion | offer | tool | usage | error | done
 	Text       string                      `json:"text,omitempty"`
 	Commitment *database.Commitment        `json:"commitment,omitempty"`
 	Goal       *database.Goal              `json:"goal,omitempty"`
@@ -313,13 +314,19 @@ func (s *Service) React(ctx context.Context, sessionID int64, events []CardEvent
 // until the model stops asking for them. The caller holds the session lock.
 func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit func(Event)) error {
 	wroteText := false
-	for range maxToolRounds {
+	for round := range maxToolRounds {
+		start := time.Now()
 		req, err := s.request(ctx, sessionID, voice)
 		if err != nil {
 			return err
 		}
+		built := time.Since(start)
+		var firstText time.Duration
 		separated := !wroteText
 		reply, err := s.model.Chat(ctx, req, func(t string) {
+			if firstText == 0 {
+				firstText = time.Since(start)
+			}
 			if !separated {
 				// Separates text written before a tool call from text written after it.
 				emit(Event{Type: "text", Text: "\n\n"})
@@ -330,6 +337,13 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		})
 		if err != nil {
 			return err
+		}
+		// Timing only, never content: where a spoken reply's wait goes.
+		slog.Info("reply round", "session", sessionID, "round", round, "voice", voice, "context_build", built.Round(time.Millisecond),
+			"first_text", firstText.Round(time.Millisecond), "total", time.Since(start).Round(time.Millisecond), "tools", len(reply.ToolCalls))
+		if reply.StopReason != "tool_use" {
+			// The text is complete: read-aloud can speak its last words before the reply is stored.
+			emit(Event{Type: "text_end"})
 		}
 		s.noteContext(sessionID, reply.ContextTokens, emit)
 		if reply.StopReason == "refusal" {

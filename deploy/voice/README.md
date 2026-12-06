@@ -1,7 +1,7 @@
 # Voice services (dictation and spoken replies)
 
 Two containers run on the server's GPU, each started on the first request and
-stopped after 10 idle minutes (freeing GPU memory):
+stopped after 30 idle minutes (freeing GPU memory):
 
 | Service | Image | eddystone-api talks to | Container port |
 |---|---|---|---|
@@ -10,9 +10,9 @@ stopped after 10 idle minutes (freeing GPU memory):
 
 How the on-demand start works: systemd listens on the Eddystone-facing port
 (`eddystone-*.socket`). The first connection starts `eddystone-*-proxy.service`
-(`systemd-socket-proxyd --exit-idle-time=10min`), which requires the container
+(`systemd-socket-proxyd --exit-idle-time=30min`), which requires the container
 unit. The container unit reports ready only once the model answers, then the
-proxy forwards. When the proxy exits after 10 idle minutes, the container
+proxy forwards. When the proxy exits after 30 idle minutes, the container
 (`StopWhenUnneeded=yes`) stops. eddystone-api never touches Docker.
 
 ## Install
@@ -47,7 +47,7 @@ time curl -s 127.0.0.1:8178/inference -F file=@/tmp/jfk.wav -F response_format=j
 time curl -s 127.0.0.1:8880/v1/audio/speech -H 'Content-Type: application/json' \
   -d '{"model":"kokoro","input":"Hello from Eddy.","voice":"af_heart","response_format":"mp3"}' -o /tmp/hello.mp3
 nvidia-smi                                   # both containers on the GPU
-systemctl status eddystone-whisper.service        # active now; inactive ~10 minutes after the last request
+systemctl status eddystone-whisper.service        # active now; inactive ~30 minutes after the last request
 ```
 
 Measured on a CPU-only test machine (no GPU): Whisper cold start plus first

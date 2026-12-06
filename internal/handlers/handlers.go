@@ -42,6 +42,7 @@ type Handler struct {
 
 	runs  runs
 	notes noteJobs
+	vocab spokenVocab
 	// opening serializes POST /sessions/opening so two calls at once make one session.
 	opening sync.Mutex
 }

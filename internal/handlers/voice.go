@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -112,7 +113,8 @@ func (h *Handler) speak(c *gin.Context) {
 		badRequest(c, err.Error())
 		return
 	}
-	text := speech.ReplaceTerms(speech.ReplaceWords(speech.StripMarkdown(in.Text), h.names(c).sayAs), h.terms(c))
+	sayAs, terms := h.spoken(c)
+	text := speech.ReplaceTerms(speech.ReplaceWords(speech.StripMarkdown(in.Text), sayAs), terms)
 	if text == "" {
 		badRequest(c, "text is required")
 		return
@@ -125,6 +127,7 @@ func (h *Handler) speak(c *gin.Context) {
 	if voice == "" {
 		voice = h.Voice.DefaultVoice
 	}
+	start := time.Now()
 	audio, err := h.Voice.Kokoro.Speak(c, text, voice)
 	if err != nil {
 		slog.Error("speech failed", "error", err)
@@ -132,6 +135,8 @@ func (h *Handler) speak(c *gin.Context) {
 		return
 	}
 	defer audio.Close() //nolint:errcheck
+	// Length and timing only: the words are never logged.
+	slog.Info("spoke", "chars", utf8.RuneCountInString(text), "first_byte", time.Since(start).Round(time.Millisecond))
 	c.Header("Content-Type", "audio/mpeg")
 	c.Header("Cache-Control", "no-store")
 	c.Status(http.StatusOK)
@@ -182,6 +187,29 @@ func (h *Handler) terms(ctx context.Context) map[string]string {
 		out[t.Term] = t.SayAs
 	}
 	return out
+}
+
+// spokenTTL is how long speak reuses the names and glossary it loaded: a reply is
+// read aloud as several clips a second or two apart, and each would otherwise
+// load them again. An edit shows up in speech within this long.
+const spokenTTL = 30 * time.Second
+
+type spokenVocab struct {
+	mu    sync.Mutex
+	at    time.Time
+	sayAs map[string]string
+	terms map[string]string
+}
+
+// spoken returns the say-as respellings and glossary terms for speak, cached for spokenTTL.
+func (h *Handler) spoken(ctx context.Context) (sayAs, terms map[string]string) {
+	v := &h.vocab
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.sayAs == nil || time.Since(v.at) > spokenTTL {
+		v.sayAs, v.terms, v.at = h.names(ctx).sayAs, h.terms(ctx), time.Now()
+	}
+	return v.sayAs, v.terms
 }
 
 // maxPromptNames keeps the whisper prompt well under its ~224-token window.
