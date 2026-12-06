@@ -55,7 +55,7 @@ func TestWebLookup(t *testing.T) {
 	if len(results) != 3 {
 		t.Fatalf("results = %+v", results)
 	}
-	if r := results[0].Content; results[0].IsError || !strings.Contains(r, "November 27") || !strings.Contains(r, "- Strike ends (November 28, 2026): https://news.example/strike") {
+	if r := results[0].Content; results[0].IsError || !strings.Contains(r, "November 27") || !strings.Contains(r, "- Strike ends (page updated November 28, 2026): https://news.example/strike") {
 		t.Errorf("result = %s", r)
 	}
 	if !results[2].IsError || !strings.Contains(results[2].Content, "this message") {
@@ -265,5 +265,30 @@ func TestWebLookupRecovers(t *testing.T) {
 	}
 	if _, dropped := dropNamedDomains(errors.New("500 overloaded"), bookSites); dropped {
 		t.Error("an error naming no site dropped one")
+	}
+}
+
+// Only links the search returned survive in a result, and relative page ages become dates.
+func TestWebResultLinksAndDates(t *testing.T) {
+	blocks := json.RawMessage(`[{"type":"web_search_tool_result","content":[` +
+		`{"type":"web_search_result","url":"https://www.psychologytoday.com/us/groups/co/denver-county","title":"Groups","page_age":"806 days ago"},` +
+		`{"type":"web_search_result","url":"https://nami.org/support","title":"NAMI","page_age":"3 weeks ago"}]},` +
+		`{"type":"text","text":"Try [Psychology Today](https://www.psychologytoday.com/us/groups/co/denver-county), ` +
+		`[Meetup](https://www.meetup.com/find/) or https://www.psychologytoday.com/us/groups/co/denver.",` +
+		`"citations":[{"type":"web_search_result_location","url":"https://nami.org/support","title":"NAMI"}]}]`)
+	r := webResult(blocks, "2026-12-05")
+	for _, want := range []string{"[Psychology Today](https://www.psychologytoday.com/us/groups/co/denver-county)", "Meetup or (link not confirmed).",
+		"2 links weren't in the search results", "- NAMI (page updated 2026-11-14): https://nami.org/support"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("result lacks %q:\n%s", want, r)
+		}
+	}
+	if strings.Contains(r, "meetup.com") {
+		t.Errorf("unfound link kept:\n%s", r)
+	}
+	for age, want := range map[string]string{"806 days ago": "2024-09-20", "November 28, 2026": "November 28, 2026", "3 weeks ago": "2026-11-14", "": ""} {
+		if got := pageDate(age, "2026-12-05"); got != want {
+			t.Errorf("pageDate(%q) = %q, want %q", age, got, want)
+		}
 	}
 }
