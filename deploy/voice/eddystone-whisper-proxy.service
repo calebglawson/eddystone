@@ -1,4 +1,4 @@
-# Forwards the socket to the container and exits after 10 idle minutes;
+# Forwards the socket to the container and exits after 30 idle minutes;
 # the container (StopWhenUnneeded) then stops and frees the GPU.
 
 [Unit]
