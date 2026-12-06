@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -86,6 +88,39 @@ func (h *Handler) createBook(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, book)
+}
+
+// deleteBook removes a book, its runs, its PDF and OCR cache. Drafts and
+// approved skills made from it are kept. Refused while a run is waiting or
+// drafting, since the worker may be reading the PDF.
+func (h *Handler) deleteBook(c *gin.Context) {
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	jobs, err := h.Store.DraftJobs(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	for _, j := range jobs {
+		if j.BookID == id && j.Status == database.DraftJobStatusPending {
+			c.JSON(http.StatusConflict, gin.H{"error": "this book is being drafted; remove it when drafting finishes"})
+			return
+		}
+	}
+	if err := h.Store.DeleteBook(c, id); err != nil {
+		fail(c, err)
+		return
+	}
+	path := h.Drafter.BookPath(id)
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		slog.Warn("book PDF not removed", "book", id, "err", err)
+	}
+	if err := os.RemoveAll(path + ".ocr"); err != nil {
+		slog.Warn("book OCR cache not removed", "book", id, "err", err)
+	}
+	c.Status(http.StatusNoContent)
 }
 
 type pageRange struct {

@@ -44,6 +44,12 @@ func (s *Store) Book(ctx context.Context, id int64) (Book, error) {
 	return out, notFound(err)
 }
 
+// DeleteBook removes a book and its drafting runs; drafts and skills made from it stay.
+func (s *Store) DeleteBook(ctx context.Context, id int64) error {
+	_, err := tbl.Book.DELETE().WHERE(tbl.Book.ID.EQ(Int64(id))).ExecContext(ctx, s.db)
+	return err
+}
+
 type DraftJob struct {
 	ID         int64          `alias:"skill_draft_job.id" json:"id"`
 	BookID     int64          `alias:"skill_draft_job.book_id" json:"book_id"`

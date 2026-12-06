@@ -148,6 +148,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/recordings/:id/finish", h.finishRecording)
 	r.GET("/books", h.listBooks)
 	r.POST("/books", h.createBook)
+	r.DELETE("/books/:id", h.deleteBook)
 	r.POST("/books/:id/estimate", h.estimateBook)
 	r.POST("/books/:id/jobs", h.createDraftJob)
 	r.POST("/books/jobs/:id/retry", h.retryDraftJob)
