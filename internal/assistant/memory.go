@@ -59,8 +59,17 @@ func (s *Service) UpdateMemory(ctx context.Context, sessionID int64) error {
 	if err != nil {
 		return err
 	}
-	prompt := "[Session ended] The session note just written:\n<session_note>\n" + note.SummaryMd + "\n</session_note>\n\n" +
-		"Update client_memory with what this session added or changed. The current memory is in client_memory above; rewrite it, keeping what still holds. " + memoryRules()
+	concern, err := s.store.SafetyConcern(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	prompt := "[Session ended] The session note just written:\n<session_note>\n" + note.SummaryMd + "\n</session_note>\n\n"
+	if concern {
+		// Recorded in code (Eddy's safety note or a questionnaire safety answer), so it
+		// reaches Attention even when it's easy to miss in a long transcript.
+		prompt += "A safety concern was recorded in this session. Attention must carry it, dated, with what was said about it; drop it only if an earlier Attention item already covers this and it was clearly resolved.\n\n"
+	}
+	prompt += "Update client_memory with what this session added or changed. The current memory is in client_memory above; rewrite it, keeping what still holds. " + memoryRules()
 	return s.writeMemory(ctx, req, prompt, sessionID)
 }
 

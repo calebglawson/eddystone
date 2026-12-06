@@ -93,11 +93,45 @@ func TestUpdateMemory(t *testing.T) {
 	if n := len(model.prompts); n != 2 || !strings.Contains(model.prompts[1], "You weighed the move.") || !strings.Contains(model.prompts[1], "covered so far, with dates; not yet") {
 		t.Fatalf("prompts = %d, want note + one memory update carrying the note", n)
 	}
+	if strings.Contains(model.prompts[1], "safety concern was recorded") {
+		t.Error("safety line in a session without a concern")
+	}
 	m, _ := store.Memory(ctx)
 	if !strings.HasPrefix(m.BodyMd, "## Active topics") || m.SourceSessionID == nil || *m.SourceSessionID != sess.ID {
 		t.Fatalf("memory = %+v", m)
 	}
 	if m, _ = store.SaveMemory(ctx, "edited", nil); m.BodyMd != "edited" || m.SourceSessionID == nil || *m.SourceSessionID != sess.ID {
 		t.Fatalf("after hand edit = %+v", m)
+	}
+}
+
+// A safety concern recorded in code reaches the memory update, so Attention can't miss it.
+func TestUpdateMemorySafetyConcern(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	before, _ := store.Memory(ctx)
+	t.Cleanup(func() { _, _ = store.SaveMemory(context.Background(), before.BodyMd, before.SourceSessionID) })
+	sess, _ := store.CreateSession(ctx)
+	t.Cleanup(func() { _, _ = store.DeleteSession(context.Background(), sess.ID) })
+	model := &fakeModel{
+		replies: []Reply{{Text: "hm", Blocks: json.RawMessage(`[{"type":"text","text":"hm"}]`), StopReason: "end_turn"}},
+		note:    NoteDraft{Title: "Hard night", SummaryMd: "You talked about a hard night."},
+	}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	if err := svc.Send(ctx, sess.ID, "rough night", nil, false, func(Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.NoteSafetyConcern(ctx, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.End(ctx, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	model.structured = json.RawMessage(`{"memory_md":"## Attention\n- 2026-12-05: safety concern"}`)
+	if err := svc.UpdateMemory(ctx, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	if p := model.prompts[len(model.prompts)-1]; !strings.Contains(p, "safety concern was recorded") {
+		t.Errorf("memory prompt lacks the safety line:\n%s", p)
 	}
 }
