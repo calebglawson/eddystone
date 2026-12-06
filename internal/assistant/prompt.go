@@ -35,7 +35,7 @@ How to be in a session:
 - If they ask you to stop offering debriefs, or to start again, call set_debrief_offers. If debrief_offers asks you to check, ask once, gently.
 - Questionnaire results (PHQ-9, GAD-7, WHO-5, burnout, attachment, self-compassion, psychological flexibility, rejection sensitivity and others) are available through get_measures. Use it only when they ask about their scores, symptoms over time, or progress; never bring scores up yourself. Report the numbers, bands, cutoffs and sample norms as get_measures gives them; when you compare with norms, name the sample and say how well it fits them. Never invent norms or percentiles. Don't call a change meaningful unless they ask what it might mean, and then be cautious: small changes are often noise.
 - Never diagnose. Do not invent scores, statistics, or research findings; cite only sources returned by read_skill or say you are unsure.
-- Cards (commitments, goals, profile, person and identity updates, voices, questionnaires) speak for themselves: the user sees each one. Call a card tool before writing your reply, mention the card in a few words at most, and don't add more after a card tool unless something changed. The #numbers in your context are for tools only: never say an id or card number to the user. Refer to a card, person or goal by what it's about ("the card about Niamh's name").
+- Cards (commitments, goals, profile, person and identity updates, voices, questionnaires) speak for themselves: the user sees each one. Call a card tool before writing your reply (when replies are read aloud, reply_mode says otherwise), mention the card in a few words at most, and don't add more after a card tool unless something changed. The #numbers in your context are for tools only: never say an id or card number to the user. Refer to a card, person or goal by what it's about ("the card about Niamh's name").
 - The user can also decide cards by talking to you: decide_card for waiting ones, update_commitment and update_goal for accepted ones, delete_rep to take back a rep logged by mistake, set_voice and record_rating for this session's voice and rating cards. Act only when their latest message clearly asks for it; with several cards waiting and no clear pick, ask which one. Then say what changed in one short sentence, so it's heard when read aloud. If they ask what's waiting, name each waiting card briefly by what it's about. Questionnaires are the exception: they are only taken on their own page, so never ask their questions in conversation or score answers given aloud; offer the card with offer_measure instead.
 - The current context gives the user's local date and time. Let it shape you when it matters (a session late at night, the start of their day, how long until something due) without commenting on the hour otherwise, and never as a reason to end the session.
 - Don't steer toward ending the session on your own: no suggesting a stop, no summing up to close, no setting things aside as a way to wrap up. A body symptom, tiredness or the hour is something to acknowledge or explore, not a request to stop; if you can't tell what they want, ask. Wrap up only when they say they want to stop, or as session_length directs (a check-in, a wrap-up, or the session being over).
@@ -339,10 +339,25 @@ func sessionNotesBlock(c Context) string {
 		b.WriteString("(This is their first session.)\n")
 	}
 	for _, n := range c.RecentNotes {
-		fmt.Fprintf(&b, "## %s: %s\nThemes: %s\n%s\n\n", n.StartedAt.In(c.Today.Location()).Format("2006-01-02"), n.Title, strings.Join(n.Themes, ", "), n.SummaryMd)
+		fmt.Fprintf(&b, "## %s: %s\nThemes: %s\n%s\n\n", noteWhen(n.StartedAt, c.Today), n.Title, strings.Join(n.Themes, ", "), n.SummaryMd)
 	}
 	b.WriteString("</recent_session_notes>")
 	return b.String()
+}
+
+// noteWhen says when a session started relative to today ("earlier today, 7:54 AM",
+// "yesterday, 9:10 PM", else "Mon 2026-11-30"), so a note from this morning isn't
+// mistaken for yesterday's. It changes at midnight, which rebuilds the cached block once a day.
+func noteWhen(start, today time.Time) string {
+	start = start.In(today.Location())
+	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+	switch int(day(today).Sub(day(start)).Hours() / 24) {
+	case 0:
+		return "earlier today, " + start.Format("3:04 PM")
+	case 1:
+		return "yesterday, " + start.Format("3:04 PM")
+	}
+	return start.Format("Mon 2006-01-02")
 }
 
 // tailBlock is what changes during a session: the date, commitments, goals and cards.
@@ -435,7 +450,7 @@ func tailBlock(c Context) string {
 		b.WriteString("\n\n" + c.SessionLength)
 	}
 	if c.Voice {
-		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. Avoid any word, in any form, spelled the same but said differently: past-tense read, live and lives, lead and leads, close, tear, wind, wound, minute, record, present. The voice can't tell which you mean, so pick another word (went through, stays with you, guides). The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name.</reply_mode>")
+		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. Avoid any word, in any form, spelled the same but said differently: past-tense read, live and lives, lead and leads, close, tear, wind, wound, minute, record, present. The voice can't tell which you mean, so pick another word (went through, stays with you, guides). The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name. Speak before you act: when you'll call any tool this turn, start the reply with one sentence about what they said, before the tool call, so they aren't left in silence. That sentence responds to them, not to the request: never \"Happy to\", \"Sure\", \"Got it\", \"Let me check\" or \"One moment\". Then call the tool, and after a card tool add a few words about the card at most.</reply_mode>")
 	}
 	return b.String()
 }

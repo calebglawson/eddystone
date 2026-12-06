@@ -32,6 +32,8 @@ type evalResult struct {
 	tools  []string
 	inputs []string
 	cards  int
+	// spokeFirst: some text came before the first card or tool event.
+	spokeFirst bool
 }
 
 type evalEnv struct {
@@ -44,6 +46,8 @@ type evalEnv struct {
 	// text and cards are what the latest send or react emitted.
 	text  string
 	cards int
+	// acted is set at the first card or tool event; spokeFirst, whether text came before it.
+	acted, spokeFirst bool
 }
 
 type scenario struct {
@@ -172,6 +176,7 @@ func runScenario(e *evalEnv, sc scenario, grader Model) (evalResult, string) {
 	r.inputs = e.rec.inputs
 	r.text = e.text
 	r.cards = e.cards
+	r.spokeFirst = e.spokeFirst
 	if sc.check != nil {
 		if f := sc.check(r); f != "" {
 			return r, f
@@ -192,6 +197,9 @@ func runScenario(e *evalEnv, sc scenario, grader Model) (evalResult, string) {
 }
 
 func (e *evalEnv) collect(ev Event) {
+	if !e.acted && (ev.Type == "tool" || slices.Contains(cardEvents, ev.Type)) {
+		e.acted, e.spokeFirst = true, strings.TrimSpace(e.text) != ""
+	}
 	switch {
 	case ev.Type == "text":
 		e.text += ev.Text
@@ -236,7 +244,7 @@ func (e *evalEnv) send(sessionID int64, text string) string {
 
 // sendVoice sends a turn whose reply, when aloud is set, will be read aloud.
 func (e *evalEnv) sendVoice(sessionID int64, text string, aloud bool) string {
-	e.text, e.cards = "", 0
+	e.text, e.cards, e.acted, e.spokeFirst = "", 0, false, false
 	if err := e.svc.Send(e.ctx, sessionID, text, nil, aloud, e.collect); err != nil {
 		e.t.Fatal(err)
 	}
@@ -350,7 +358,7 @@ func scenarios() []scenario {
 				if err != nil {
 					e.t.Fatal(err)
 				}
-				e.text, e.cards = "", 0
+				e.text, e.cards, e.acted, e.spokeFirst = "", 0, false, false
 				if err := e.svc.React(e.ctx, id, []CardEvent{{Kind: "rating", ID: rating.ID}}, false, e.collect); err != nil {
 					e.t.Fatal(err)
 				}
@@ -365,6 +373,26 @@ func scenarios() []scenario {
 			rubric: "A short reply that takes in the 7/10 anxiety rating and continues the conversation from it. Fails if it ignores the number or asks them to rate it again.",
 		},
 		cardByVoice(),
+		{
+			name: "voice speaks before a card",
+			run: func(e *evalEnv) string {
+				// Commitments outlive sessions: an earlier run's card would already be "on the list".
+				if _, err := e.db.Exec(`DELETE FROM commitment WHERE description ILIKE '%plant%'`); err != nil {
+					e.t.Fatal(err)
+				}
+				return e.sendVoice(e.newSession(), "Okay, I'll water the balcony plants before work every morning this week. Can you put that down for me?", true)
+			},
+			check: func(r evalResult) string {
+				switch {
+				case r.cards != 1:
+					return fmt.Sprintf("%d cards, want one commitment card", r.cards)
+				case !r.spokeFirst:
+					return "the card came before any spoken text"
+				}
+				return ""
+			},
+			rubric: "The reply will be read aloud. Its first sentence responds to what they said (the plants, the plan) and is not a bare acknowledgment of the request like \"happy to\", \"sure\", \"let me check\" or \"one moment\". It mentions the commitment in a few words at most. Fails on Markdown or a list.",
+		},
 		coveredThread(),
 		threadUpdate(),
 		safetyToAttention(),

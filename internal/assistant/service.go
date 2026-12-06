@@ -322,8 +322,10 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		}
 		built := time.Since(start)
 		var firstText time.Duration
+		deltas := 0
 		separated := !wroteText
 		reply, err := s.model.Chat(ctx, req, func(t string) {
+			deltas++
 			if firstText == 0 {
 				firstText = time.Since(start)
 			}
@@ -340,7 +342,8 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		}
 		// Timing only, never content: where a spoken reply's wait goes.
 		slog.Info("reply round", "session", sessionID, "round", round, "voice", voice, "context_build", built.Round(time.Millisecond),
-			"first_text", firstText.Round(time.Millisecond), "total", time.Since(start).Round(time.Millisecond), "tools", len(reply.ToolCalls))
+			"first_text", firstText.Round(time.Millisecond), "total", time.Since(start).Round(time.Millisecond),
+			"deltas", deltas, "tools", len(reply.ToolCalls), "tool_names", callNames(reply.ToolCalls))
 		if reply.StopReason != "tool_use" {
 			// The text is complete: read-aloud can speak its last words before the reply is stored.
 			emit(Event{Type: "text_end"})
@@ -370,6 +373,14 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		}
 	}
 	return nil
+}
+
+func callNames(calls []ToolCall) string {
+	names := make([]string, len(calls))
+	for i, c := range calls {
+		names[i] = c.Name
+	}
+	return strings.Join(names, ",")
 }
 
 // Greet streams the assistant's opening message into a session that has none
