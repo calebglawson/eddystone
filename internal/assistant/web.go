@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 )
@@ -48,13 +49,13 @@ const findApproachesSystem = `You name officially recognized therapeutic approac
 
 const findMediaSystem = `You find books, podcasts and talks for a reflection app's assistant. Suggest at most four on the topic, mostly books: mainstream psychology or self-help from established publishers by credentialed authors (psychologists, psychiatrists, researchers, licensed therapists), widely reviewed or recommended by professional bodies; podcasts and talks only from such people or public broadcasters. Skip self-published titles, fringe or pseudoscientific claims, and anything promising cures. Confirm each exists with a catalog, publisher or broadcaster page. For each give: title, author or host and their credential, year, one line on why it fits the topic, and the link you confirmed it with. If nothing solid fits, say so. ` + webPrivacy
 
-const findSupportSystem = `You find support for a reflection app's assistant: peer support groups, how to find a therapist or counselor, low-cost options and warmlines (non-crisis lines). Give at most four options, each with: its name, what it offers, who runs it, how to join or reach it (online or near the place given), and the link. Prefer established national organizations and official directories. Never list crisis or suicide hotlines; the app shows those itself. With no place given, prefer national and online options. ` + webPrivacy
+const findSupportSystem = `You find support for a reflection app's assistant: peer support groups, how to find a therapist or counselor, low-cost options and warmlines (non-crisis lines). Give at most four options, each with: its name, what it offers, who runs it, how to join or reach it (online or near the place given), and the link. Prefer established national organizations and official directories. Skip options meant for a different group than the one described. Never list crisis or suicide hotlines; the app shows those itself. With no place given, prefer national and online options. ` + webPrivacy
 
 const practicalInfoSystem = `You find official practical information for a reflection app's assistant, on the practical side of a life event (what to do after a death, leave from work, getting records, benefits). In at most 150 words: the main steps or rights as official sources state them, and the country they apply to (ask nothing; if it depends on the country, give the main ones briefly). End by naming who to check with: the agency, an employment adviser, a lawyer or solicitor, a benefits adviser. This is information, not legal, financial or medical advice; nothing about medication; no advice on an individual case. ` + webPrivacy
 
 // bookSites are catalogs and established publishers, where a book can be confirmed to exist.
 var bookSites = []string{"openlibrary.org", "loc.gov", "worldcat.org", "guilford.com", "newharbinger.com", "oup.com", "penguinrandomhouse.com",
-	"harpercollins.com", "simonandschuster.com", "hachettebookgroup.com", "macmillan.com", "wiley.com", "norton.com", "apa.org", "shambhala.com", "soundstrue.com"}
+	"simonandschuster.com", "hachettebookgroup.com", "macmillan.com", "wiley.com", "norton.com", "apa.org", "shambhala.com", "soundstrue.com"}
 
 // healthSites are public health services, research reviews and professional bodies.
 var healthSites = []string{"nih.gov", "medlineplus.gov", "nhs.uk", "nice.org.uk", "who.int", "cdc.gov", "cochrane.org", "cochranelibrary.com",
@@ -64,7 +65,7 @@ var healthSites = []string{"nih.gov", "medlineplus.gov", "nhs.uk", "nice.org.uk"
 var approachSites = append(slices.Clone(bookSites), "nice.org.uk", "div12.org", "nhs.uk", "samhsa.gov", "nih.gov", "cochrane.org", "beckinstitute.org",
 	"contextualscience.org", "behavioraltech.org", "compassionatemind.co.uk", "cnvc.org", "emdria.org", "gottman.com", "sleepfoundation.org")
 
-var mediaSites = append(slices.Clone(bookSites), "npr.org", "bbc.co.uk", "ted.com", "hiddenbrain.org", "podcasts.apple.com")
+var mediaSites = append(slices.Clone(bookSites), "npr.org", "ted.com", "hiddenbrain.org", "podcasts.apple.com")
 
 var supportSites = []string{"nami.org", "al-anon.org", "aa.org", "na.org", "coda.org", "smartrecovery.org", "compassionatefriends.org", "dougy.org",
 	"caregiver.org", "findtreatment.gov", "samhsa.gov", "psychologytoday.com", "openpathcollective.org", "adaa.org", "dbsalliance.org",
@@ -112,7 +113,7 @@ func (s *Service) webSpecs() []webSpec {
 		{
 			name: "find_support",
 			description: "Find peer support groups, ways to find a therapist or counselor, low-cost options or warmlines for a general need (\"grief support group\", \"group for partners of people who drink\", \"low-cost therapy\"). " +
-				"Uses the city or region they saved in Settings, if any. Never for crisis lines: those come only from your safety instructions. " + generalOnly,
+				"Say who it's for when that matters (an age range, a community), never names. Uses the city or region they saved in Settings, if any. Never for crisis lines: those come only from your safety instructions. " + generalOnly,
 			field: "need", fieldDesc: "The kind of support, stated generally.",
 			system: findSupportSystem, ask: "Support for: ",
 			allowed: supportSites, region: true,
@@ -192,10 +193,24 @@ func (s *Service) webRun(w webSpec) func(context.Context, int64, json.RawMessage
 		}
 		turns := []Turn{userText(ask)}
 		var reply Reply
+		allowed, blocked := w.allowed, w.blocked
+		retried := false
 		for range maxPauseTurns {
 			var err error
 			reply, err = s.model.Chat(ctx, Request{Kind: "web_lookup", SessionID: sessionID, System: system, Turns: turns,
-				WebSearches: maxWebSearches, WebAllowed: w.allowed, WebBlocked: w.blocked}, func(string) {})
+				WebSearches: maxWebSearches, WebAllowed: allowed, WebBlocked: blocked}, func(string) {})
+			if err != nil && !retried {
+				// The API refuses the whole request when a listed site can't be crawled;
+				// drop the sites it names and try once more.
+				keptA, droppedA := dropNamedDomains(err, allowed)
+				keptB, droppedB := dropNamedDomains(err, blocked)
+				if (droppedA || droppedB) && (len(allowed) == 0 || len(keptA) > 0) {
+					slog.Warn("web lookup: dropping sites the search can't reach; prune them from the list", "tool", w.name, "error", err)
+					allowed, blocked, retried = keptA, keptB, true
+					reply, err = s.model.Chat(ctx, Request{Kind: "web_lookup", SessionID: sessionID, System: system, Turns: turns,
+						WebSearches: maxWebSearches, WebAllowed: allowed, WebBlocked: blocked}, func(string) {})
+				}
+			}
 			if err != nil {
 				return "", err
 			}
@@ -204,16 +219,48 @@ func (s *Service) webRun(w webSpec) func(context.Context, int64, json.RawMessage
 			}
 			turns = append(turns, Turn{Role: "assistant", Blocks: reply.Blocks})
 		}
+		s.markWebCall(sessionID)
 		return webResult(reply.Blocks, today), nil
 	}
 }
 
-// takeWebCall counts a lookup against the per-message and per-session caps. Lookups already
-// stored count, plus those run earlier in the current round, which isn't stored yet.
+// dropNamedDomains returns domains without those err's message names, and whether any were.
+func dropNamedDomains(err error, domains []string) ([]string, bool) {
+	msg := err.Error()
+	var kept []string
+	for _, d := range domains {
+		// The API lists them quoted ("...not accessible to our user agent: ['site.com']").
+		if !strings.Contains(msg, "'"+d+"'") && !strings.Contains(msg, `"`+d+`"`) {
+			kept = append(kept, d)
+		}
+	}
+	return kept, len(kept) < len(domains)
+}
+
+// takeWebCall checks a lookup against the per-message and per-session caps. Lookups that
+// ran count: those stored without an error result, plus those finished earlier in the
+// current round (markWebCall), which isn't stored yet. Refused or failed ones don't.
 func (s *Service) takeWebCall(ctx context.Context, sessionID int64) error {
 	msgs, err := s.store.Messages(ctx, sessionID)
 	if err != nil {
 		return err
+	}
+	type block struct {
+		Type      string `json:"type"`
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		ToolUseID string `json:"tool_use_id"`
+		IsError   bool   `json:"is_error"`
+	}
+	failed := map[string]bool{}
+	for _, m := range msgs {
+		var blocks []block
+		_ = json.Unmarshal(m.Blocks, &blocks)
+		for _, b := range blocks {
+			if b.Type == "tool_result" && b.IsError {
+				failed[b.ToolUseID] = true
+			}
+		}
 	}
 	session, message := 0, 0
 	for _, m := range msgs {
@@ -223,13 +270,10 @@ func (s *Service) takeWebCall(ctx context.Context, sessionID int64) error {
 		if m.Role != "assistant" {
 			continue
 		}
-		var blocks []struct {
-			Type string `json:"type"`
-			Name string `json:"name"`
-		}
+		var blocks []block
 		_ = json.Unmarshal(m.Blocks, &blocks)
 		for _, b := range blocks {
-			if b.Type == "tool_use" && webTools[b.Name] {
+			if b.Type == "tool_use" && webTools[b.Name] && !failed[b.ID] {
 				session++
 				message++
 			}
@@ -244,11 +288,17 @@ func (s *Service) takeWebCall(ctx context.Context, sessionID int64) error {
 	if session+round >= maxWebPerSession {
 		return fmt.Errorf("the session's %d web lookups are used up; answer with what you have", maxWebPerSession)
 	}
+	return nil
+}
+
+// markWebCall counts a finished lookup in the current round.
+func (s *Service) markWebCall(sessionID int64) {
+	s.webMu.Lock()
+	defer s.webMu.Unlock()
 	if s.webRound == nil {
 		s.webRound = map[int64]int{}
 	}
-	s.webRound[sessionID] = round + 1
-	return nil
+	s.webRound[sessionID]++
 }
 
 // newRound clears lookups counted in the last round, now stored with its turn.

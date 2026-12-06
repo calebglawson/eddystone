@@ -78,6 +78,20 @@ func (s *Service) screenQuery(ctx context.Context, sessionID int64, q string) er
 	return nil
 }
 
+// roleWords are what people get called by role, not name. Saved as an alias they say
+// nothing private, and screening them would block general queries ("when a roommate
+// moves out").
+var roleWords = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields(`roommate flatmate housemate mom mum mommy mummy mama dad daddy papa mother father parent parents
+		brother sister sibling partner spouse wife husband boyfriend girlfriend fiance fiancee ex boss manager supervisor coworker co-worker
+		colleague friend bestie neighbor neighbour therapist counselor doctor son daughter kid kids child baby aunt uncle cousin niece nephew
+		grandma grandpa grandmother grandfather granny nana grandad stepmom stepdad stepmother stepfather landlord teacher coach roomie`) {
+		roleWords[w] = true
+	}
+}
+
 // privateNames is every name the user and the people in their life go by.
 func (s *Service) privateNames(ctx context.Context) ([]string, error) {
 	prof, err := s.store.Profile(ctx)
@@ -97,7 +111,7 @@ func (s *Service) privateNames(ctx context.Context) ([]string, error) {
 	}
 	var out []string
 	for _, n := range names {
-		if n = strings.TrimSpace(n); utf8.RuneCountInString(n) >= 2 {
+		if n = strings.TrimSpace(n); utf8.RuneCountInString(n) >= 2 && !roleWords[strings.ToLower(n)] {
 			out = append(out, n)
 		}
 	}

@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -174,5 +176,94 @@ func TestWebGates(t *testing.T) {
 	}
 	if b, _ := json.Marshal(p); !strings.Contains(string(b), `"allowed_domains":["nhs.uk"]`) {
 		t.Errorf("allowed domains missing: %s", b)
+	}
+}
+
+// hookModel is fakeModel with a chance to fail a Chat before it runs.
+type hookModel struct {
+	*fakeModel
+	hook func(Request) error
+}
+
+func (m *hookModel) Chat(ctx context.Context, req Request, onText func(string)) (Reply, error) {
+	if err := m.hook(req); err != nil {
+		m.reqs = append(m.reqs, req)
+		return Reply{}, err
+	}
+	return m.fakeModel.Chat(ctx, req, onText)
+}
+
+// A site the search can't reach is dropped and the lookup retried; a role word saved
+// as an alias doesn't block a general query; a refused lookup doesn't use up the cap.
+func TestWebLookupRecovers(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	before, _ := store.Settings(ctx)
+	on := true
+	_, _ = store.UpdateSettings(ctx, database.SettingsUpdate{WebLookups: &on})
+	t.Cleanup(func() {
+		_, _ = store.UpdateSettings(context.Background(), database.SettingsUpdate{WebLookups: &before.WebLookups})
+	})
+	p, err := store.CreatePerson(ctx, database.Person{Name: "Ignatius Ferro", Aliases: []string{"roommate"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.DeletePerson(context.Background(), p.ID) })
+	sess, _ := store.CreateSession(ctx)
+	t.Cleanup(func() { _, _ = store.DeleteSession(context.Background(), sess.ID) })
+
+	cited := json.RawMessage(`[{"type":"text","text":"Found it.","citations":[{"type":"web_search_result_location","url":"https://openlibrary.org/x","title":"X"}]}]`)
+	call := func(id, name, field, q string) ToolCall {
+		return ToolCall{ID: id, Name: name, Input: json.RawMessage(`{"` + field + `":"` + q + `","why":"w"}`)}
+	}
+	calls := []ToolCall{
+		call("a", "practical_info", "question", "what Ignatius owes on the lease"), // refused: names someone
+		call("b", "practical_info", "question", "what a tenant should know when a roommate moves out"),
+		call("c", "find_media", "topic", "making friends as an adult"),
+		call("d", "look_up_current", "query", "third lookup"), // over the per-message cap
+	}
+	uses, _ := json.Marshal([]map[string]any{{"type": "tool_use", "id": "a", "name": "practical_info", "input": map[string]any{}},
+		{"type": "tool_use", "id": "b", "name": "practical_info", "input": map[string]any{}},
+		{"type": "tool_use", "id": "c", "name": "find_media", "input": map[string]any{}},
+		{"type": "tool_use", "id": "d", "name": "look_up_current", "input": map[string]any{}}})
+	fake := &fakeModel{replies: []Reply{
+		{Blocks: uses, StopReason: "tool_use", ToolCalls: calls},
+		{Blocks: cited, StopReason: "end_turn"}, // b
+		{Blocks: cited, StopReason: "end_turn"}, // c, after the retry
+		{Text: "Done.", Blocks: json.RawMessage(`[{"type":"text","text":"Done."}]`), StopReason: "end_turn"},
+	}, structured: json.RawMessage(`{"allowed":true,"reason":""}`)}
+	first := true
+	model := &hookModel{fakeModel: fake, hook: func(req Request) error {
+		if req.Kind == "web_lookup" && strings.Contains(string(req.Turns[0].Blocks), "friends") && first {
+			first = false
+			return errors.New(`400 Bad Request: domains not accessible to our user agent: ["oup.com"]`)
+		}
+		return nil
+	}}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	if err := svc.Send(ctx, sess.ID, "test the tools", nil, false, func(Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	var retry *Request
+	for i := range fake.reqs {
+		r := fake.reqs[i]
+		if r.Kind == "web_lookup" && strings.Contains(string(r.Turns[0].Blocks), "friends") {
+			retry = &fake.reqs[i]
+		}
+	}
+	if retry == nil || slices.Contains(retry.WebAllowed, "oup.com") || !slices.Contains(retry.WebAllowed, "openlibrary.org") {
+		t.Fatalf("retry should drop only the unreachable site: %+v", retry)
+	}
+	msgs, _ := store.Messages(ctx, sess.ID)
+	var results []toolResult
+	_ = json.Unmarshal(msgs[2].Blocks, &results)
+	if len(results) != 4 {
+		t.Fatalf("results = %+v", results)
+	}
+	if !results[0].IsError || results[1].IsError || results[2].IsError || !results[3].IsError || !strings.Contains(results[3].Content, "this message") {
+		t.Errorf("want a refused, b and c run, d over the cap: %+v", results)
+	}
+	if _, dropped := dropNamedDomains(errors.New("500 overloaded"), bookSites); dropped {
+		t.Error("an error naming no site dropped one")
 	}
 }
