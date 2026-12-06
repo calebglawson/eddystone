@@ -86,8 +86,9 @@ func (h *Handler) transcribeUpload(c *gin.Context, prompt string) (string, bool)
 	defer f.Close() //nolint:errcheck
 	start := time.Now()
 	n := h.names(c)
+	dictation := prompt == transcribe.DictationPrompt
 	if len(n.written) > 0 {
-		prompt += " Names: " + strings.Join(n.written, ", ") + "."
+		prompt += " Names that may come up are " + speech.JoinAnd(n.written) + "."
 	}
 	text, err := h.Voice.Whisper.Transcribe(c, f, prompt)
 	if err != nil {
@@ -97,6 +98,9 @@ func (h *Handler) transcribeUpload(c *gin.Context, prompt string) (string, bool)
 	}
 	// Bytes and timing only: the words are never logged.
 	slog.Info("transcribed", "bytes", fh.Size, "took", time.Since(start).Round(time.Millisecond))
+	if dictation {
+		text = speech.StripSpeakerLabel(text, n.written)
+	}
 	return speech.ReplaceWords(text, n.heard), true
 }
 

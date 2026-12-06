@@ -43,3 +43,22 @@ func TestReplaceTerms(t *testing.T) {
 		}
 	}
 }
+
+func TestStripSpeakerLabel(t *testing.T) {
+	known := []string{"Priya Shah", "Sam"}
+	for in, want := range map[string]string{
+		" Jordan Reyes: Hundred percent. Yeah.": "Hundred percent. Yeah.",
+		"Note to self: call the dentist":        "Note to self: call the dentist",
+		"Okay: so here's the thing":             "Okay: so here's the thing",
+		"Priya Shah: she said it first":         "Priya Shah: she said it first",
+		"Sam Okafor: told me no":                "Sam Okafor: told me no",
+		"I said: fine.":                         "I said: fine.",
+	} {
+		if got := StripSpeakerLabel(in, known); got != want {
+			t.Errorf("StripSpeakerLabel(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := JoinAnd([]string{"Sam", "Alex", "Priya"}); got != "Sam, Alex and Priya" {
+		t.Errorf("JoinAnd = %q", got)
+	}
+}

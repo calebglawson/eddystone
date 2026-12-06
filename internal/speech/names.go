@@ -100,3 +100,35 @@ func SayAsKeys(name, sayAs string) map[string]string {
 	}
 	return keys
 }
+
+// JoinAnd lists names in a sentence: "Sam", "Sam and Alex", "Sam, Alex and Priya".
+func JoinAnd(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+}
+
+// speakerLabel is two or three capitalized words and a colon at the very start.
+var speakerLabel = regexp.MustCompile(`^(\p{Lu}[\p{L}'’.-]*(?: \p{Lu}[\p{L}'’.-]*){1,2}):\s+`)
+
+// StripSpeakerLabel drops a "Firstname Lastname: " label whisper sometimes invents at
+// the start of dictation, as if transcribing a script. A label using a word of a known
+// name is kept: the user may have said it.
+func StripSpeakerLabel(text string, known []string) string {
+	text = strings.TrimSpace(text)
+	m := speakerLabel.FindStringSubmatch(text)
+	if m == nil {
+		return text
+	}
+	for _, w := range strings.Fields(m[1]) {
+		for _, k := range known {
+			for _, kw := range strings.Fields(k) {
+				if strings.EqualFold(w, kw) {
+					return text
+				}
+			}
+		}
+	}
+	return text[len(m[0]):]
+}

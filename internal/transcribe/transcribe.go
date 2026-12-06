@@ -14,7 +14,9 @@ import (
 
 // Prompts nudge recognition toward the words each use is likely to hear.
 const (
-	DictationPrompt    = "Therapy reflection: DBT, ACT, NVC, DEAR MAN, TIPP, mindfulness, burnout."
+	// Prompts are prose with no "Label:" lines: whisper copies a prompt's shape, and a
+	// label-like one made it start dictation with an invented speaker name.
+	DictationPrompt    = "I'm reflecting on my week with DBT, ACT, NVC, DEAR MAN, TIPP and mindfulness skills, and burnout."
 	ConversationPrompt = "A therapy session between a client and their therapist, talking about feelings, relationships, family, work and coping skills."
 	VoiceNotePrompt    = "A casual voice message sent in a chat between friends, family or a partner."
 )
