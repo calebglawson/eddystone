@@ -20,7 +20,7 @@ func TestToolsAcceptedByAPI(t *testing.T) {
 	_, err := c.client.Beta.Messages.New(context.Background(), anthropic.BetaMessageNewParams{
 		Model:     c.model,
 		MaxTokens: 16,
-		Tools:     toolParams(svc.tools()),
+		Tools:     toolParams(append(svc.tools(), svc.webToolDefs()...)),
 		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock("Hi"))},
 	})
 	if err != nil {

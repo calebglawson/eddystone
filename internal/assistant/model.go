@@ -44,6 +44,9 @@ type Request struct {
 	NoToolCalls bool
 	// WebSearches gives the model Anthropic's web search tool, allowing that many searches; 0 leaves it out.
 	WebSearches int
+	// WebAllowed limits web search to these domains (and their subdomains); WebBlocked
+	// keeps it off these. The API takes one or the other, never both.
+	WebAllowed, WebBlocked []string
 }
 
 // Tool is a client tool the model may call. Schema is strict-shaped (every

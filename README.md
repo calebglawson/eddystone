@@ -70,7 +70,13 @@ go run ./cmd/eddystone-api -config .eddystone_config.json
 
 `anthropic_api_key` may be left empty if `ANTHROPIC_API_KEY` is set in the environment. Migrations run at startup. The API binds `127.0.0.1` only.
 
-Eddy can look up recent news and find mainstream psychology and self-help books. Each lookup is a separate call that gets only the search query (never the conversation) and uses Anthropic's web search, so the query text leaves your machine for Anthropic and its search provider. Lookups are capped at 2 per message and 6 per session.
+Eddy can look up recent news and find mainstream psychology and self-help books. Each lookup is a separate call that gets only the search query (never the conversation) and uses Anthropic's web search, so the query text leaves your machine for Anthropic and its search provider. Lookups are capped at 2 per message and 10 per session.
+
+Web lookups are a setting (Settings → Web lookups): off on a new install, on for an install upgraded from before the setting existed. The guardrails are in code, not only the prompt:
+- **Query screening.** A query is refused before it is sent if it contains your name or the name, alias or misheard form of anyone in People; an email, phone number, street address or URL with parameters; or a blocked topic (self-harm or suicide methods, dangerous amounts, medication dosing or stopping, finding or watching a person). A small model (`web_screen`, Haiku) checks what passes the fixed rules, and a failed check refuses the lookup.
+- **Safety.** Once a safety concern comes up in a session (Eddy calls `note_safety_concern`, or a questionnaire finished during it has a safety item answered above its lowest value), web tools are gone for the rest of that session. Crisis resources always come from `crisis_resources`, never the web.
+- **Sources.** Each lookup searches only its own list of sites (catalogs and publishers for books, for example), and an answer that cites nothing comes back as "Nothing reliable found."
+- Query text is never logged.
 
 In `../eddystone-ui`, put `EDDYSTONE_DEV_API_TOKEN=<same api_token>` in `.env.local`, then `npm run dev`. The Vite proxy adds the bearer token.
 

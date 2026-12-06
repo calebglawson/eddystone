@@ -23,6 +23,16 @@ const searchResultLimit = 8000
 // by what they're about, never by number.
 const shownCard = "Shown to the user as a card. They can accept, edit or dismiss it."
 
+// toolsFor is the tool list for a session: web tools only while webAllowed holds.
+func (s *Service) toolsFor(ctx context.Context, sessionID int64) ([]Tool, error) {
+	tools := s.tools()
+	ok, err := s.webAllowed(ctx, sessionID)
+	if err != nil || !ok {
+		return tools, err
+	}
+	return append(tools, s.webToolDefs()...), nil
+}
+
 func (s *Service) tools() []Tool {
 	return append([]Tool{
 		{
@@ -303,7 +313,19 @@ func (s *Service) tools() []Tool {
 			},
 			Run: s.addTherapyItem,
 		},
-	}, append(s.cardToolDefs(), s.webToolDefs()...)...)
+		{
+			Name: "note_safety_concern",
+			Description: "Call once when they say something suggesting they may harm themselves or someone else, or that they are in danger, alongside your reply. " +
+				"It saves nothing they said; it turns off web lookups for the rest of the session.",
+			Schema: map[string]any{"properties": map[string]any{}, "required": []string{}},
+			Run: func(ctx context.Context, sessionID int64, _ json.RawMessage, _ func(Event)) (string, error) {
+				if err := s.store.NoteSafetyConcern(ctx, sessionID); err != nil {
+					return "", err
+				}
+				return "Noted. Stay with them; web lookups are off for this session.", nil
+			},
+		},
+	}, s.cardToolDefs()...)
 }
 
 func (s *Service) instrumentCodes() []string {

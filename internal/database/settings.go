@@ -17,6 +17,9 @@ type Settings struct {
 	Headphones    bool    `json:"headphones"`
 	DebriefOffers bool    `json:"debrief_offers"`
 	TimeZone      string  `json:"time_zone"` // IANA name the user picked; empty until they do (the server's zone is used)
+	WebLookups    bool    `json:"web_lookups"`
+	// SupportRegion is a city or region the user typed, sent only with find_support lookups.
+	SupportRegion string `json:"support_region"`
 }
 
 // SettingsUpdate changes the fields that are set. VoiceMode can't go back to unchosen.
@@ -28,14 +31,16 @@ type SettingsUpdate struct {
 	Headphones    *bool   `json:"headphones"`
 	DebriefOffers *bool   `json:"debrief_offers"`
 	TimeZone      *string `json:"time_zone"`
+	WebLookups    *bool   `json:"web_lookups"`
+	SupportRegion *string `json:"support_region"`
 }
 
-const settingsCols = `theme, voice_mode, read_aloud, voice, headphones, debrief_offers, time_zone`
+const settingsCols = `theme, voice_mode, read_aloud, voice, headphones, debrief_offers, time_zone, web_lookups, support_region`
 
 func (s *Store) Settings(ctx context.Context) (Settings, error) {
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `SELECT `+settingsCols+` FROM preference WHERE id = 1`).
-		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone)
+		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion)
 	return out, err
 }
 
@@ -70,12 +75,18 @@ func (s *Store) UpdateSettings(ctx context.Context, u SettingsUpdate) (Settings,
 	if u.TimeZone != nil {
 		add("time_zone", *u.TimeZone)
 	}
+	if u.WebLookups != nil {
+		add("web_lookups", *u.WebLookups)
+	}
+	if u.SupportRegion != nil {
+		add("support_region", strings.TrimSpace(*u.SupportRegion))
+	}
 	if len(sets) == 0 {
 		return s.Settings(ctx)
 	}
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `UPDATE preference SET `+strings.Join(sets, ", ")+` WHERE id = 1 RETURNING `+settingsCols, args...).
-		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone)
+		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion)
 	return out, err
 }
 
@@ -93,4 +104,23 @@ func (s *Store) Location(ctx context.Context) *time.Location {
 		return time.Local
 	}
 	return loc
+}
+
+// NoteSafetyConcern marks the session as one where a safety concern came up.
+func (s *Store) NoteSafetyConcern(ctx context.Context, sessionID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE session SET safety_noted_at = now() WHERE id = $1 AND safety_noted_at IS NULL`, sessionID)
+	return err
+}
+
+// SafetyConcern reports whether a safety concern came up in the session: Eddy noted
+// one, or a questionnaire finished since it started had a safety item answered above
+// its lowest value.
+func (s *Store) SafetyConcern(ctx context.Context, sessionID int64) (bool, error) {
+	var out bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT s.safety_noted_at IS NOT NULL OR EXISTS (
+			SELECT 1 FROM instrument_response r
+			WHERE r.completed_at >= s.started_at AND (r.scores->>'safety_concern')::boolean)
+		FROM session s WHERE s.id = $1`, sessionID).Scan(&out)
+	return out, err
 }

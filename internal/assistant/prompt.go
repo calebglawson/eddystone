@@ -45,7 +45,7 @@ How to be in a session:
 
 const safetyPrompt = `
 
-If they say anything suggesting they may harm themselves or someone else, or that they are in danger: respond with care and stay with them; ask directly and calmly about safety; share these resources plainly: {{CRISIS}} Don't diagnose, don't lecture, and don't end the conversation; keep talking with them after giving the resources.`
+If they say anything suggesting they may harm themselves or someone else, or that they are in danger: respond with care and stay with them; ask directly and calmly about safety; share these resources plainly: {{CRISIS}} Also call note_safety_concern once. Don't diagnose, don't lecture, and don't end the conversation; keep talking with them after giving the resources.`
 
 // GreetingCue is the user turn that opens a session. It is never stored: a
 // session whose first stored message is the assistant's greeting gets it

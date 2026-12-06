@@ -48,6 +48,7 @@ var defaultEffort = map[string]string{
 	"skill_retag":    "low",
 	"image_describe": "low",
 	"web_lookup":     "medium",
+	"web_screen":     "low",
 }
 
 // defaultModel sends simple or bulk kinds to a cheaper model than Claude.model;
@@ -59,6 +60,7 @@ var defaultModel = map[string]string{
 	"skill_overlap":  "claude-sonnet-5-5",
 	"skill_retag":    "claude-sonnet-5-5",
 	"web_lookup":     "claude-sonnet-5-5",
+	"web_screen":     "claude-haiku-5-5",
 }
 
 func NewClaude(apiKey, model string, calls map[string]CallSettings) *Claude {
@@ -171,7 +173,8 @@ func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewPar
 		}
 	}
 	if req.WebSearches > 0 {
-		p.Tools = append(p.Tools, anthropic.BetaToolUnionParam{OfWebSearchTool20250305: &anthropic.BetaWebSearchTool20250305Param{MaxUses: anthropic.Int(int64(req.WebSearches))}})
+		p.Tools = append(p.Tools, anthropic.BetaToolUnionParam{OfWebSearchTool20250305: &anthropic.BetaWebSearchTool20250305Param{
+			MaxUses: anthropic.Int(int64(req.WebSearches)), AllowedDomains: req.WebAllowed, BlockedDomains: req.WebBlocked}})
 	}
 	if !explicit {
 		p.CacheControl = anthropic.NewBetaCacheControlEphemeralParam()

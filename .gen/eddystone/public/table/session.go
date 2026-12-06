@@ -17,12 +17,13 @@ type sessionTable struct {
 	postgres.Table
 
 	// Columns
-	ID         postgres.ColumnInteger
-	Title      postgres.ColumnString
-	StartedAt  postgres.ColumnTimestampz
-	EndedAt    postgres.ColumnTimestampz
-	Kind       postgres.ColumnString
-	DocumentID postgres.ColumnInteger
+	ID            postgres.ColumnInteger
+	Title         postgres.ColumnString
+	StartedAt     postgres.ColumnTimestampz
+	EndedAt       postgres.ColumnTimestampz
+	Kind          postgres.ColumnString
+	DocumentID    postgres.ColumnInteger
+	SafetyNotedAt postgres.ColumnTimestampz
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -64,27 +65,29 @@ func newSessionTable(schemaName, tableName, alias string) *SessionTable {
 
 func newSessionTableImpl(schemaName, tableName, alias string) sessionTable {
 	var (
-		IDColumn         = postgres.IntegerColumn("id")
-		TitleColumn      = postgres.StringColumn("title")
-		StartedAtColumn  = postgres.TimestampzColumn("started_at")
-		EndedAtColumn    = postgres.TimestampzColumn("ended_at")
-		KindColumn       = postgres.StringColumn("kind")
-		DocumentIDColumn = postgres.IntegerColumn("document_id")
-		allColumns       = postgres.ColumnList{IDColumn, TitleColumn, StartedAtColumn, EndedAtColumn, KindColumn, DocumentIDColumn}
-		mutableColumns   = postgres.ColumnList{TitleColumn, StartedAtColumn, EndedAtColumn, KindColumn, DocumentIDColumn}
-		defaultColumns   = postgres.ColumnList{IDColumn, TitleColumn, StartedAtColumn, KindColumn}
+		IDColumn            = postgres.IntegerColumn("id")
+		TitleColumn         = postgres.StringColumn("title")
+		StartedAtColumn     = postgres.TimestampzColumn("started_at")
+		EndedAtColumn       = postgres.TimestampzColumn("ended_at")
+		KindColumn          = postgres.StringColumn("kind")
+		DocumentIDColumn    = postgres.IntegerColumn("document_id")
+		SafetyNotedAtColumn = postgres.TimestampzColumn("safety_noted_at")
+		allColumns          = postgres.ColumnList{IDColumn, TitleColumn, StartedAtColumn, EndedAtColumn, KindColumn, DocumentIDColumn, SafetyNotedAtColumn}
+		mutableColumns      = postgres.ColumnList{TitleColumn, StartedAtColumn, EndedAtColumn, KindColumn, DocumentIDColumn, SafetyNotedAtColumn}
+		defaultColumns      = postgres.ColumnList{IDColumn, TitleColumn, StartedAtColumn, KindColumn}
 	)
 
 	return sessionTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:         IDColumn,
-		Title:      TitleColumn,
-		StartedAt:  StartedAtColumn,
-		EndedAt:    EndedAtColumn,
-		Kind:       KindColumn,
-		DocumentID: DocumentIDColumn,
+		ID:            IDColumn,
+		Title:         TitleColumn,
+		StartedAt:     StartedAtColumn,
+		EndedAt:       EndedAtColumn,
+		Kind:          KindColumn,
+		DocumentID:    DocumentIDColumn,
+		SafetyNotedAt: SafetyNotedAtColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

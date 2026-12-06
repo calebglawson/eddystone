@@ -28,6 +28,8 @@ type preferenceTable struct {
 	TimeZone             postgres.ColumnString
 	TimeNotedAt          postgres.ColumnTimestampz
 	TimeNotedSession     postgres.ColumnInteger
+	WebLookups           postgres.ColumnBool
+	SupportRegion        postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -80,9 +82,11 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		TimeZoneColumn             = postgres.StringColumn("time_zone")
 		TimeNotedAtColumn          = postgres.TimestampzColumn("time_noted_at")
 		TimeNotedSessionColumn     = postgres.IntegerColumn("time_noted_session")
-		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn}
-		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn}
-		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn}
+		WebLookupsColumn           = postgres.BoolColumn("web_lookups")
+		SupportRegionColumn        = postgres.StringColumn("support_region")
+		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn}
+		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn}
+		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, WebLookupsColumn, SupportRegionColumn}
 	)
 
 	return preferenceTable{
@@ -100,6 +104,8 @@ func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable
 		TimeZone:             TimeZoneColumn,
 		TimeNotedAt:          TimeNotedAtColumn,
 		TimeNotedSession:     TimeNotedSessionColumn,
+		WebLookups:           WebLookupsColumn,
+		SupportRegion:        SupportRegionColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

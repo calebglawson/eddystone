@@ -23,4 +23,6 @@ type Preference struct {
 	TimeZone             string
 	TimeNotedAt          *time.Time
 	TimeNotedSession     *int64
+	WebLookups           bool
+	SupportRegion        string
 }
