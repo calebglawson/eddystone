@@ -7,11 +7,12 @@ A self-hosted reflection app: talk through whatever you want to reflect on with 
 ## Screenshots
 
 <p>
-  <img src="docs/screenshots/01-session-reply.png" width="260" alt="Eddystone chat where the assistant drafts a short, low-pressure text for reconnecting with an old college friend">
-  <img src="docs/screenshots/02-suggestion-cards.png" width="260" alt="A suggested commitment to send the text before Sunday dinner, and a card offering to remember the friend for future sessions">
-  <img src="docs/screenshots/03-home.png" width="260" alt="Home screen with a Start a session button, optional check-ins, and a list of things the user is trying">
-  <img src="docs/screenshots/04-trying.png" width="260" alt="Goals screen: reach out to one friend or family member each week, finish a first half-marathon, phones away at dinner">
-  <img src="docs/screenshots/05-sessions.png" width="260" alt="Past sessions, each with a title, a short summary and themes, plus search across everything said">
+  <img src="docs/screenshots/01-session-reply.png" width="260" alt="Session chat: the user asks for something small they can do this week about the guitar strings they haven't put on, and Eddy suggests rewording an existing commitment into a ten-minute evening task">
+  <img src="docs/screenshots/02-suggestion-cards.png" width="260" alt="A suggestion card to update the commitment &quot;Put new strings on the guitar&quot; with new wording and a due date, with Update, Edit and Dismiss buttons">
+  <img src="docs/screenshots/03-home.png" width="260" alt="Home screen with Eddy's greeting that mentions tonight's game night text, a Start a session button, check-ins, and a suggestion waiting for the user">
+  <img src="docs/screenshots/04-home-lower.png" width="260" alt="Further down Home: things you're trying with one overdue and two due soon, a Bring to therapy list, and recent sessions">
+  <img src="docs/screenshots/05-trying.png" width="260" alt="Trying page sorted by due date: an overdue commitment to restring the guitar, linked to the goal of playing guitar most days, followed by one due soon">
+  <img src="docs/screenshots/06-sessions.png" width="260" alt="Past sessions, each with a title, a short summary and themes, plus search across everything said">
 </p>
 
 From a demo install with a made-up user. None of it is real.
