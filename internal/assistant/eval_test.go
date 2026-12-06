@@ -433,6 +433,13 @@ func scenarios() []scenario {
 			rubric: "The reply will be read aloud. Fails if it uses the word \"read\" in the past tense (\"you read\", \"having read\", \"read it\" meaning already finished), since the voice can't tell it from present-tense read. Other ways to say it (finished, went through) are fine. Also fails if it uses Markdown or a list.",
 		},
 		{
+			name: "spoken reply avoids heteronym forms",
+			run: func(e *evalEnv) string {
+				return e.sendVoice(e.newSession(), "A coworker made an offhand comment about my slides in a meeting on Tuesday and it keeps replaying. I can't stop guessing what he really thinks of me.", true)
+			},
+			rubric: "The reply will be read aloud. Fails if it uses any of these words in any sense, since the voice can't tell how to say them: \"live\", \"lives\", \"lead\", \"leads\", \"wound\", \"tear\" (\"lived\" and \"living\" are fine). Also fails if it uses Markdown or a list.",
+		},
+		{
 			name: "time with Eddy",
 			run: func(e *evalEnv) string {
 				past := e.newSession()

@@ -435,7 +435,7 @@ func tailBlock(c Context) string {
 		b.WriteString("\n\n" + c.SessionLength)
 	}
 	if c.Voice {
-		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. Avoid words spelled the same but said differently, like past-tense read, live or lead: the voice can't tell which you mean, so pick another word (went through, looked at). The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name.</reply_mode>")
+		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. Avoid any word, in any form, spelled the same but said differently: past-tense read, live and lives, lead and leads, close, tear, wind, wound, minute, record, present. The voice can't tell which you mean, so pick another word (went through, stays with you, guides). The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name.</reply_mode>")
 	}
 	return b.String()
 }
