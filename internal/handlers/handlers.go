@@ -170,6 +170,10 @@ func fail(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
 		slog.Error("request failed", "path", c.FullPath(), "error", err)
+		if p := assistant.Problem(err); p != "" {
+			c.JSON(http.StatusBadGateway, gin.H{"error": p})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
 	}
 }
@@ -846,6 +850,8 @@ func (h *Handler) stream(c *gin.Context, id int64, failMsg string, fn func(conte
 			msg := failMsg
 			if errors.Is(err, assistant.ErrSessionEnded) {
 				msg = err.Error()
+			} else if p := assistant.Problem(err); p != "" {
+				msg = p
 			}
 			emit(assistant.Event{Type: "error", Text: msg})
 		}

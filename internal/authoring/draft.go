@@ -89,6 +89,9 @@ func (d *Drafter) Process(ctx context.Context, id int64) error {
 	n, err := d.process(ctx, id)
 	if err != nil {
 		msg := err.Error()
+		if p := assistant.Problem(err); p != "" {
+			msg = p
+		}
 		if serr := d.Store.SetDraftJobStatus(ctx, id, "failed", &msg); serr != nil {
 			return serr
 		}

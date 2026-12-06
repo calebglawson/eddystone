@@ -106,7 +106,11 @@ func (p *Processor) processMedia(ctx context.Context, id int64, content string) 
 func (p *Processor) Process(ctx context.Context, id int64) error {
 	err := p.process(ctx, id)
 	if err != nil {
-		if ferr := p.Store.FailDocument(ctx, id, err.Error()); ferr != nil {
+		msg := err.Error()
+		if pr := assistant.Problem(err); pr != "" {
+			msg = pr
+		}
+		if ferr := p.Store.FailDocument(ctx, id, msg); ferr != nil {
 			return ferr
 		}
 	}
