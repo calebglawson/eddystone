@@ -90,6 +90,40 @@ type Service struct {
 	contexts   map[int64]ContextUse
 	webMu      sync.Mutex
 	webRound   map[int64]int // web lookups run in a session's current round
+	profMu     sync.Mutex
+	profiles   map[int64]shownProfile
+}
+
+// shownProfile is the profile block a session started with, and when it was last used.
+type shownProfile struct {
+	text string
+	used time.Time
+}
+
+// profileShown returns the profile block the session first sent, saving current
+// if this is its first request. Entries unused for a day are dropped.
+func (s *Service) profileShown(sessionID int64, current string) string {
+	if sessionID == 0 {
+		return ""
+	}
+	s.profMu.Lock()
+	defer s.profMu.Unlock()
+	now := s.now()
+	if s.profiles == nil {
+		s.profiles = map[int64]shownProfile{}
+	}
+	p, ok := s.profiles[sessionID]
+	if !ok {
+		for id, e := range s.profiles {
+			if now.Sub(e.used) > 24*time.Hour {
+				delete(s.profiles, id)
+			}
+		}
+		p.text = current
+	}
+	p.used = now
+	s.profiles[sessionID] = p
+	return p.text
 }
 
 func NewService(store *database.Store, lib *library.Store, instr *instruments.Registry, model Model) *Service {
@@ -205,6 +239,7 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 		return Request{}, err
 	}
 	c.Today = s.now().In(s.store.Location(ctx))
+	c.ProfileShown = s.profileShown(sessionID, ProfileText(c))
 
 	msgs, err := s.store.Messages(ctx, sessionID)
 	if err != nil {

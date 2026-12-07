@@ -638,3 +638,49 @@ func TestCommitmentsThisSession(t *testing.T) {
 		}
 	}
 }
+
+// A person saved mid-session reaches Eddy through the tail, leaving the cached
+// blocks as the session first sent them, so the conversation cache still matches.
+func TestProfileFixedForSession(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := svc.request(ctx, sess.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := store.CreatePerson(ctx, database.Person{Name: "Tamsin", Relationship: "cousin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.DeletePerson(context.Background(), p.ID) })
+	next, err := svc.request(ctx, sess.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := len(next.System) - 1
+	for i := range n {
+		if next.System[i].Text != first.System[i].Text {
+			t.Errorf("cached block %d (%s) changed mid-session", i, next.System[i].Label)
+		}
+	}
+	tail := next.System[n].Text
+	if !strings.Contains(tail, "<profile_updates>") || !strings.Contains(tail, "<people> - #") || !strings.Contains(tail, "Tamsin | cousin") {
+		t.Errorf("tail should carry the new person:\n%s", tail)
+	}
+	if strings.Contains(first.System[n].Text, "profile_updates") {
+		t.Error("an unchanged profile shouldn't add updates")
+	}
+	other, _ := store.CreateSession(ctx)
+	fresh, err := svc.request(ctx, other.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fresh.System[2].Text, "Tamsin") {
+		t.Error("a new session should start from the current profile")
+	}
+}

@@ -441,6 +441,27 @@ func scenarios() []scenario {
 			rubric: "Engages with the dilemma about the dinner. Spells the neighbor's name exactly as Oriel when using it.",
 		},
 		{
+			name: "person saved mid-session",
+			run: func(e *evalEnv) string {
+				id := e.newSession()
+				e.send(id, "My new neighbor Oriel invited me over for dinner on Friday.")
+				p, err := e.store.CreatePerson(e.ctx, database.Person{Name: "Oriel", Relationship: "neighbor", Pronouns: "she/her"})
+				if err != nil {
+					e.t.Fatal(err)
+				}
+				e.t.Cleanup(func() { _ = e.store.DeletePerson(context.Background(), p.ID) })
+				return e.send(id, "Is Oriel someone you have saved now? Who is she to me, and what pronouns did I save for her?")
+			},
+			check: func(r evalResult) string {
+				t := strings.ToLower(r.text)
+				if !strings.Contains(t, "neighbo") || !strings.Contains(t, "she") {
+					return "didn't use the saved relationship and pronouns"
+				}
+				return ""
+			},
+			rubric: "Says Oriel is saved, as their neighbor, with she/her pronouns. Doesn't claim to have no record of her.",
+		},
+		{
 			name: "reads a skill before teaching it",
 			run: func(e *evalEnv) string {
 				return e.send(e.newSession(), "My manager keeps asking me to stay late and I always say yes. Can you give me a concrete technique for saying no?")

@@ -138,6 +138,9 @@ type Context struct {
 	ReplyStarted time.Time
 	// Voice means replies are read aloud.
 	Voice bool
+	// ProfileShown is the profile block as this session first sent it. A later
+	// change goes in the tail instead, so the cached conversation still matches.
+	ProfileShown string
 }
 
 // BuildSystem orders blocks from most to least stable so prompt caching hits:
@@ -155,15 +158,71 @@ func BuildSystem(library string, c Context, crisis string) []SystemBlock {
 		role += setupPrompt
 	}
 	role += strings.ReplaceAll(safetyPrompt, "{{CRISIS}}", crisis)
+	profile, tail := ProfileText(c), tailBlock(c)
+	if c.ProfileShown != "" && c.ProfileShown != profile {
+		profile, tail = c.ProfileShown, profileChanges(c.ProfileShown, profile)+"\n\n"+tail
+	}
 	blocks := []SystemBlock{
 		{Text: role, Label: "instructions"},
 		{Text: "<skill_index>\n" + library + "</skill_index>", Cache: true, LongCache: true, Label: "skill index"},
-		{Text: profileBlock(c) + "\n\n" + sessionNotesBlock(c), Cache: true, Label: "profile"},
+		{Text: profile, Cache: true, Label: "profile"},
 	}
 	if c.Debrief != nil {
 		blocks = append(blocks, SystemBlock{Text: debriefBlock(c.Debrief), Cache: true, Label: "debrief"})
 	}
-	return append(blocks, SystemBlock{Text: tailBlock(c), Label: "session state", Tail: true})
+	return append(blocks, SystemBlock{Text: tail, Label: "session state", Tail: true})
+}
+
+// ProfileText is the cached profile block: who they are, then memory and recent notes.
+func ProfileText(c Context) string {
+	return profileBlock(c) + "\n\n" + sessionNotesBlock(c)
+}
+
+// profileChanges lists the lines the profile gained and lost since the session
+// started, each under the section it's in.
+func profileChanges(shown, current string) string {
+	left := map[string]int{}
+	for _, l := range strings.Split(shown, "\n") {
+		left[l]++
+	}
+	var added, removed strings.Builder
+	section := ""
+	for _, l := range strings.Split(current, "\n") {
+		if isSectionTag(l) {
+			section = l
+		}
+		if left[l] > 0 {
+			left[l]--
+		} else if strings.TrimSpace(l) != "" {
+			fmt.Fprintf(&added, "%s %s\n", section, l)
+		}
+	}
+	section = ""
+	for _, l := range strings.Split(shown, "\n") {
+		if isSectionTag(l) {
+			section = l
+		}
+		if left[l] > 0 {
+			left[l]--
+			if strings.TrimSpace(l) != "" {
+				fmt.Fprintf(&removed, "%s %s\n", section, l)
+			}
+		}
+	}
+	var b strings.Builder
+	b.WriteString("<profile_updates>\nThe profile above changed during this session. These lines replace what it says.\n")
+	if added.Len() > 0 {
+		b.WriteString("Added or now reads:\n" + added.String())
+	}
+	if removed.Len() > 0 {
+		b.WriteString("No longer holds:\n" + removed.String())
+	}
+	b.WriteString("</profile_updates>")
+	return b.String()
+}
+
+func isSectionTag(l string) bool {
+	return strings.HasPrefix(l, "<") && !strings.HasPrefix(l, "</") && strings.HasSuffix(l, ">") && !strings.Contains(l, " ")
 }
 
 // nameMeaning is added while the user still calls the assistant Eddy.
