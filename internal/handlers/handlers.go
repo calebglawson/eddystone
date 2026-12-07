@@ -47,8 +47,8 @@ type Handler struct {
 	runs  runs
 	notes noteJobs
 	vocab spokenVocab
-	// opening serializes POST /sessions/opening so two calls at once make one session.
-	opening sync.Mutex
+	// starting serializes POST /sessions so a double tap reuses one waiting session.
+	starting sync.Mutex
 }
 
 func (h *Handler) Register(r gin.IRouter) {
@@ -96,7 +96,6 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/sessions", h.listSessions)
 	r.GET("/sessions/search", h.searchSessions)
 	r.POST("/sessions", h.createSession)
-	r.POST("/sessions/opening", h.openingSession)
 	r.GET("/sessions/:id", h.getSession)
 	r.POST("/sessions/:id/messages", h.sendMessage)
 	r.POST("/sessions/:id/react", h.react)
@@ -548,18 +547,42 @@ func (h *Handler) listSessions(c *gin.Context) {
 	c.JSON(http.StatusOK, ss)
 }
 
-// createSession starts a session. It is a setup session when asked for, or when
-// the user is new: no ended sessions and nothing in their profile yet.
+// createSession starts a session: a setup session when asked for, or when the user is
+// new (no ended sessions, nothing in their profile yet). A regular start reuses the newest
+// waiting session of that kind still under greetingTTL, so starting twice writes one
+// greeting, and deletes the other waiting sessions.
 func (h *Handler) createSession(c *gin.Context) {
 	var in struct {
 		Setup bool `json:"setup"`
 	}
 	_ = c.ShouldBindJSON(&in)
+	h.starting.Lock()
+	defer h.starting.Unlock()
 	kind := "setup"
 	if !in.Setup {
 		var err error
 		if kind, err = h.newSessionKind(c); err != nil {
 			fail(c, err)
+			return
+		}
+		waiting, err := h.Store.WaitingSessions(c)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		var keep *database.Session
+		for _, w := range waiting {
+			if keep == nil && string(w.Kind) == kind && time.Since(w.StartedAt) < greetingTTL {
+				keep = &w
+				continue
+			}
+			if _, err := h.Store.DeleteSession(c, w.ID); err != nil {
+				fail(c, err)
+				return
+			}
+		}
+		if keep != nil {
+			c.JSON(http.StatusOK, keep)
 			return
 		}
 	}
@@ -589,52 +612,6 @@ func (h *Handler) newSessionKind(ctx context.Context) (string, error) {
 
 // greetingTTL is how long a greeting nobody answered stays fresh.
 const greetingTTL = time.Hour
-
-// openingSession gets or makes the waiting session that holds Home's greeting. It reuses
-// the newest one that is fresh and of the kind a new session would be, and deletes the
-// rest. While a session is in progress there is no greeting: 204, and nothing is made.
-func (h *Handler) openingSession(c *gin.Context) {
-	h.opening.Lock()
-	defer h.opening.Unlock()
-	if busy, err := h.Store.HasSessionInProgress(c, 0); err != nil {
-		fail(c, err)
-		return
-	} else if busy {
-		c.Status(http.StatusNoContent)
-		return
-	}
-	kind, err := h.newSessionKind(c)
-	if err != nil {
-		fail(c, err)
-		return
-	}
-	waiting, err := h.Store.WaitingSessions(c)
-	if err != nil {
-		fail(c, err)
-		return
-	}
-	var keep *database.Session
-	for _, w := range waiting {
-		if keep == nil && string(w.Kind) == kind && time.Since(w.StartedAt) < greetingTTL {
-			keep = &w
-			continue
-		}
-		if _, err := h.Store.DeleteSession(c, w.ID); err != nil {
-			fail(c, err)
-			return
-		}
-	}
-	if keep != nil {
-		c.JSON(http.StatusOK, keep)
-		return
-	}
-	s, err := h.Store.CreateSessionOfKind(c, kind)
-	if err != nil {
-		fail(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, s)
-}
 
 // dropStaleGreeting clears the greeting of a waiting session older than greetingTTL, so
 // nobody answers or continues from a greeting that no longer fits the moment.

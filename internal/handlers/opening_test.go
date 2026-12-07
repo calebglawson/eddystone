@@ -32,9 +32,9 @@ func (m *greetModel) Chat(_ context.Context, _ assistant.Request, emit func(stri
 	return assistant.Reply{Text: "Hi, what would you like to bring today?"}, nil
 }
 
-// Home's greeting lives in a waiting session: reused while fresh, replaced after an hour,
-// never listed, and never made while a session is in progress.
-func TestOpeningSession(t *testing.T) {
+// Starting a session reuses a waiting one (greeted, unanswered) while it's fresh, replaces
+// it after an hour, never lists it, and still starts one while another is in progress.
+func TestCreateSessionReusesWaiting(t *testing.T) {
 	store := dbStore(t)
 	ctx := context.Background()
 	db, err := sql.Open("postgres", os.Getenv("EDDYSTONE_TEST_DATABASE_URL"))
@@ -66,8 +66,8 @@ func TestOpeningSession(t *testing.T) {
 		r.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
 		return w
 	}
-	opening := func() (int, int64) {
-		w := do(http.MethodPost, "/sessions/opening", "")
+	start := func() (int, int64) {
+		w := do(http.MethodPost, "/sessions", "")
 		var s database.Session
 		_ = json.Unmarshal(w.Body.Bytes(), &s)
 		return w.Code, s.ID
@@ -79,18 +79,22 @@ func TestOpeningSession(t *testing.T) {
 	}
 	path := func(id int64) string { return "/sessions/" + strconv.FormatInt(id, 10) }
 
-	code, a := opening()
+	code, a := start()
 	if code != http.StatusCreated {
-		t.Fatalf("first opening = %d", code)
+		t.Fatalf("first start = %d", code)
 	}
-	if code, again := opening(); code != http.StatusOK || again != a {
-		t.Fatalf("second opening = %d %d, want 200 %d", code, again, a)
+	do(http.MethodPost, path(a)+"/greet", "")
+	if code, again := start(); code != http.StatusOK || again != a {
+		t.Fatalf("second start = %d %d, want 200 %d", code, again, a)
+	}
+	if n := model.calls.Load(); n != 1 {
+		t.Errorf("greetings written = %d, want 1", n)
 	}
 
 	backdate(a)
-	code, b := opening()
+	code, b := start()
 	if code != http.StatusCreated || b == a {
-		t.Fatalf("opening after an hour = %d %d, want a new session", code, b)
+		t.Fatalf("start after an hour = %d %d, want a new session", code, b)
 	}
 	if _, err := store.Session(ctx, a); err == nil {
 		t.Error("the stale waiting session is still there")
@@ -115,14 +119,13 @@ func TestOpeningSession(t *testing.T) {
 		t.Fatalf("stale greeting kept: %+v", msgs)
 	}
 
-	// b is in progress now: no greeting anywhere.
-	if code, _ := opening(); code != http.StatusNoContent {
-		t.Errorf("opening while in progress = %d, want 204", code)
+	// b is in progress now: Start still makes a session, but it isn't greeted.
+	code, c := start()
+	if code != http.StatusCreated || c == b {
+		t.Fatalf("start while in progress = %d %d, want a new session", code, c)
 	}
-	var c database.Session
-	_ = json.Unmarshal(do(http.MethodPost, "/sessions", "").Body.Bytes(), &c)
 	before := model.calls.Load()
-	do(http.MethodPost, path(c.ID)+"/greet", "")
+	do(http.MethodPost, path(c)+"/greet", "")
 	if model.calls.Load() != before {
 		t.Error("greeted while another session is in progress")
 	}
