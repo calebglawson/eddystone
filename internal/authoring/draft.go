@@ -126,7 +126,7 @@ func (d *Drafter) process(ctx context.Context, id int64) (int, error) {
 	for _, s := range d.Library.Get().All() {
 		fmt.Fprintf(&existing, "- %s: %s (when: %s)\n", s.Slug, s.Title, s.WhenToUse)
 	}
-	req := assistant.Request{Kind: "skill_draft", System: []assistant.SystemBlock{{Text: draftSystem + "\n\nExisting library:\n" + existing.String(), Label: "instructions and library"}}}
+	req := assistant.Request{Kind: "skill_draft", System: []assistant.SystemBlock{{Text: draftSystem + "\n\nExisting library:\n" + existing.String(), Cache: true, Label: "instructions and library"}}}
 	focus := ""
 	if job.Focus != "" {
 		focus = "\nFocus on skills related to: " + job.Focus + "\n"
