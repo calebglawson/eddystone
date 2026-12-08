@@ -77,11 +77,13 @@ type Session struct {
 }
 
 type Message struct {
-	ID        int64           `alias:"message.id" json:"id"`
-	Role      MessageRole     `alias:"message.role" json:"role"`
-	Text      string          `alias:"message.text" json:"text"`
-	Blocks    json.RawMessage `alias:"message.blocks" json:"-"`
-	CreatedAt time.Time       `alias:"message.created_at" json:"created_at"`
+	ID     int64           `alias:"message.id" json:"id"`
+	Role   MessageRole     `alias:"message.role" json:"role"`
+	Text   string          `alias:"message.text" json:"text"`
+	Blocks json.RawMessage `alias:"message.blocks" json:"-"`
+	// ToolNotes are the labels of the tools this assistant turn ran, in order.
+	ToolNotes pq.StringArray `alias:"message.tool_notes" json:"tool_notes"`
+	CreatedAt time.Time      `alias:"message.created_at" json:"created_at"`
 }
 
 type Note struct {
@@ -283,10 +285,13 @@ func (s *Store) Session(ctx context.Context, id int64) (Session, error) {
 }
 
 type NewMessage struct {
-	Role   string
-	Text   string
-	Blocks json.RawMessage
+	Role      string
+	Text      string
+	Blocks    json.RawMessage
+	ToolNotes []string
 }
+
+var messageCols = ColumnList{tbl.Message.ID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks, tbl.Message.ToolNotes, tbl.Message.CreatedAt}
 
 // AddMessages inserts turns in order within one transaction.
 func (s *Store) AddMessages(ctx context.Context, sessionID int64, msgs ...NewMessage) ([]Message, error) {
@@ -297,9 +302,9 @@ func (s *Store) AddMessages(ctx context.Context, sessionID int64, msgs ...NewMes
 	defer tx.Rollback() //nolint:errcheck
 	out := make([]Message, len(msgs))
 	for i, m := range msgs {
-		if err := tbl.Message.INSERT(tbl.Message.SessionID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks).
-			VALUES(sessionID, m.Role, m.Text, string(m.Blocks)).
-			RETURNING(tbl.Message.ID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks, tbl.Message.CreatedAt).
+		if err := tbl.Message.INSERT(tbl.Message.SessionID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks, tbl.Message.ToolNotes).
+			VALUES(sessionID, m.Role, m.Text, string(m.Blocks), pq.StringArray(append([]string{}, m.ToolNotes...))).
+			RETURNING(messageCols).
 			QueryContext(ctx, tx, &out[i]); err != nil {
 			return nil, err
 		}
@@ -309,7 +314,7 @@ func (s *Store) AddMessages(ctx context.Context, sessionID int64, msgs ...NewMes
 
 func (s *Store) Messages(ctx context.Context, sessionID int64) ([]Message, error) {
 	out := []Message{}
-	err := SELECT(tbl.Message.ID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks, tbl.Message.CreatedAt).FROM(tbl.Message).
+	err := SELECT(messageCols).FROM(tbl.Message).
 		WHERE(tbl.Message.SessionID.EQ(Int64(sessionID))).ORDER_BY(tbl.Message.ID.ASC()).QueryContext(ctx, s.db, &out)
 	return out, err
 }

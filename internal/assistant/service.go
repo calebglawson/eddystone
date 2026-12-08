@@ -389,13 +389,19 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 			emit(Event{Type: "error", Text: "The model declined to continue this reply."})
 		}
 
-		turns := []database.NewMessage{{Role: "assistant", Text: reply.Text, Blocks: reply.Blocks}}
 		var results []toolResult
+		var notes []string
 		s.newRound(sessionID)
-		for _, call := range reply.ToolCalls {
-			res := s.runTool(ctx, sessionID, req.Tools, call, emit)
-			results = append(results, res)
+		noting := func(e Event) {
+			if e.Type == "tool" {
+				notes = append(notes, e.Text)
+			}
+			emit(e)
 		}
+		for _, call := range reply.ToolCalls {
+			results = append(results, s.runTool(ctx, sessionID, req.Tools, call, noting))
+		}
+		turns := []database.NewMessage{{Role: "assistant", Text: reply.Text, Blocks: reply.Blocks, ToolNotes: notes}}
 		if len(results) > 0 {
 			turns = append(turns, database.NewMessage{Role: "user", Blocks: toolResults(results).Blocks})
 		}

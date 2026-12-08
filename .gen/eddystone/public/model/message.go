@@ -8,6 +8,7 @@
 package model
 
 import (
+	"github.com/lib/pq"
 	"time"
 )
 
@@ -19,4 +20,5 @@ type Message struct {
 	Blocks    string
 	CreatedAt time.Time
 	Tsv       *string
+	ToolNotes pq.StringArray
 }

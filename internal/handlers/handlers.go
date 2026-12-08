@@ -647,7 +647,8 @@ func (h *Handler) getSession(c *gin.Context) {
 	visible := []database.Message{}
 	attachments := map[int64][]Attachment{}
 	for _, m := range msgs {
-		if m.Text != "" {
+		// A turn that only ran tools still shows, as its tool lines.
+		if m.Text != "" || len(m.ToolNotes) > 0 {
 			visible = append(visible, m)
 		}
 		if m.Role != "user" {

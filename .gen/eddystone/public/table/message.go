@@ -24,6 +24,7 @@ type messageTable struct {
 	Blocks    postgres.ColumnString
 	CreatedAt postgres.ColumnTimestampz
 	Tsv       postgres.ColumnString
+	ToolNotes postgres.ColumnStringArray
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -72,9 +73,10 @@ func newMessageTableImpl(schemaName, tableName, alias string) messageTable {
 		BlocksColumn    = postgres.StringColumn("blocks")
 		CreatedAtColumn = postgres.TimestampzColumn("created_at")
 		TsvColumn       = postgres.StringColumn("tsv")
-		allColumns      = postgres.ColumnList{IDColumn, SessionIDColumn, RoleColumn, TextColumn, BlocksColumn, CreatedAtColumn, TsvColumn}
-		mutableColumns  = postgres.ColumnList{SessionIDColumn, RoleColumn, TextColumn, BlocksColumn, CreatedAtColumn}
-		defaultColumns  = postgres.ColumnList{IDColumn, TextColumn, CreatedAtColumn, TsvColumn}
+		ToolNotesColumn = postgres.StringArrayColumn("tool_notes")
+		allColumns      = postgres.ColumnList{IDColumn, SessionIDColumn, RoleColumn, TextColumn, BlocksColumn, CreatedAtColumn, TsvColumn, ToolNotesColumn}
+		mutableColumns  = postgres.ColumnList{SessionIDColumn, RoleColumn, TextColumn, BlocksColumn, CreatedAtColumn, ToolNotesColumn}
+		defaultColumns  = postgres.ColumnList{IDColumn, TextColumn, CreatedAtColumn, TsvColumn, ToolNotesColumn}
 	)
 
 	return messageTable{
@@ -88,6 +90,7 @@ func newMessageTableImpl(schemaName, tableName, alias string) messageTable {
 		Blocks:    BlocksColumn,
 		CreatedAt: CreatedAtColumn,
 		Tsv:       TsvColumn,
+		ToolNotes: ToolNotesColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,
