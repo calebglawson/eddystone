@@ -84,7 +84,7 @@ func TestUpdateMemory(t *testing.T) {
 	if _, err := svc.End(ctx, sess.ID); err != nil {
 		t.Fatal(err)
 	}
-	model.structured = json.RawMessage(`{"memory_md":"## Active topics\n- the move (2026-11-27)"}`)
+	model.structured = json.RawMessage(`{"active_topics":"- the move (2026-11-27)","recurring_patterns":null}`)
 	for range 2 {
 		if err := svc.UpdateMemory(ctx, sess.ID); err != nil {
 			t.Fatal(err)
@@ -127,11 +127,31 @@ func TestUpdateMemorySafetyConcern(t *testing.T) {
 	if _, err := svc.End(ctx, sess.ID); err != nil {
 		t.Fatal(err)
 	}
-	model.structured = json.RawMessage(`{"memory_md":"## Attention\n- 2026-12-05: safety concern"}`)
+	model.structured = json.RawMessage(`{"attention":"- 2026-12-05: safety concern"}`)
 	if err := svc.UpdateMemory(ctx, sess.ID); err != nil {
 		t.Fatal(err)
 	}
 	if p := model.prompts[len(model.prompts)-1]; !strings.Contains(p, "safety concern was recorded") {
 		t.Errorf("memory prompt lacks the safety line:\n%s", p)
+	}
+}
+
+func TestApplyMemoryEdits(t *testing.T) {
+	current := "## Recurring patterns (how situations play out)\n- freezes when criticized\n\n## Active topics\n- the move\n\n## Open threads\n- talk with Dana; covered: 2026-12-01; not yet: the date\n\n## Notes from before\n- kept as is"
+	str := func(s string) *string { return &s }
+	got := applyMemoryEdits(current, map[string]*string{
+		"active_topics":      str("- the move, now settled on spring\n- new job offer"),
+		"open_threads":       str(""),
+		"recurring_patterns": nil,
+		"attention":          str("- 2026-12-07: said they felt unsafe at home"),
+	})
+	// Untouched sections keep their text under the plain heading, edits replace,
+	// "" removes, new sections slot into the fixed order, unknown ones stay at the end.
+	want := "## Recurring patterns\n- freezes when criticized\n\n## Active topics\n- the move, now settled on spring\n- new job offer\n\n## Attention\n- 2026-12-07: said they felt unsafe at home\n\n## Notes from before\n- kept as is"
+	if got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if got := applyMemoryEdits(current, nil); !strings.Contains(got, "talk with Dana") || !strings.Contains(got, "the move") {
+		t.Errorf("no edits should keep everything:\n%s", got)
 	}
 }

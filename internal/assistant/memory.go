@@ -16,15 +16,96 @@ var memorySchema = map[string]any{
 	},
 }
 
+// memorySection is one heading of the client memory: its key in the edit schema,
+// the heading as written, and what goes under it.
+type memorySection struct{ key, heading, about string }
+
+var memorySections = []memorySection{
+	{"recurring_patterns", "Recurring patterns", "how situations tend to play out for them"},
+	{"active_topics", "Active topics", "what is live right now"},
+	{"insights", "Insights and shifts", "what has landed or changed, with dates"},
+	{"open_threads", "Open threads", "unfinished things worth returning to; not commitments. Each bullet: the thread; covered so far, with dates; not yet"},
+	{"attention", "Attention", "only genuine risk signals: self-harm, harm to others, being in danger; dated; remove once resolved"},
+}
+
+// memoryEditSchema asks for only the sections a session changed, so the model
+// doesn't write out the whole memory again after every session.
+var memoryEditSchema = func() map[string]any {
+	props := map[string]any{}
+	keys := make([]string, len(memorySections))
+	for i, sec := range memorySections {
+		keys[i] = sec.key
+		props[sec.key] = map[string]any{"type": []string{"string", "null"},
+			"description": "The full new bullets under ## " + sec.heading + ", or \"\" to remove the section, or null to leave it as it is."}
+	}
+	return map[string]any{"type": "object", "additionalProperties": false, "required": keys, "properties": props}
+}()
+
+// applyMemoryEdits replaces the edited sections of current and writes the known
+// sections in their fixed order. A heading matches by its name, so one written
+// with its description still does; sections it doesn't know are kept at the end.
+func applyMemoryEdits(current string, edits map[string]*string) string {
+	bodies := map[string]string{}
+	var unknown []string
+	key, body := "", ""
+	flush := func() {
+		if key != "" {
+			bodies[key] = strings.TrimSpace(body)
+		} else if strings.TrimSpace(body) != "" {
+			unknown = append(unknown, strings.TrimSpace(body))
+		}
+	}
+	for _, line := range strings.Split(current, "\n") {
+		if strings.HasPrefix(line, "## ") {
+			flush()
+			key, body = "", ""
+			name := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "## ")))
+			for _, sec := range memorySections {
+				if strings.HasPrefix(name, strings.ToLower(sec.heading)) {
+					key = sec.key
+				}
+			}
+			if key == "" {
+				body = line + "\n"
+			}
+			continue
+		}
+		body += line + "\n"
+	}
+	flush()
+	var out []string
+	for _, sec := range memorySections {
+		b := bodies[sec.key]
+		if e := edits[sec.key]; e != nil {
+			b = strings.TrimSpace(*e)
+		}
+		if b != "" {
+			out = append(out, "## "+sec.heading+"\n"+b)
+		}
+	}
+	return strings.Join(append(out, unknown...), "\n\n")
+}
+
 // memoryRules says what the memory holds. It keeps out what the profile,
 // timeline, goals and commitments already carry, so nothing is tracked twice.
 func memoryRules() string {
-	headings := "## Recurring patterns (how situations tend to play out for them)\n" +
-		"## Active topics (what is live right now)\n" +
-		"## Insights and shifts (what has landed or changed, with dates)\n" +
-		"## Open threads (unfinished things worth returning to; not commitments. Each bullet: the thread; covered so far, with dates; not yet)\n" +
-		"## Attention (only genuine risk signals: self-harm, harm to others, being in danger; dated; remove once resolved)\n"
-	return "Write the client memory in full, as Markdown with these headings in this order (leave out a heading with nothing under it):\n" + headings + `
+	var headings strings.Builder
+	for _, sec := range memorySections {
+		fmt.Fprintf(&headings, "## %s (%s)\n", sec.heading, sec.about)
+	}
+	return "Write the client memory in full, as Markdown with these headings in this order (leave out a heading with nothing under it):\n" + headings.String() + memoryRuleList
+}
+
+// memoryEditRules asks for the changed sections only; the rules are the same.
+func memoryEditRules() string {
+	var headings strings.Builder
+	for _, sec := range memorySections {
+		fmt.Fprintf(&headings, "- %s: ## %s (%s)\n", sec.key, sec.heading, sec.about)
+	}
+	return "Return only the sections this session changes, each written in full as its bullets without the heading; null for a section that stays as it is, \"\" to remove one. The sections:\n" + headings.String() + memoryRuleList
+}
+
+const memoryRuleList = `
 Rules:
 - Short bullets, at most about 120 lines in all.
 - Merge new material into existing bullets instead of adding near-duplicates. Drop items that are resolved or no longer relevant.
@@ -34,7 +115,6 @@ Rules:
 - Lasting facts about other people belong in their people profiles, not here; keep only what is live in the reflection work (a conflict that's ongoing, a conversation they're planning).
 - Leave out lasting biographical facts (relationships, history, work, values, strengths); those belong in the profile, offered through suggest_profile_update. Drop such lines here once about_the_user covers them.
 - Only what was actually said. No diagnoses, no speculation presented as fact.`
-}
 
 // UpdateMemory folds an ended session into the client memory. Folding the same
 // session twice (a regenerated note) does nothing.
@@ -69,8 +149,19 @@ func (s *Service) UpdateMemory(ctx context.Context, sessionID int64) error {
 		// reaches Attention even when it's easy to miss in a long transcript.
 		prompt += "A safety concern was recorded in this session. Attention must carry it, dated, with what was said about it; drop it only if an earlier Attention item already covers this and it was clearly resolved.\n\n"
 	}
-	prompt += "Update client_memory with what this session added or changed. The current memory is in client_memory above; rewrite it, keeping what still holds. " + memoryRules()
-	return s.writeMemory(ctx, req, prompt, sessionID)
+	prompt += "Update client_memory with what this session added or changed. The current memory is in client_memory above. " + memoryEditRules()
+	req.Kind, req.SessionID = "memory", sessionID
+	raw, err := s.model.Structured(ctx, req, prompt, memoryEditSchema)
+	if err != nil {
+		return err
+	}
+	var edits map[string]*string
+	if err := json.Unmarshal(raw, &edits); err != nil {
+		return fmt.Errorf("parse memory edits: %w", err)
+	}
+	// Saved even when nothing changed, so the session counts as folded in.
+	_, err = s.store.SaveMemory(ctx, applyMemoryEdits(mem.BodyMd, edits), &sessionID)
+	return err
 }
 
 // BackfillMemory rebuilds the client memory from every session note, oldest first.
