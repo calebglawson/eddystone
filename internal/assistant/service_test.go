@@ -160,7 +160,7 @@ func TestSessionFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recent := req.System[2].Text + req.System[3].Text
+	recent := req.System[1].Text + tailText(req.System)
 	if !strings.Contains(recent, "Snapping at partner") || !strings.Contains(recent, "Use STOP before replying to texts") {
 		t.Errorf("next session context missing note or commitment:\n%s", recent)
 	}
@@ -168,37 +168,52 @@ func TestSessionFlow(t *testing.T) {
 
 func TestBuildSystemOrder(t *testing.T) {
 	due := database.NewDay(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC))
-	blocks := BuildSystem("- stop | STOP | DBT | when: Urges. | tags: distress\n", Context{
+	blocks := BuildSystem("The skill library holds techniques from DBT.", Context{
 		Profile:         database.Profile{AboutMd: "I am a software engineer."},
 		Timeline:        []database.TimelineEvent{{Title: "Moved to Denver", PeriodLabel: "2019"}},
 		RecentNotes:     []database.NoteWithSession{{Session: database.Session{Title: "Burnout at work"}, Note: database.Note{SummaryMd: "x"}}},
 		OpenCommitments: []database.Commitment{{Description: "Take a walk", DueOn: &due}},
+		Goals:           []database.Goal{{Title: "Sleep better", WhyMd: "I wake at 4 most nights. It has gone on since spring and work suffers."}},
 		Today:           time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC),
 	}, "")
-	want := []struct {
-		contains string
-		cache    bool
-	}{{"reflection partner", false}, {"<skill_index>\n- stop | STOP", true}, {"Moved to Denver", true}, {"Take a walk", false}}
-	if len(blocks) != len(want) {
-		t.Fatalf("got %d blocks", len(blocks))
+	if len(blocks) < 3 || !strings.Contains(blocks[0].Text, "reflection partner") || !strings.Contains(blocks[0].Text, "techniques from DBT") || blocks[0].Cache ||
+		!strings.Contains(blocks[1].Text, "Moved to Denver") || !strings.Contains(blocks[1].Text, "Burnout at work") || !blocks[1].Cache {
+		t.Fatalf("want instructions with the library summary, then the cached profile; got %d blocks", len(blocks))
 	}
-	for i, w := range want {
-		if !strings.Contains(blocks[i].Text, w.contains) || blocks[i].Cache != w.cache || blocks[i].Tail != (i == 3) {
-			t.Errorf("block %d: want %q cache=%v, got cache=%v", i, w.contains, w.cache, blocks[i].Cache)
+	var labels []string
+	for _, b := range blocks[2:] {
+		if !b.Tail || b.Cache {
+			t.Errorf("block %q after the profile should be an uncached tail block", b.Label)
+		}
+		labels = append(labels, b.Label)
+	}
+	// One block per section, so debug usage can size each; empty lists collapse into one line.
+	if got := strings.Join(labels, ","); got != "time,commitments,goals,empty lists" {
+		t.Errorf("tail labels = %s", got)
+	}
+	tail := tailText(blocks)
+	for _, want := range []string{"overdue since 2026-11-01", "2026-11-26", "Sleep better: I wake at 4 most nights.\n", "Nothing yet in: bring_to_therapy."} {
+		if !strings.Contains(tail, want) {
+			t.Errorf("tail lacks %q:\n%s", want, tail)
 		}
 	}
-	if !strings.Contains(blocks[2].Text, "Burnout at work") {
-		t.Error("recent notes should be in the cached profile block")
-	}
-	if !strings.Contains(blocks[3].Text, "overdue since 2026-11-01") || !strings.Contains(blocks[3].Text, "2026-11-26") {
-		t.Errorf("recent block = %s", blocks[3].Text)
-	}
-	// The date lives only in the last block, so it never breaks the cached prefix.
-	for _, b := range blocks[:3] {
+	// The date lives only in the tail, so it never breaks the cached prefix.
+	for _, b := range blocks[:2] {
 		if strings.Contains(b.Text, "2026-11-26") {
 			t.Error("today's date leaked into a cached block")
 		}
 	}
+}
+
+// tailText is the session state as the model sees it: the tail blocks, joined.
+func tailText(blocks []SystemBlock) string {
+	var parts []string
+	for _, b := range blocks {
+		if b.Tail {
+			parts = append(parts, b.Text)
+		}
+	}
+	return strings.Join(parts, "\n\n")
 }
 
 // The tail gives Eddy the user's local date and time, which can differ from the server's UTC date.
@@ -212,7 +227,7 @@ func TestBuildSystemLocalTime(t *testing.T) {
 		OpenCommitments: []database.Commitment{{Description: "Take a walk", DueOn: &due}},
 		Today:           time.Date(2026, 12, 2, 3, 40, 0, 0, time.UTC).In(denver),
 	}, "")
-	tail := blocks[len(blocks)-1].Text
+	tail := tailText(blocks)
 	if !strings.Contains(tail, "It's Tuesday, 2026-12-01, 8:40 PM, the user's local time.") || strings.Contains(tail, "overdue") {
 		t.Errorf("tail = %s", tail)
 	}
@@ -350,7 +365,7 @@ func TestSearchHistoryTool(t *testing.T) {
 	if err := svc.Send(ctx, sess.ID, "money stuff again", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
-	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,suggest_person_update,suggest_identity_update,suggest_term,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,read_skill,get_measures,log_rep,add_therapy_item,note_safety_concern,decide_card,update_commitment,update_goal,delete_rep,set_voice,record_rating,look_up_current,check_claim,find_approaches,find_media,find_support,practical_info" {
+	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,suggest_person_update,suggest_identity_update,suggest_term,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,find_skills,read_skill,get_measures,log_rep,add_therapy_item,note_safety_concern,decide_card,update_commitment,update_goal,delete_rep,set_voice,record_rating,look_up_current,check_claim,find_approaches,find_media,find_support,practical_info" {
 		t.Errorf("tools offered = %s", names)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)
@@ -385,7 +400,7 @@ func TestReadSkillTool(t *testing.T) {
 			if err := svc.Send(ctx, sess.ID, "I want to snap at my boss", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(model.reqs[0].System[1].Text, "Stop, step back") {
+			if strings.Contains(model.reqs[0].System[0].Text+model.reqs[0].System[1].Text, "Stop, step back") {
 				t.Error("skill body leaked into the system prompt")
 			}
 			msgs, _ := store.Messages(ctx, sess.ID)
@@ -421,8 +436,8 @@ func TestFormatHitsCap(t *testing.T) {
 
 func TestImportIndexInCachedBlock(t *testing.T) {
 	blocks := BuildSystem("lib", Context{Imports: []database.DocumentIndexEntry{{ID: 7, Kind: "transcript", Title: "Session 12", Themes: []string{"boundaries"}}}}, "")
-	if !blocks[2].Cache || !strings.Contains(blocks[2].Text, `#7 undated transcript "Session 12": boundaries`) {
-		t.Errorf("profile block = %s", blocks[2].Text)
+	if !blocks[1].Cache || !strings.Contains(blocks[1].Text, `#7 undated transcript "Session 12": boundaries`) {
+		t.Errorf("profile block = %s", blocks[1].Text)
 	}
 }
 
@@ -631,7 +646,7 @@ func TestCommitmentsThisSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	last := req.System[len(req.System)-1].Text
+	last := tailText(req.System)
 	for _, want := range []string{"<commitments_this_session>", " Send a sticker in the book club chat: accepted, now an open commitment", " Walk after lunch: waiting for the user to accept"} {
 		if !strings.Contains(last, want) {
 			t.Errorf("last block lacks %q:\n%s", want, last)
@@ -662,17 +677,16 @@ func TestProfileFixedForSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := len(next.System) - 1
-	for i := range n {
-		if next.System[i].Text != first.System[i].Text {
-			t.Errorf("cached block %d (%s) changed mid-session", i, next.System[i].Label)
+	for i, b := range next.System {
+		if !b.Tail && b.Text != first.System[i].Text {
+			t.Errorf("cached block %d (%s) changed mid-session", i, b.Label)
 		}
 	}
-	tail := next.System[n].Text
+	tail := tailText(next.System)
 	if !strings.Contains(tail, "<profile_updates>") || !strings.Contains(tail, "<people> - #") || !strings.Contains(tail, "Tamsin | cousin") {
 		t.Errorf("tail should carry the new person:\n%s", tail)
 	}
-	if strings.Contains(first.System[n].Text, "profile_updates") {
+	if strings.Contains(tailText(first.System), "profile_updates") {
 		t.Error("an unchanged profile shouldn't add updates")
 	}
 	other, _ := store.CreateSession(ctx)
@@ -680,7 +694,7 @@ func TestProfileFixedForSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(fresh.System[2].Text, "Tamsin") {
+	if !strings.Contains(fresh.System[1].Text, "Tamsin") {
 		t.Error("a new session should start from the current profile")
 	}
 }

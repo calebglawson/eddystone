@@ -46,6 +46,7 @@ var defaultEffort = map[string]string{
 	"person":         "low",
 	"skill_overlap":  "low",
 	"skill_retag":    "low",
+	"skill_search":   "low",
 	"image_describe": "low",
 	"web_lookup":     "medium",
 	"web_screen":     "low",
@@ -59,6 +60,7 @@ var defaultModel = map[string]string{
 	"find_people":    "claude-sonnet-5-5",
 	"skill_overlap":  "claude-sonnet-5-5",
 	"skill_retag":    "claude-sonnet-5-5",
+	"skill_search":   "claude-haiku-5-5",
 	"web_lookup":     "claude-sonnet-5-5",
 	"web_screen":     "claude-haiku-5-5",
 }

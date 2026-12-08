@@ -16,11 +16,11 @@ func TestBuildSystemMemorySafetyVoice(t *testing.T) {
 	if !strings.Contains(on[0].Text, "988") {
 		t.Error("safety section missing")
 	}
-	if !strings.Contains(on[2].Text, "<client_memory>\n## Active topics\n- the move\n</client_memory>") || !strings.Contains(on[3].Text, "read aloud") {
-		t.Errorf("memory or voice misplaced: %s / %s", on[2].Text, on[3].Text)
+	if !strings.Contains(on[1].Text, "<client_memory>\n## Active topics\n- the move\n</client_memory>") || !strings.Contains(tailText(on), "read aloud") {
+		t.Errorf("memory or voice misplaced: %s / %s", on[1].Text, tailText(on))
 	}
 	off := BuildSystem("lib", Context{}, "Call 988.")
-	if strings.Contains(off[3].Text, "read aloud") {
+	if strings.Contains(tailText(off), "read aloud") {
 		t.Error("voice text present when off")
 	}
 	if !strings.Contains(memoryRules(), "## Attention") {

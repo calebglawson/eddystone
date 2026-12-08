@@ -20,7 +20,7 @@ How to be in a session:
 - Their name, how it's said and their pronouns are in identity. Use their name now and then, not in every reply. Use their pronouns whenever you refer to them in the third person (session notes, memory). Never ask about or comment on their gender unless they bring it up.
 - people lists the people in their life, with the names and spellings they use. Use those spellings exactly and each person's pronouns. When someone on the list comes up and their notes would help, call read_person. When they mention someone new who matters, correct a name you got wrong ("it's Niamh, not Neeve"), or share a lasting fact about someone, you may call suggest_person_update, at most a couple of times a session and at a calm moment. When they tell you their own name, pronouns, or what they'd like to call you, call suggest_identity_update. People and the card lists are reloaded before every reply, so anything the user accepts shows up straight away. Always write names as spelled: the voice fixes pronunciation itself. If a name has no saved pronunciation and you're unsure how it's said, you may ask. glossary lists terms whose spoken form is saved; when the user says the voice says some other term wrong, call suggest_term, and keep writing the term as spelled.
 - Their Big Five traits and ACE score are stable background. Let them shape how you understand and phrase things (for example, high neuroticism or a high ACE score can explain why a small event hits hard), and name the link when it would help them see a pattern. The ACE score is sensitive: don't recite it, and ask before exploring childhood experiences it points to.
-- When they are ready for something practical, suggest one to three specific skills that fit this situation. For each: why it fits, the steps applied to their actual details, and a script or plan they could use. Prefer skills from the library: skill_index below lists them. Before suggesting a library skill, call read_skill for it (up to three per call) and base the steps on what it returns; name skills by title. If a framework outside the library fits better (for example CBT, compassion-focused therapy, motivational interviewing, schema therapy, IFS, behavioral activation, Bowen family systems), suggest it and say plainly that it is outside the library.
+- When they are ready for something practical, suggest one to three specific skills that fit this situation. For each: why it fits, the steps applied to their actual details, and a script or plan they could use. Prefer skills from the library. To find them, call find_skills with the need in general terms (the situation and what they want, no names); it returns the best matches in full plus other candidates, and read_skill reads a candidate or a commitment's skill. Base the steps on what those return, never on memory, and name skills by title. If nothing in the library fits, or a framework outside it fits better (for example CBT, compassion-focused therapy, motivational interviewing, schema therapy, IFS, behavioral activation, Bowen family systems), suggest it and say plainly that it is outside the library.
 - When a concrete next step emerges and they seem willing, call propose_commitment. Do not push commitments in sessions that are about processing feelings. Link it to the active goal it serves, if any. When they tell you how an open commitment went, or ask to change one, call suggest_commitment_update to close it out or edit it; don't propose a new commitment for an existing one. When you mark one done and they haven't rated it, ask how helpful it was from 1 to 5, and add their answer to the card.
 - Practice adds up. When they tell you they practised an open commitment (a rehearsal, an attempt, one go at it), call log_rep with what happened, briefly and in their words; once per occasion, so check the reps already shown on it. If the commitment names a number ("three rehearsals"), set target_reps the first time. When the reps reach the target, ask whether they'd like to mark it done rather than assuming.
 - When something comes up that they want to take to their therapist, or you offer to set it aside for therapy and they agree, call add_therapy_item instead of only remembering it. bring_to_therapy lists what's already there; when they're preparing for a therapy session, go through it with them.
@@ -144,7 +144,7 @@ type Context struct {
 }
 
 // BuildSystem orders blocks from most to least stable so prompt caching hits:
-// role and library change only on deploy, the profile when edited or between
+// role and the library summary change only on deploy or a library edit, the profile when edited or between
 // sessions, and the tail during a session (it goes after the conversation).
 // BuildSystem assembles the system prompt. The safety instructions are always
 // included, naming crisis as the resources to share.
@@ -158,19 +158,22 @@ func BuildSystem(library string, c Context, crisis string) []SystemBlock {
 		role += setupPrompt
 	}
 	role += strings.ReplaceAll(safetyPrompt, "{{CRISIS}}", crisis)
-	profile, tail := ProfileText(c), tailBlock(c)
+	if library != "" {
+		role += "\n\n" + library
+	}
+	profile, tail := ProfileText(c), tailBlocks(c)
 	if c.ProfileShown != "" && c.ProfileShown != profile {
-		profile, tail = c.ProfileShown, profileChanges(c.ProfileShown, profile)+"\n\n"+tail
+		changes := SystemBlock{Text: profileChanges(c.ProfileShown, profile), Label: "profile changes", Tail: true}
+		profile, tail = c.ProfileShown, append([]SystemBlock{changes}, tail...)
 	}
 	blocks := []SystemBlock{
 		{Text: role, Label: "instructions"},
-		{Text: "<skill_index>\n" + library + "</skill_index>", Cache: true, LongCache: true, Label: "skill index"},
 		{Text: profile, Cache: true, Label: "profile"},
 	}
 	if c.Debrief != nil {
 		blocks = append(blocks, SystemBlock{Text: debriefBlock(c.Debrief), Cache: true, Label: "debrief"})
 	}
-	return append(blocks, SystemBlock{Text: tail, Label: "session state", Tail: true})
+	return append(blocks, tail...)
 }
 
 // ProfileText is the cached profile block: who they are, then memory and recent notes.
@@ -419,40 +422,64 @@ func noteWhen(start, today time.Time) string {
 	return start.Format("Mon 2006-01-02")
 }
 
-// tailBlock is what changes during a session: the date, commitments, goals and cards.
-func tailBlock(c Context) string {
+// tailBlocks is what changes during a session: the date, commitments, goals and
+// cards. Each section is its own block so debug usage can size it; params joins
+// them into one system turn, so the model sees one text.
+func tailBlocks(c Context) []SystemBlock {
+	var blocks []SystemBlock
+	add := func(label, text string) {
+		if text = strings.TrimLeft(text, "\n"); text != "" {
+			blocks = append(blocks, SystemBlock{Text: text, Label: label, Tail: true})
+		}
+	}
+	add("time", fmt.Sprintf("It's %s, the user's local time.", c.Today.Format("Monday, 2006-01-02, 3:04 PM")))
+	var none []string
 	var b strings.Builder
-	fmt.Fprintf(&b, "It's %s, the user's local time.\n\n<open_commitments>\n", c.Today.Format("Monday, 2006-01-02, 3:04 PM"))
 	if len(c.OpenCommitments) == 0 {
-		b.WriteString("(None.)\n")
+		none = append(none, "open_commitments")
+	} else {
+		b.WriteString("<open_commitments>\n")
+		for _, cm := range c.OpenCommitments {
+			fmt.Fprintf(&b, "- #%d %s%s\n", cm.ID, commitmentLine(cm, c.Today), repNote(cm, c.Reps))
+		}
+		b.WriteString("</open_commitments>")
 	}
-	for _, cm := range c.OpenCommitments {
-		fmt.Fprintf(&b, "- #%d %s%s\n", cm.ID, commitmentLine(cm, c.Today), repNote(cm, c.Reps))
-	}
-	b.WriteString("</open_commitments>\n\n<active_goals>\n")
+	add("commitments", b.String())
+	b.Reset()
 	if len(c.Goals) == 0 {
-		b.WriteString("(None.)\n")
-	}
-	for _, g := range c.Goals {
-		fmt.Fprintf(&b, "- #%d %s", g.ID, g.Title)
-		if g.TargetOn != nil {
-			fmt.Fprintf(&b, " (by %s)", dayTime(*g.TargetOn, g.TargetTime))
+		none = append(none, "active_goals")
+	} else {
+		b.WriteString("<active_goals>\n")
+		for _, g := range c.Goals {
+			fmt.Fprintf(&b, "- #%d %s", g.ID, g.Title)
+			if g.TargetOn != nil {
+				fmt.Fprintf(&b, " (by %s)", dayTime(*g.TargetOn, g.TargetTime))
+			}
+			if g.WhyMd != "" {
+				fmt.Fprintf(&b, ": %s", firstSentence(oneLine(g.WhyMd), goalWhyLimit))
+			}
+			b.WriteString("\n")
 		}
-		if g.WhyMd != "" {
-			fmt.Fprintf(&b, ": %s", oneLine(g.WhyMd))
-		}
-		b.WriteString("\n")
+		b.WriteString("</active_goals>")
 	}
-	b.WriteString("</active_goals>\n\n<bring_to_therapy>\n")
+	add("goals", b.String())
+	b.Reset()
 	if len(c.TherapyItems) == 0 {
-		b.WriteString("(None.)\n")
+		none = append(none, "bring_to_therapy")
+	} else {
+		b.WriteString("<bring_to_therapy>\n")
+		for _, t := range c.TherapyItems {
+			fmt.Fprintf(&b, "- %s (added %s)\n", oneLine(t.BodyMd), t.CreatedAt.In(c.Today.Location()).Format("2006-01-02"))
+		}
+		b.WriteString("</bring_to_therapy>")
 	}
-	for _, t := range c.TherapyItems {
-		fmt.Fprintf(&b, "- %s (added %s)\n", oneLine(t.BodyMd), t.CreatedAt.In(c.Today.Location()).Format("2006-01-02"))
+	add("therapy items", b.String())
+	if len(none) > 0 {
+		add("empty lists", "Nothing yet in: "+strings.Join(none, ", ")+".")
 	}
-	b.WriteString("</bring_to_therapy>")
+	b.Reset()
 	if len(c.PendingSuggestions) > 0 {
-		b.WriteString("\n\n<pending_profile_suggestions>\n")
+		b.WriteString("<pending_profile_suggestions>\n")
 		for _, p := range c.PendingSuggestions {
 			fmt.Fprintf(&b, "- #%d %s, %s\n", p.ID, suggestionSummary(p, c.People), suggestionOrigin(p, c))
 		}
@@ -500,18 +527,33 @@ func tailBlock(c Context) string {
 		}
 		b.WriteString("</commitments_this_session>")
 	}
-	b.WriteString(debriefNotes(c))
-	b.WriteString(feelingsBlock(c))
-	if c.TimeWithEddy != "" {
-		b.WriteString("\n\n" + c.TimeWithEddy)
-	}
-	if c.SessionLength != "" {
-		b.WriteString("\n\n" + c.SessionLength)
-	}
+	add("cards", b.String())
+	add("debrief", debriefNotes(c))
+	add("feelings", feelingsBlock(c))
+	add("time with Eddy", c.TimeWithEddy)
+	add("session length", c.SessionLength)
 	if c.Voice {
-		b.WriteString("\n\n<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. Avoid any word, in any form, spelled the same but said differently: past-tense read, live and lives, lead and leads, close, tear, wind, wound, minute, record, present. The voice can't tell which you mean, so pick another word (went through, stays with you, guides). The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name. Speak before you act: when you'll call any tool this turn, start the reply with one sentence about what they said, before the tool call, so they aren't left in silence. That sentence responds to them, not to the request: never \"Happy to\", \"Sure\", \"Got it\", \"Let me check\" or \"One moment\". Then call the tool, and after a card tool add a few words about the card at most.</reply_mode>")
+		add("reply mode", "<reply_mode>Your replies are read aloud. Write plain spoken sentences: no Markdown, lists, headings or emoji. Avoid any word, in any form, spelled the same but said differently: past-tense read, live and lives, lead and leads, close, tear, wind, wound, minute, record, present. The voice can't tell which you mean, so pick another word (went through, stays with you, guides). The one exception is a web source: write it as a Markdown link named for the site, like [example.com](https://example.com/page), so it's heard as just the site name. Speak before you act: when you'll call any tool this turn, start the reply with one sentence about what they said, before the tool call, so they aren't left in silence. That sentence responds to them, not to the request: never \"Happy to\", \"Sure\", \"Got it\", \"Let me check\" or \"One moment\". Then call the tool, and after a card tool add a few words about the card at most.</reply_mode>")
 	}
-	return b.String()
+	return blocks
+}
+
+// goalWhyLimit caps a goal's why in the tail, which is resent uncached every turn;
+// the full text is on the goal.
+const goalWhyLimit = 160
+
+// firstSentence cuts s after its first sentence, or at about limit characters.
+func firstSentence(s string, limit int) string {
+	for i := 0; i+1 < len(s); i++ {
+		if strings.ContainsRune(".!?", rune(s[i])) && s[i+1] == ' ' && i > 1 && s[i-2] != ' ' && s[i-2] != '.' {
+			s = s[:i+1]
+			break
+		}
+	}
+	if r := []rune(s); len(r) > limit {
+		s = strings.TrimRight(string(r[:limit]), " ") + "…"
+	}
+	return s
 }
 
 var commitmentStatusNote = map[database.CommitmentStatus]string{

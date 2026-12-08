@@ -39,7 +39,7 @@ func textReply(s string) Reply {
 	return Reply{Text: s, Blocks: json.RawMessage(fmt.Sprintf(`[{"type":"text","text":%q}]`, s)), StopReason: "end_turn"}
 }
 
-func lastBlock(r Request) string { return r.System[len(r.System)-1].Text }
+func lastBlock(r Request) string { return tailText(r.System) }
 
 // A new transcript is offered in the next greeting; saying yes opens its full text in
 // the session; each document is offered once.
@@ -168,7 +168,7 @@ func TestDebriefTooLong(t *testing.T) {
 	if !strings.Contains(string(msgs[2].Blocks), "too long to read in full") {
 		t.Errorf("tool result = %s", msgs[2].Blocks)
 	}
-	if !strings.Contains(model.reqs[1].System[3].Text, "The full text isn't here: it's too long") {
-		t.Errorf("debrief block = %s", model.reqs[1].System[3].Text)
+	if !strings.Contains(model.reqs[1].System[2].Text, "The full text isn't here: it's too long") {
+		t.Errorf("debrief block = %s", model.reqs[1].System[2].Text)
 	}
 }

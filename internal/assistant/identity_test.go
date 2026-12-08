@@ -35,7 +35,7 @@ func TestBuildSystemIdentityAndPeople(t *testing.T) {
 
 	c.Profile.AssistantName = "River"
 	c.Profile.Pronouns = ""
-	text = BuildSystem("", c, "")[0].Text + BuildSystem("", c, "")[2].Text
+	text = BuildSystem("", c, "")[0].Text + BuildSystem("", c, "")[1].Text
 	if !strings.Contains(text, "You are River,") || strings.Contains(text, "calm swirl") || !strings.Contains(text, "use their name or they") {
 		t.Error("renamed assistant or blank pronouns not reflected")
 	}
@@ -159,7 +159,7 @@ func TestResolvedCardsThisSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	last := req.System[len(req.System)-1].Text
+	last := tailText(req.System)
 	if !strings.Contains(last, "<cards_resolved_this_session>") || !strings.Contains(last, "person, new: name Marisol; relationship aunt, accepted") {
 		t.Errorf("last block lacks the accepted card:\n%s", last)
 	}

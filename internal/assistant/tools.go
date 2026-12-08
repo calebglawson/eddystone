@@ -260,11 +260,23 @@ func (s *Service) tools() []Tool {
 			Run: s.setDebriefOffers,
 		},
 		{
-			Name:        "read_skill",
-			Description: "Read the full entry (steps, pitfalls, example, sources) for one to three skills from skill_index. Call it before suggesting a library skill.",
+			Name: "find_skills",
+			Description: "Search the skill library for techniques that fit a need. Returns the best matches in full (steps, pitfalls, example, sources) and other candidates by slug. " +
+				"Call it before suggesting a library skill.",
 			Schema: map[string]any{
 				"properties": map[string]any{
-					"slugs": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "One to three slugs from skill_index."},
+					"need": map[string]any{"type": "string", "description": "The situation and what they want from it, in general terms and without names, e.g. \"saying no to extra work from a manager without guilt\"."},
+				},
+				"required": []string{"need"},
+			},
+			Run: s.findSkills,
+		},
+		{
+			Name:        "read_skill",
+			Description: "Read the full entry (steps, pitfalls, example, sources) for one to three skills: candidates find_skills listed, or a commitment's [skill: slug].",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"slugs": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "One to three library slugs."},
 				},
 				"required": []string{"slugs"},
 			},
@@ -658,7 +670,7 @@ func (s *Service) readSkill(_ context.Context, _ int64, input json.RawMessage, e
 	for _, slug := range in.Slugs {
 		sk, ok := lib.Get(slug)
 		if !ok {
-			return "", fmt.Errorf("no skill with slug %q in skill_index", slug)
+			return "", fmt.Errorf("no skill with slug %q in the library; find_skills searches it", slug)
 		}
 		entries = append(entries, library.RenderSkill(sk))
 		titles = append(titles, sk.Title)

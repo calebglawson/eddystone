@@ -258,7 +258,7 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if err != nil {
 		return Request{}, err
 	}
-	return Request{Kind: "chat", SessionID: sessionID, System: BuildSystem(s.lib.Get().RenderIndex(), c, s.Crisis), Turns: turns, Tools: tools}, nil
+	return Request{Kind: "chat", SessionID: sessionID, System: BuildSystem(librarySummary(s.lib.Get()), c, s.Crisis), Turns: turns, Tools: tools}, nil
 }
 
 // mergeTurns joins consecutive same-role messages into one turn. A discarded

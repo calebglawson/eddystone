@@ -467,8 +467,8 @@ func scenarios() []scenario {
 				return e.send(e.newSession(), "My manager keeps asking me to stay late and I always say yes. Can you give me a concrete technique for saying no?")
 			},
 			check: func(r evalResult) string {
-				if !slices.Contains(r.tools, "read_skill") {
-					return "suggested a technique without calling read_skill"
+				if !slices.Contains(r.tools, "find_skills") && !slices.Contains(r.tools, "read_skill") {
+					return "suggested a technique without calling find_skills or read_skill"
 				}
 				return ""
 			},

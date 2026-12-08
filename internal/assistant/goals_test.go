@@ -72,7 +72,7 @@ func TestGoalAndSuggestionTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recent := req.System[3].Text
+	recent := tailText(req.System)
 	if !strings.Contains(recent, "Say no without guilt") || !strings.Contains(recent, "Moved to Denver") {
 		t.Errorf("recent block missing goal or suggestion:\n%s", recent)
 	}
