@@ -15,6 +15,8 @@ import (
 type Turn struct {
 	Role   string          `json:"role"`
 	Blocks json.RawMessage `json:"content"`
+	// OutputConfig on a system turn sets effort from there on (per-message effort).
+	OutputConfig map[string]string `json:"output_config,omitempty"`
 }
 
 type SystemBlock struct {

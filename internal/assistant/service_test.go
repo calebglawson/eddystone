@@ -1,11 +1,14 @@
 package assistant
 
 import (
+	"slices"
+
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -188,11 +191,15 @@ func TestBuildSystemOrder(t *testing.T) {
 		labels = append(labels, b.Label)
 	}
 	// One block per section, so debug usage can size each; empty lists collapse into one line.
-	if got := strings.Join(labels, ","); got != "time,commitments,goals,empty lists" {
+	if got := strings.Join(labels, ","); got != "time,goals,empty lists" {
 		t.Errorf("tail labels = %s", got)
 	}
+	// Open commitments sit in the cached block, frozen for the session (see TestCommitmentChangesInTail).
+	if !strings.Contains(blocks[1].Text, "overdue since 2026-11-01") {
+		t.Errorf("cached block lacks the open commitment:\n%s", blocks[1].Text)
+	}
 	tail := tailText(blocks)
-	for _, want := range []string{"overdue since 2026-11-01", "2026-11-26", "Sleep better: I wake at 4 most nights.\n", "Nothing yet in: bring_to_therapy."} {
+	for _, want := range []string{"2026-11-26", "Sleep better: I wake at 4 most nights.\n", "Nothing yet in: bring_to_therapy."} {
 		if !strings.Contains(tail, want) {
 			t.Errorf("tail lacks %q:\n%s", want, tail)
 		}
@@ -325,7 +332,7 @@ func TestClaudeParamsPerKind(t *testing.T) {
 	sys := []SystemBlock{{Text: "lib", Cache: true, LongCache: true}, {Text: "profile", Cache: true}}
 	for kind, want := range map[string][]string{
 		"chat":           {`"effort":"xhigh"`, `"model":"claude-opus-5-5"`},
-		"note":           {`"effort":"high"`},
+		"note":           {`"effort":"xhigh"`}, // chat's, so the replay reads its cache
 		"find_people":    {`"effort":"low"`},
 		"skill_retag":    {`"effort":"low"`, `"model":"claude-haiku-5-5"`},
 		"image_describe": {`"model":"claude-haiku-5-5"`},
@@ -344,6 +351,40 @@ func TestClaudeParamsPerKind(t *testing.T) {
 		if strings.Count(string(body), `"ttl":"1h"`) != 1 {
 			t.Errorf("%s: want exactly one 1h breakpoint", kind)
 		}
+	}
+}
+
+// note and memory lower effort per message, after the prompt and on the tail's
+// system turn, leaving the cached prefix and top-level effort as chat's.
+func TestClaudeTurnEffort(t *testing.T) {
+	c := NewClaude("test", "claude-opus-5-5", map[string]CallSettings{"memory": {Effort: "low"}})
+	turns := []Turn{userText("hi"), assistantText("hello")}
+	sys := []SystemBlock{{Text: "profile", Cache: true}, {Text: "It's Monday.", Tail: true}}
+	for kind, want := range map[string]string{"note": "low", "memory": "low", "chat": ""} {
+		p, err := c.params(Request{Kind: kind, System: sys, Turns: turns}, userText("write it"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := json.Marshal(p)
+		last := lastMessage(t, body)
+		if want == "" {
+			if strings.Contains(last, "output_config") || slices.Contains(p.Betas, anthropic.AnthropicBetaMidConversationOutputConfig2026_07_01) {
+				t.Errorf("chat should not set per-message effort:\n%s", body)
+			}
+			continue
+		}
+		if !strings.Contains(last, `"role":"system"`) || !strings.Contains(last, `"It's Monday."`) || !strings.Contains(last, `"output_config":{"effort":"`+want+`"}`) {
+			t.Errorf("%s: last message should be the tail carrying effort %s: %s", kind, want, last)
+		}
+		if !slices.Contains(p.Betas, anthropic.AnthropicBetaMidConversationOutputConfig2026_07_01) || !strings.Contains(string(body), `"output_config":{"effort":"high"}`) {
+			t.Errorf("%s: want the beta and chat's top-level effort:\n%s", kind, body)
+		}
+	}
+	// Without a tail, an effort-only system turn follows the prompt.
+	p, _ := c.params(Request{Kind: "note", Turns: turns}, userText("write it"))
+	body, _ := json.Marshal(p)
+	if last := lastMessage(t, body); !strings.Contains(last, `"content":[]`) || !strings.Contains(last, `"effort":"low"`) {
+		t.Errorf("want an effort-only system turn last: %s", last)
 	}
 }
 
@@ -375,6 +416,10 @@ func TestSearchHistoryTool(t *testing.T) {
 	}
 	if events[0].Type != "tool" || !strings.Contains(events[0].Text, "sister money") {
 		t.Errorf("first event = %+v", events[0])
+	}
+	// The label is kept on the assistant turn that ran the tool, for the stored view.
+	if got := []string(msgs[1].ToolNotes); len(got) != 1 || got[0] != events[0].Text || len(msgs[3].ToolNotes) != 0 {
+		t.Errorf("tool notes = %q then %q", got, msgs[3].ToolNotes)
 	}
 }
 
@@ -685,6 +730,19 @@ func TestProfileFixedForSession(t *testing.T) {
 	tail := tailText(next.System)
 	if !strings.Contains(tail, "<profile_updates>") || !strings.Contains(tail, "<people> - #") || !strings.Contains(tail, "Tamsin | cousin") {
 		t.Errorf("tail should carry the new person:\n%s", tail)
+	}
+	// So does a commitment added mid-session: open_commitments is frozen with the profile.
+	cm, err := store.AddCommitment(ctx, nil, "Walk after lunch", nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cm.Status = "dropped"; _, _ = store.UpdateCommitment(context.Background(), cm) })
+	third, err := svc.request(ctx, sess.ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if third.System[1].Text != first.System[1].Text || !strings.Contains(tailText(third.System), "<open_commitments> - #") || !strings.Contains(tailText(third.System), "Walk after lunch") {
+		t.Errorf("new commitment should reach the tail only:\n%s", tailText(third.System))
 	}
 	if strings.Contains(tailText(first.System), "profile_updates") {
 		t.Error("an unchanged profile shouldn't add updates")

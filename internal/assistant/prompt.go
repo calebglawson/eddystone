@@ -177,8 +177,24 @@ func BuildSystem(library string, c Context, crisis string) []SystemBlock {
 }
 
 // ProfileText is the cached profile block: who they are, then memory and recent notes.
+// Open commitments sit here rather than in the tail: the block is frozen for the
+// session, so a rep or edit shows as a profile update instead of the whole list
+// being sent uncached every turn.
 func ProfileText(c Context) string {
-	return profileBlock(c) + "\n\n" + sessionNotesBlock(c)
+	return profileBlock(c) + "\n\n" + commitmentsBlock(c) + "\n\n" + sessionNotesBlock(c)
+}
+
+func commitmentsBlock(c Context) string {
+	var b strings.Builder
+	b.WriteString("<open_commitments>\n")
+	if len(c.OpenCommitments) == 0 {
+		b.WriteString("(None.)\n")
+	}
+	for _, cm := range c.OpenCommitments {
+		fmt.Fprintf(&b, "- #%d %s%s\n", cm.ID, commitmentLine(cm, c.Today), repNote(cm, c.Reps))
+	}
+	b.WriteString("</open_commitments>")
+	return b.String()
 }
 
 // profileChanges lists the lines the profile gained and lost since the session
@@ -213,7 +229,7 @@ func profileChanges(shown, current string) string {
 		}
 	}
 	var b strings.Builder
-	b.WriteString("<profile_updates>\nThe profile above changed during this session. These lines replace what it says.\n")
+	b.WriteString("<profile_updates>\nThe profile or open_commitments above changed during this session. These lines replace what they say.\n")
 	if added.Len() > 0 {
 		b.WriteString("Added or now reads:\n" + added.String())
 	}
@@ -422,7 +438,7 @@ func noteWhen(start, today time.Time) string {
 	return start.Format("Mon 2006-01-02")
 }
 
-// tailBlocks is what changes during a session: the date, commitments, goals and
+// tailBlocks is what changes during a session: the date, goals and
 // cards. Each section is its own block so debug usage can size it; params joins
 // them into one system turn, so the model sees one text.
 func tailBlocks(c Context) []SystemBlock {
@@ -435,17 +451,6 @@ func tailBlocks(c Context) []SystemBlock {
 	add("time", fmt.Sprintf("It's %s, the user's local time.", c.Today.Format("Monday, 2006-01-02, 3:04 PM")))
 	var none []string
 	var b strings.Builder
-	if len(c.OpenCommitments) == 0 {
-		none = append(none, "open_commitments")
-	} else {
-		b.WriteString("<open_commitments>\n")
-		for _, cm := range c.OpenCommitments {
-			fmt.Fprintf(&b, "- #%d %s%s\n", cm.ID, commitmentLine(cm, c.Today), repNote(cm, c.Reps))
-		}
-		b.WriteString("</open_commitments>")
-	}
-	add("commitments", b.String())
-	b.Reset()
 	if len(c.Goals) == 0 {
 		none = append(none, "active_goals")
 	} else {

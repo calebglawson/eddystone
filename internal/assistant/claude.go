@@ -34,8 +34,9 @@ type CallSettings struct {
 }
 
 // defaultEffort sets effort per Request.Kind; unlisted kinds run at high.
-// note and memory replay the chat's turns, so they keep chat's effort: a
-// different effort would miss the conversation's cache.
+// note and memory replay the chat's turns, so they keep chat's top-level effort
+// (a different one would miss the conversation's cache) and lower it with a
+// per-message effort instead; see defaultTurnEffort.
 var defaultEffort = map[string]string{
 	"greeting":       "medium",
 	"explain":        "medium",
@@ -50,6 +51,13 @@ var defaultEffort = map[string]string{
 	"image_describe": "low",
 	"web_lookup":     "medium",
 	"web_screen":     "low",
+}
+
+// defaultTurnEffort is the per-message effort for kinds that replay the chat.
+// calls.<kind>.effort overrides it; their top-level effort stays chat's.
+var defaultTurnEffort = map[string]string{
+	"note":   "low",
+	"memory": "medium",
 }
 
 // defaultModel sends simple or bulk kinds to a cheaper model than Claude.model;
@@ -73,7 +81,21 @@ func NewClaude(apiKey, model string, calls map[string]CallSettings) *Claude {
 	return &Claude{client: anthropic.NewClient(opts...), model: model, calls: calls}
 }
 
-// settings resolves the model and effort for a kind of call.
+// turnEffort is the per-message effort for kind, or "" for none.
+func (c *Claude) turnEffort(kind string) string {
+	e, ok := defaultTurnEffort[kind]
+	if !ok {
+		return ""
+	}
+	if o, ok := c.calls[kind]; ok && o.Effort != "" {
+		e = o.Effort
+	}
+	return e
+}
+
+// settings resolves the model and effort for a kind of call. Kinds with a
+// per-message effort (turnEffort) take chat's top-level effort, so they read
+// the chat's cache; calls.<kind>.effort sets their per-message effort instead.
 func (c *Claude) settings(kind string) (model string, effort anthropic.BetaOutputConfigEffort) {
 	model, e := c.model, "high"
 	if m, ok := defaultModel[kind]; ok {
@@ -82,13 +104,16 @@ func (c *Claude) settings(kind string) (model string, effort anthropic.BetaOutpu
 	if d, ok := defaultEffort[kind]; ok {
 		e = d
 	}
-	if o, ok := c.calls[kind]; ok {
-		if o.Model != "" {
-			model = o.Model
-		}
-		if o.Effort != "" {
-			e = o.Effort
-		}
+	o := c.calls[kind]
+	if o.Model != "" {
+		model = o.Model
+	}
+	if o.Effort != "" {
+		e = o.Effort
+	}
+	if _, ok := defaultTurnEffort[kind]; ok {
+		_, effort = c.settings("chat")
+		return model, effort
 	}
 	return model, anthropic.BetaOutputConfigEffort(e)
 }
@@ -137,16 +162,28 @@ func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewPar
 		turns[len(turns)-1] = last
 	}
 	turns = append(turns, extra...)
+	// Directly after the prompt's user turn, a system turn's effort sets this
+	// reply's level without touching the cached prefix. It rides on the tail's
+	// system turn when there is one: two system turns in a row aren't allowed.
+	var turnCfg map[string]string
+	if e := c.turnEffort(req.Kind); e != "" && len(extra) > 0 && turns[len(turns)-1].Role == "user" {
+		turnCfg = map[string]string{"effort": e}
+	}
+	perTurn := turnCfg != nil
 	if len(tail) > 0 {
 		if n := len(turns); n > 0 && turns[n-1].Role == "user" {
 			text, _ := json.Marshal([]map[string]string{{"type": "text", "text": strings.Join(tail, "\n\n")}})
-			turns = append(turns, Turn{Role: "system", Blocks: text})
+			turns = append(turns, Turn{Role: "system", Blocks: text, OutputConfig: turnCfg})
+			turnCfg = nil
 		} else {
 			// A system message must follow a user turn; otherwise keep it in the system prompt.
 			for _, t := range tail {
 				system = append(system, SystemBlock{Text: t})
 			}
 		}
+	}
+	if turnCfg != nil {
+		turns = append(turns, Turn{Role: "system", Blocks: json.RawMessage("[]"), OutputConfig: turnCfg})
 	}
 	// The SDK has no JSON decoder for a single message param, so the stored
 	// wire-format turns are decoded through the request root.
@@ -166,6 +203,9 @@ func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewPar
 		p.Fallbacks = anthropic.BetaFallbacksParamOfDefault()
 	}
 	p.OutputConfig = anthropic.BetaOutputConfigParam{Effort: effort}
+	if perTurn {
+		p.Betas = append(p.Betas, anthropic.AnthropicBetaMidConversationOutputConfig2026_07_01)
+	}
 	// A note replaying a chat sends the chat's tools too: tools come first in the
 	// cached prefix, so without them nothing is read from the chat's cache.
 	if len(req.Tools) > 0 {
