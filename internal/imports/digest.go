@@ -3,6 +3,7 @@ package imports
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -80,11 +81,14 @@ func (p *Processor) turns(ctx context.Context, doc database.Document, content st
 	if err != nil {
 		return nil, err
 	}
-	if doc.SelfLabel == nil {
-		return nil, fmt.Errorf("no speaker chosen as you")
-	}
-	if turns, err = Relabel(turns, *doc.SelfLabel); err != nil {
-		return nil, err
+	// A recording already labels the user "You", and may hold only the other side's speech.
+	if doc.Filename != database.RecordingFilename {
+		if doc.SelfLabel == nil {
+			return nil, fmt.Errorf("no speaker chosen as you")
+		}
+		if turns, err = Relabel(turns, *doc.SelfLabel); err != nil {
+			return nil, err
+		}
 	}
 	if doc.Kind == "transcript" {
 		before := wordCount(turns)
@@ -165,9 +169,26 @@ func (p *Processor) process(ctx context.Context, id int64) error {
 	if doc.Kind == "conversation" {
 		system = conversationDigestSystem
 	}
-	digest, err := p.Model.Structured(ctx, assistant.Request{Kind: "import_digest", System: []assistant.SystemBlock{{Text: system, Label: "instructions"}}}, prompt, digestSchema)
-	if err != nil {
-		return err
+	req := assistant.Request{Kind: "import_digest", System: []assistant.SystemBlock{{Text: system, Label: "instructions"}}}
+	// The model now and then returns the schema with every field empty; ask again rather than store a blank summary.
+	for attempt := 1; attempt <= digestAttempts; attempt++ {
+		digest, err := p.Model.Structured(ctx, req, prompt, digestSchema)
+		if err != nil {
+			return err
+		}
+		if !emptyDigest(digest) {
+			return p.Store.CompleteDocument(ctx, id, chunks, digest)
+		}
+		slog.Warn("empty import digest", "document", id, "attempt", attempt)
 	}
-	return p.Store.CompleteDocument(ctx, id, chunks, digest)
+	return errors.New("the summary came back empty; try Summarize again")
+}
+
+const digestAttempts = 3
+
+func emptyDigest(raw json.RawMessage) bool {
+	var d struct {
+		SummaryMd string `json:"summary_md"`
+	}
+	return json.Unmarshal(raw, &d) != nil || strings.TrimSpace(d.SummaryMd) == ""
 }

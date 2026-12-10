@@ -67,3 +67,26 @@ func TestRecordingFinishAndDigest(t *testing.T) {
 		t.Fatalf("after digest: %+v", d)
 	}
 }
+
+// A recording that caught only the other side still gets summarized.
+func TestRecordingOtherSideOnly(t *testing.T) {
+	ctx := context.Background()
+	_, store := testDB(t)
+	doc, err := store.CreateRecording(ctx, "Therapy session", nil, nil, "Dana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.DeleteDocument(ctx, doc.ID) })
+	if err := store.AddSegment(ctx, doc.ID, database.Segment{Speaker: "them", StartMs: 4000, Text: "What's been on your mind this week?"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.FinishRecording(ctx, doc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&Processor{Store: store, Model: fakeStructurer{}}).Process(ctx, doc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := store.Document(ctx, doc.ID); d.Status != "digested" {
+		t.Fatalf("status = %s, error = %v", d.Status, d.Error)
+	}
+}
