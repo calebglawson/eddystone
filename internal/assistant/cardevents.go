@@ -77,6 +77,8 @@ func (s *Service) describeCardEvent(ctx context.Context, sessionID int64, e Card
 			return fmt.Sprintf("accepted the commitment %q", c.Description), nil
 		case database.CommitmentStatusDropped:
 			return fmt.Sprintf("dropped the commitment %q", c.Description), nil
+		case database.CommitmentStatusSomeday:
+			return fmt.Sprintf("put the commitment %q in Someday: parked, not active for now (it goes there when they accept one at their limit of active commitments)", c.Description), nil
 		case database.CommitmentStatusDone:
 			l := fmt.Sprintf("recorded how the commitment %q went", c.Description)
 			if c.Helpfulness != nil {

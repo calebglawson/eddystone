@@ -413,11 +413,18 @@ func (s *Store) CreateCommitment(ctx context.Context, sessionID int64, skill *st
 	return out, err
 }
 
-// AddCommitment saves one the user added themselves: active from the start and tied to no session.
+// AddCommitment saves one the user added themselves, tied to no session: active, or in
+// Someday when the active ones are at the cap.
 func (s *Store) AddCommitment(ctx context.Context, skill *string, description string, due *Day, dueTime *Clock, goalID *int64) (Commitment, error) {
 	var out Commitment
+	status := CommitmentStatusActive
+	if full, err := s.ActiveFull(ctx); err != nil {
+		return out, err
+	} else if full {
+		status = CommitmentStatusSomeday
+	}
 	err := tbl.Commitment.INSERT(tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn, tbl.Commitment.DueTime, tbl.Commitment.GoalID, tbl.Commitment.Status).
-		MODEL(model.Commitment{SkillSlug: skill, Description: description, DueOn: timePtr(due), DueTime: clockPtr(clockOn(due, dueTime)), GoalID: goalID, Status: "active"}).
+		MODEL(model.Commitment{SkillSlug: skill, Description: description, DueOn: timePtr(due), DueTime: clockPtr(clockOn(due, dueTime)), GoalID: goalID, Status: string(status)}).
 		RETURNING(commitmentCols).QueryContext(ctx, s.db, &out)
 	return out, err
 }
@@ -439,6 +446,19 @@ func (s *Store) Commitments(ctx context.Context, sessionID int64, statuses ...st
 	err := SELECT(commitmentCols).FROM(tbl.Commitment).WHERE(cond).
 		ORDER_BY(tbl.Commitment.DueOn.ASC().NULLS_LAST(), tbl.Commitment.DueTime.ASC().NULLS_LAST(), tbl.Commitment.CreatedAt.DESC()).QueryContext(ctx, s.db, &out)
 	return out, err
+}
+
+// ActiveCommitments is how many commitments are active, and the user's cap on them.
+func (s *Store) ActiveCommitments(ctx context.Context) (count, limit int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM commitment WHERE status = 'active'),
+		max_active_commitments FROM preference WHERE id = 1`).Scan(&count, &limit)
+	return count, limit, err
+}
+
+// ActiveFull reports whether active commitments are at the user's cap.
+func (s *Store) ActiveFull(ctx context.Context) (bool, error) {
+	n, limit, err := s.ActiveCommitments(ctx)
+	return n >= limit, err
 }
 
 // OpenCommitments are active ones from sessions other than exclude.
@@ -501,8 +521,8 @@ func (ch CommitmentChange) Validate() error {
 	if ch.Status == nil && ch.OutcomeMd == nil && ch.Helpfulness == nil && ch.Description == nil && ch.DueOn == nil && ch.GoalID == nil {
 		return errors.New("nothing to change")
 	}
-	if ch.Status != nil && *ch.Status != CommitmentStatusDone && *ch.Status != CommitmentStatusDropped {
-		return errors.New("status must be done or dropped")
+	if ch.Status != nil && *ch.Status != CommitmentStatusDone && *ch.Status != CommitmentStatusDropped && *ch.Status != CommitmentStatusSomeday {
+		return errors.New("status must be done, dropped or someday")
 	}
 	if ch.Helpfulness != nil && (*ch.Helpfulness < 1 || *ch.Helpfulness > 5) {
 		return errors.New("helpfulness must be 1-5")

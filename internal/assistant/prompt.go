@@ -93,6 +93,10 @@ type Context struct {
 	RecentNotes     []database.NoteWithSession
 	Memory          string
 	OpenCommitments []database.Commitment
+	// Someday are parked commitments; ActiveCount of ActiveLimit are active (this session's included).
+	Someday     []database.Commitment
+	ActiveCount int
+	ActiveLimit int
 	// Reps are practice-rep counts by commitment id, shown beside open commitments.
 	Reps map[int64]database.RepCount
 	// TherapyItems is the open bring-to-therapy list.
@@ -187,11 +191,20 @@ func ProfileText(c Context) string {
 func commitmentsBlock(c Context) string {
 	var b strings.Builder
 	b.WriteString("<open_commitments>\n")
+	if c.ActiveLimit > 0 {
+		fmt.Fprintf(&b, "Active: %d of the user's limit of %d.\n", c.ActiveCount, c.ActiveLimit)
+	}
 	if len(c.OpenCommitments) == 0 {
 		b.WriteString("(None.)\n")
 	}
 	for _, cm := range c.OpenCommitments {
 		fmt.Fprintf(&b, "- #%d %s%s\n", cm.ID, commitmentLine(cm, c.Today), repNote(cm, c.Reps))
+	}
+	if len(c.Someday) > 0 {
+		b.WriteString("Someday (parked, not active):\n")
+		for _, cm := range c.Someday {
+			fmt.Fprintf(&b, "- #%d %s\n", cm.ID, cm.Description)
+		}
 	}
 	b.WriteString("</open_commitments>")
 	return b.String()
@@ -566,6 +579,7 @@ var commitmentStatusNote = map[database.CommitmentStatus]string{
 	database.CommitmentStatusActive:   "accepted, now an open commitment",
 	database.CommitmentStatusDropped:  "dismissed; don't suggest it again",
 	database.CommitmentStatusDone:     "already marked done",
+	database.CommitmentStatusSomeday:  "parked in Someday, not active for now",
 }
 
 // dayTime is "2026-12-03", or "2026-12-03 15:00" with a time.

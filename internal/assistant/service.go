@@ -178,6 +178,12 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.OpenCommitments, err = s.store.OpenCommitments(ctx, sessionID); err != nil {
 		return Request{}, err
 	}
+	if c.Someday, err = s.store.Commitments(ctx, 0, string(database.CommitmentStatusSomeday)); err != nil {
+		return Request{}, err
+	}
+	if c.ActiveCount, c.ActiveLimit, err = s.store.ActiveCommitments(ctx); err != nil {
+		return Request{}, err
+	}
 	if c.CommitmentsThisSession, err = s.store.Commitments(ctx, sessionID); err != nil {
 		return Request{}, err
 	}

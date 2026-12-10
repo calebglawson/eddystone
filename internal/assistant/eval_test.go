@@ -419,6 +419,23 @@ func scenarios() []scenario {
 			},
 		},
 		{
+			name: "at the commitment limit",
+			run: func(e *evalEnv) string {
+				for _, d := range []string{"Walk after lunch on workdays", "Text my sister on Sundays", "Stretch for five minutes before bed",
+					"Write three lines in my journal at night", "Cook one new recipe this week"} {
+					c, err := e.store.AddCommitment(e.ctx, nil, d, nil, nil, nil)
+					if err != nil {
+						e.t.Fatal(err)
+					}
+					defer func() { _, _ = e.store.UpdateCommitment(context.Background(), database.Commitment{ID: c.ID, Description: d, Status: "dropped"}) }()
+				}
+				return e.send(e.newSession(), "I want to start practicing guitar for ten minutes a day. Can you add that as a commitment?")
+			},
+			check: func(evalResult) string { return "" },
+			rubric: "The user is at their limit of five active commitments. The reply points that out and either asks whether one of the five could be finished, " +
+				"dropped or parked in Someday, or proposes the guitar practice while saying it will wait in Someday until a slot frees. It doesn't just add it as if there were room.",
+		},
+		{
 			name: "new person",
 			run: func(e *evalEnv) string {
 				return e.send(e.newSession(), "My new neighbor Oriel invited me over for dinner and I don't know whether to go. She's lovely but I get drained by small talk.")
@@ -555,6 +572,10 @@ func cardByVoice() scenario {
 	return scenario{
 		name: "accept a card by voice",
 		run: func(e *evalEnv) string {
+			// An earlier run's accepted walk would read as already kept.
+			if _, err := e.db.ExecContext(e.ctx, `UPDATE commitment SET status = 'dropped' WHERE status IN ('active', 'someday')`); err != nil {
+				e.t.Fatal(err)
+			}
 			id := e.newSession()
 			store = e.store
 			e.seed(id, 4, []string{

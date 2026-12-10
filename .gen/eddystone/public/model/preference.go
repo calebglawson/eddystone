@@ -29,4 +29,5 @@ type Preference struct {
 	MorningReminderAt    string
 	NightReminder        bool
 	NightReminderAt      string
+	MaxActiveCommitments int32
 }

@@ -140,8 +140,9 @@ func keptLinks(offered []int64, kept *[]int64) []int64 {
 
 // commitmentTransitions is the commitment lifecycle; any other status change is rejected.
 var commitmentTransitions = map[database.CommitmentStatus][]database.CommitmentStatus{
-	"proposed": {"proposed", "active", "dropped"},
-	"active":   {"active", "done", "dropped"},
+	"proposed": {"proposed", "active", "someday", "dropped"},
+	"active":   {"active", "done", "dropped", "someday"},
+	"someday":  {"someday", "active", "dropped"},
 	"done":     {"done"},
 	"dropped":  {"dropped", "active"},
 }
@@ -180,6 +181,20 @@ func PatchCommitment(ctx context.Context, s *database.Store, id int64, in Commit
 	if in.Status != nil {
 		if !slices.Contains(commitmentTransitions[cur.Status], *in.Status) {
 			return database.Commitment{}, invalid("cannot change status from %s to %s", cur.Status, *in.Status)
+		}
+		if *in.Status == database.CommitmentStatusActive && cur.Status != database.CommitmentStatusActive {
+			full, err := s.ActiveFull(ctx)
+			if err != nil {
+				return database.Commitment{}, err
+			}
+			switch {
+			case full && cur.Status == database.CommitmentStatusSomeday:
+				return database.Commitment{}, invalid("you're at your limit of active commitments; finish, drop or park one first")
+			case full:
+				// Accepting or reviving past the cap parks it in Someday; the response shows where it went.
+				in.Status = new(database.CommitmentStatus)
+				*in.Status = database.CommitmentStatusSomeday
+			}
 		}
 		cur.Status = *in.Status
 	}

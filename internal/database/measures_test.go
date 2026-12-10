@@ -23,6 +23,10 @@ func testStore(t *testing.T) (*sql.DB, *Store) {
 	if err := Migrate(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}
+	// Commitments earlier tests left active would fill the cap on active ones and park new ones in Someday.
+	if _, err := db.ExecContext(context.Background(), `UPDATE commitment SET status = 'dropped' WHERE status IN ('active', 'someday')`); err != nil {
+		t.Fatal(err)
+	}
 	return db, NewStore(db)
 }
 
