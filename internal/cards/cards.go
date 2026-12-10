@@ -189,7 +189,7 @@ func PatchCommitment(ctx context.Context, s *database.Store, id int64, in Commit
 			}
 			switch {
 			case full && cur.Status == database.CommitmentStatusSomeday:
-				return database.Commitment{}, invalid("you're at your limit of active commitments; finish, drop or park one first")
+				return database.Commitment{}, invalid("You're at your limit of active commitments. Finish, drop or park one first.")
 			case full:
 				// Accepting or reviving past the cap parks it in Someday; the response shows where it went.
 				in.Status = new(database.CommitmentStatus)
