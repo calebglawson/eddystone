@@ -84,6 +84,9 @@ type Message struct {
 	// ToolNotes are the labels of the tools this assistant turn ran, in order.
 	ToolNotes pq.StringArray `alias:"message.tool_notes" json:"tool_notes"`
 	CreatedAt time.Time      `alias:"message.created_at" json:"created_at"`
+	// Cue marks a turn the user didn't type, such as deciding on cards: it has no
+	// text, but the reply after it answers it. Set by the session detail, not stored.
+	Cue bool `json:"cue,omitempty"`
 }
 
 type Note struct {

@@ -33,10 +33,12 @@ func TestSayAsKeys(t *testing.T) {
 // Glossary terms match case exactly, as whole words: an acronym doesn't rewrite a
 // word spelled the same in lowercase.
 func TestReplaceTerms(t *testing.T) {
-	terms := map[string]string{"QA": "Q A", "K8s": "kates"}
+	terms := map[string]string{"QA": "Q A", "K8s": "kates", "PR": "pull request"}
 	for in, want := range map[string]string{
-		"QA signed off on K8s.":    "Q A signed off on kates.",
-		"Qa and qa stay; QAs too.": "Qa and qa stay; QAs too.",
+		"QA signed off on K8s.":     "Q A signed off on kates.",
+		"Qa and qa stay; QAS too.":  "Qa and qa stay; QAS too.",
+		"Two PRs, one PR's review.": "Two pull requests, one pull request's review.",
+		"QAs and K8ss; PRst stays.": "Q As and katess; PRst stays.",
 	} {
 		if got := ReplaceTerms(in, terms); got != want {
 			t.Errorf("ReplaceTerms(%q) = %q, want %q", in, got, want)

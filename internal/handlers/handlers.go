@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -649,6 +650,10 @@ func (h *Handler) getSession(c *gin.Context) {
 	for _, m := range msgs {
 		// A turn that only ran tools still shows, as its tool lines.
 		if m.Text != "" || len(m.ToolNotes) > 0 {
+			visible = append(visible, m)
+		} else if m.Role == "user" && !bytes.Contains(m.Blocks, []byte(`"tool_result"`)) {
+			// A card decision: no bubble, but it ends the exchange so its replies follow the decided cards.
+			m.Cue = true
 			visible = append(visible, m)
 		}
 		if m.Role != "user" {

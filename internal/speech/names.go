@@ -16,7 +16,7 @@ func ReplaceWords(text string, words map[string]string) string {
 }
 
 // ReplaceTerms is ReplaceWords matching case exactly, for glossary terms: "QA" is
-// respelled, "Qa" is not.
+// respelled, "Qa" is not. A term's plural ("QAs") is respelled with an "s".
 func ReplaceTerms(text string, terms map[string]string) string {
 	return replaceWords(text, terms, false)
 }
@@ -49,12 +49,17 @@ func replaceWords(text string, words map[string]string, fold bool) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range re.FindAllStringIndex(text, -1) {
-		if !boundary(text, m[0], true) || !boundary(text, m[1], false) {
+		end, plural := m[1], ""
+		// A glossary term also matches its plural: "MRs" says the "MR" respelling plus "s".
+		if !fold && end < len(text) && text[end] == 's' && boundary(text, end+1, false) {
+			end, plural = end+1, "s"
+		}
+		if m[0] < last || !boundary(text, m[0], true) || !boundary(text, end, false) {
 			continue
 		}
 		b.WriteString(text[last:m[0]])
-		b.WriteString(spoken[norm(text[m[0]:m[1]])])
-		last = m[1]
+		b.WriteString(spoken[norm(text[m[0]:m[1]])] + plural)
+		last = end
 	}
 	b.WriteString(text[last:])
 	return b.String()
