@@ -165,7 +165,8 @@ type queryer interface {
 
 // PersonFields are a person suggestion's proposed changes. For a new person they are
 // the whole profile. For an existing one, non-empty strings replace, lists are added
-// to, and Notes is appended as a paragraph.
+// to, and Notes is appended as a paragraph, or replaces the notes when NotesMode is
+// "replace".
 type PersonFields struct {
 	Name           string   `json:"name"`
 	Aliases        []string `json:"aliases"`
@@ -175,6 +176,8 @@ type PersonFields struct {
 	Pronouns       string   `json:"pronouns"`
 	GenderIdentity string   `json:"gender_identity"`
 	Notes          string   `json:"notes"`
+	// NotesMode is "replace" when Notes is the whole rewritten notes; anything else adds.
+	NotesMode string `json:"notes_mode,omitempty"`
 }
 
 // Merge applies f to p as described on PersonFields.
@@ -195,7 +198,9 @@ func (f PersonFields) Merge(p Person) Person {
 	set(&p.GenderIdentity, f.GenderIdentity)
 	p.Aliases = cleanList(p.Aliases, f.Aliases)
 	p.HeardAs = cleanList(p.HeardAs, f.HeardAs)
-	if n := strings.TrimSpace(f.Notes); n != "" {
+	if f.NotesMode == "replace" {
+		p.NotesMd = strings.TrimSpace(f.Notes)
+	} else if n := strings.TrimSpace(f.Notes); n != "" {
 		if prev := strings.TrimSpace(p.NotesMd); prev != "" {
 			n = prev + "\n\n" + n
 		}

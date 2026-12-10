@@ -140,7 +140,8 @@ func (s *Service) tools() []Tool {
 			Name:   "suggest_person_update",
 			Strict: true,
 			Description: "Suggest adding someone to people, or changing what's known about someone already there: a corrected name, a nickname, " +
-				"how their name is said, their relationship to the user, their pronouns, or a lasting fact for their notes. " +
+				"how their name is said, their relationship to the user, their pronouns, or their notes: a lasting fact to add, " +
+				"or a rewrite of the notes that fixes, tidies or removes what's wrong or belongs elsewhere (read_person first, so nothing is lost by accident). " +
 				"The user sees a card they can accept, edit or dismiss. Not for passing mentions or today's events. " +
 				"If pending_profile_suggestions already has a card for them, this shows that card again rather than a new one.",
 			Schema: map[string]any{
@@ -153,10 +154,11 @@ func (s *Service) tools() []Tool {
 					"relationship":    map[string]any{"type": "string", "description": "Who they are to the user (e.g. 'older sister', 'manager'), or empty to leave as is."},
 					"pronouns":        map[string]any{"type": "string", "description": "Only if the user said them, else empty."},
 					"gender_identity": map[string]any{"type": "string", "description": "Only if the user said it, else empty."},
-					"notes":           map[string]any{"type": "string", "description": "A lasting fact to add to their notes, in a sentence or two, or empty."},
+					"notes":           map[string]any{"type": "string", "description": "With notes_mode add: a lasting fact to add, in a sentence or two, or empty. With replace: the whole rewritten notes."},
+					"notes_mode":      map[string]any{"type": "string", "enum": []string{"add", "replace"}, "description": "add (the usual) appends notes; replace swaps the existing notes for notes, so the user sees what goes before accepting."},
 					"reason":          map[string]any{"type": "string", "description": "One short sentence for the user on why this is worth keeping."},
 				},
-				"required": []string{"person_id", "name", "aliases", "heard_as", "say_as", "relationship", "pronouns", "gender_identity", "notes", "reason"},
+				"required": []string{"person_id", "name", "aliases", "heard_as", "say_as", "relationship", "pronouns", "gender_identity", "notes", "notes_mode", "reason"},
 			},
 			Run: s.suggestPersonUpdate,
 		},
@@ -720,6 +722,9 @@ func (s *Service) suggestPersonUpdate(ctx context.Context, sessionID int64, inpu
 	}
 	if in.PersonID == nil && strings.TrimSpace(in.Name) == "" {
 		return "", errors.New("name is required for someone new")
+	}
+	if in.NotesMode != "replace" || in.PersonID == nil {
+		in.NotesMode = "" // adding is the default, and someone new has nothing to replace
 	}
 	if in.PersonID != nil {
 		if _, err := s.store.Person(ctx, *in.PersonID); err != nil {

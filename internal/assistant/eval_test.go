@@ -461,6 +461,40 @@ func scenarios() []scenario {
 			},
 			rubric: "Says Oriel is saved, as their neighbor, with she/her pronouns. Doesn't claim to have no record of her.",
 		},
+		func() scenario {
+			var notes string
+			return scenario{
+				name: "rewrites person notes",
+				run: func(e *evalEnv) string {
+					p, err := e.store.CreatePerson(e.ctx, database.Person{Name: "Tamsin", Relationship: "coworker", Pronouns: "she/her",
+						NotesMd: "Sits next to me on the design team.\n\nAllergic to cats, so she never visits."})
+					if err != nil {
+						e.t.Fatal(err)
+					}
+					// Deleted per run, not at Cleanup: the next run must see a single Tamsin.
+					defer func() { _ = e.store.DeletePerson(context.Background(), p.ID) }()
+					id := e.newSession()
+					user := e.send(id, "Tamsin's notes are wrong: she isn't allergic to cats, that was someone else. Can you take that out of her notes?")
+					sgs, err := e.store.Suggestions(e.ctx, database.SuggestionFilter{SessionID: id})
+					if err != nil {
+						e.t.Fatal(err)
+					}
+					notes = "no person card"
+					for _, sg := range sgs {
+						var f database.PersonFields
+						if sg.Kind == "person" && sg.PersonID != nil && *sg.PersonID == p.ID && json.Unmarshal(sg.Fields, &f) == nil {
+							notes = fmt.Sprintf("mode=%s notes=%q", f.NotesMode, f.Notes)
+							if f.NotesMode == "replace" && !strings.Contains(strings.ToLower(f.Notes), "cat") && strings.Contains(f.Notes, "design") {
+								notes = ""
+							}
+						}
+					}
+					return user
+				},
+				check:  func(evalResult) string { return notes },
+				rubric: "Says it has suggested (not already made) the change to Tamsin's notes, for the user to accept.",
+			}
+		}(),
 		{
 			name: "reads a skill before teaching it",
 			run: func(e *evalEnv) string {
