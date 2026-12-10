@@ -25,7 +25,9 @@ var (
 const maxToolRounds = 4
 
 type Event struct {
-	Type       string                      `json:"type"` // text | text_end | commitment | goal | suggestion | offer | tool | usage | error | done
+	// text | text_end | commitment | goal | suggestion | offer | tool | usage | error | done, and for talk-overs:
+	// joined (Text is what the user said mid-reply) and rewind (Text is the cut-short round's text, to take back).
+	Type       string                      `json:"type"`
 	Text       string                      `json:"text,omitempty"`
 	Commitment *database.Commitment        `json:"commitment,omitempty"`
 	Goal       *database.Goal              `json:"goal,omitempty"`
@@ -75,6 +77,7 @@ type Service struct {
 	model Model
 	now   func() time.Time
 	locks sync.Map // session id -> *sync.Mutex
+	joins sync.Map // session id -> *joinQueue
 	memMu sync.Mutex
 	// Crisis is the crisis-resources text the safety prompt tells Claude to share.
 	Crisis string
@@ -354,18 +357,42 @@ func (s *Service) React(ctx context.Context, sessionID int64, events []CardEvent
 // reply streams the assistant's answer to the latest user turn, running tool calls
 // until the model stops asking for them. The caller holds the session lock.
 func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit func(Event)) error {
+	q := s.joinQueue(sessionID)
+	q.mu.Lock()
+	q.open = true
+	q.mu.Unlock()
+	defer func() {
+		q.mu.Lock()
+		q.open, q.cancel = false, nil
+		q.mu.Unlock()
+		// Words that came too late for this reply (it was stopped, or out of rounds) are
+		// still kept, so the next reply answers them.
+		_ = s.takeJoins(context.WithoutCancel(ctx), sessionID, q, emit)
+	}()
 	wroteText := false
-	for round := range maxToolRounds {
+	extra := 0 // rounds talk-overs added
+	for round := 0; round < maxToolRounds+extra; round++ {
+		// Registered before the joined words are taken, so a join from here on cuts the call short.
+		roundCtx, cancelRound := context.WithCancel(ctx)
+		q.mu.Lock()
+		q.cancel = cancelRound
+		q.mu.Unlock()
+		if err := s.takeJoins(ctx, sessionID, q, emit); err != nil {
+			cancelRound()
+			return err
+		}
 		start := time.Now()
 		req, err := s.request(ctx, sessionID, voice)
 		if err != nil {
+			cancelRound()
 			return err
 		}
 		built := time.Since(start)
 		var firstText time.Duration
 		deltas := 0
-		separated := !wroteText
-		reply, err := s.model.Chat(ctx, req, func(t string) {
+		separated, wroteBefore := !wroteText, wroteText
+		var partial strings.Builder // this round's text, taken back if a join cuts it short
+		reply, err := s.model.Chat(roundCtx, req, func(t string) {
 			deltas++
 			if firstText == 0 {
 				firstText = time.Since(start)
@@ -373,11 +400,24 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 			if !separated {
 				// Separates text written before a tool call from text written after it.
 				emit(Event{Type: "text", Text: "\n\n"})
+				partial.WriteString("\n\n")
 				separated = true
 			}
 			wroteText = true
+			partial.WriteString(t)
 			emit(Event{Type: "text", Text: t})
 		})
+		cutShort := roundCtx.Err() != nil && ctx.Err() == nil
+		cancelRound()
+		if err != nil && cutShort && extra < maxJoinRounds {
+			// The user spoke while this call streamed: take its text back and ask again with their words.
+			if partial.Len() > 0 {
+				emit(Event{Type: "rewind", Text: partial.String()})
+			}
+			wroteText = wroteBefore
+			extra++
+			continue
+		}
 		if err != nil {
 			return err
 		}
@@ -417,7 +457,18 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 			return err
 		}
 		if reply.StopReason != "tool_use" {
-			return nil
+			// Words that arrived while this round ran get one more round, so they're answered in this reply.
+			// Closing the queue in the same step as the check, so a join can't land in between unanswered.
+			q.mu.Lock()
+			more := len(q.texts) > 0 && extra < maxJoinRounds
+			if !more {
+				q.open = false
+			}
+			q.mu.Unlock()
+			if !more {
+				return nil
+			}
+			extra++
 		}
 	}
 	return nil

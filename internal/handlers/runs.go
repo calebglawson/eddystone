@@ -18,6 +18,8 @@ const (
 	runTimeout = 10 * time.Minute
 	// runReplayFor is how long a finished run can still be replayed.
 	runReplayFor = 2 * time.Minute
+	// runWait is how long a new run waits for the session's last one to wind down.
+	runWait = 3 * time.Second
 )
 
 type run struct {
@@ -91,6 +93,23 @@ func (rs *runs) start(id int64, fn func(context.Context, func(assistant.Event)))
 		fn(ctx, r.emit)
 	}()
 	return r
+}
+
+// busy reports whether the session's run is still going after waiting up to wait for it
+// to finish (a reply that just ended still has its last events to send).
+func (rs *runs) busy(id int64, wait time.Duration) bool {
+	rs.mu.Lock()
+	r := rs.m[id]
+	rs.mu.Unlock()
+	if r == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+	r.follow(ctx, func(assistant.Event) {})
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.done
 }
 
 // current is the session's run if it is still going or finished moments ago.

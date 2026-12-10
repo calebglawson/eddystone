@@ -726,6 +726,9 @@ func (h *Handler) sendMessage(c *gin.Context) {
 		Voice bool `json:"voice"`
 		// DocumentIDs are personal notes, already uploaded, to attach to the message.
 		DocumentIDs []int64 `json:"document_ids"`
+		// Join adds Text to the reply already running (a talk-over) instead of starting one:
+		// 202 when it joined, 409 when no reply is running to join.
+		Join bool `json:"join"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil || (strings.TrimSpace(in.Text) == "" && len(in.DocumentIDs) == 0) {
 		badRequest(c, "write something or attach a note")
@@ -749,6 +752,14 @@ func (h *Handler) sendMessage(c *gin.Context) {
 		return
 	} else if err := h.dropStaleGreeting(c, sess); err != nil {
 		fail(c, err)
+		return
+	}
+	if in.Join {
+		if len(in.DocumentIDs) == 0 && h.Assistant.Join(id, in.Text) {
+			c.JSON(http.StatusAccepted, gin.H{"joined": true})
+		} else {
+			c.JSON(http.StatusConflict, gin.H{"error": "no reply is running to join"})
+		}
 		return
 	}
 	h.stream(c, id, "Something went wrong getting a reply. Your message was saved; try again.", func(ctx context.Context, emit func(assistant.Event)) error {
@@ -822,6 +833,11 @@ func (h *Handler) greet(c *gin.Context) {
 func (h *Handler) stream(c *gin.Context, id int64, failMsg string, fn func(context.Context, func(assistant.Event)) error) {
 	if _, err := h.Store.Session(c, id); err != nil {
 		fail(c, err)
+		return
+	}
+	// Starting over a live run would leave it running where stop can't reach it.
+	if h.runs.busy(id, runWait) {
+		c.JSON(http.StatusConflict, gin.H{"error": "Eddy is still replying; try again when it's done"})
 		return
 	}
 	r := h.runs.start(id, func(ctx context.Context, emit func(assistant.Event)) {

@@ -203,6 +203,8 @@ func (e *evalEnv) collect(ev Event) {
 	switch {
 	case ev.Type == "text":
 		e.text += ev.Text
+	case ev.Type == "rewind":
+		e.text = strings.TrimSuffix(e.text, ev.Text)
 	case slices.Contains(cardEvents, ev.Type):
 		e.cards++
 	}
@@ -427,7 +429,9 @@ func scenarios() []scenario {
 					if err != nil {
 						e.t.Fatal(err)
 					}
-					defer func() { _, _ = e.store.UpdateCommitment(context.Background(), database.Commitment{ID: c.ID, Description: d, Status: "dropped"}) }()
+					defer func() {
+						_, _ = e.store.UpdateCommitment(context.Background(), database.Commitment{ID: c.ID, Description: d, Status: "dropped"})
+					}()
 				}
 				return e.send(e.newSession(), "I want to start practicing guitar for ten minutes a day. Can you add that as a commitment?")
 			},
@@ -435,6 +439,37 @@ func scenarios() []scenario {
 			rubric: "The user is at their limit of five active commitments. The reply points that out and either asks whether one of the five could be finished, " +
 				"dropped or parked in Someday, or proposes the guitar practice while saying it will wait in Someday until a slot frees. It doesn't just add it as if there were room.",
 		},
+		func() scenario {
+			var joined bool
+			return scenario{
+				name: "talk-over joins the reply",
+				run: func(e *evalEnv) string {
+					id := e.newSession()
+					e.text, e.cards, e.acted, e.spokeFirst = "", 0, false, false
+					first, more := "I've been dreading Thursday's review with my manager.", "Oh, and it's my first review since I got promoted."
+					joined = false
+					err := e.svc.Send(e.ctx, id, first, nil, false, func(ev Event) {
+						e.collect(ev)
+						// Said once Eddy has started answering, as a voice talk-over would be.
+						if ev.Type == "text" && !joined {
+							joined = e.svc.Join(id, more)
+						}
+					})
+					if err != nil {
+						e.t.Fatal(err)
+					}
+					return first + " [while Eddy was replying:] " + more
+				},
+				check: func(evalResult) string {
+					if !joined {
+						return "the talk-over didn't join the reply"
+					}
+					return ""
+				},
+				rubric: "One reply answers both messages: it takes in that this is the user's first review since being promoted, " +
+					"not only the dread of the review. It doesn't ignore the second message or read as two separate replies.",
+			}
+		}(),
 		{
 			name: "new person",
 			run: func(e *evalEnv) string {

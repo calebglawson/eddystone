@@ -85,3 +85,25 @@ func TestSessionDetailMarksCues(t *testing.T) {
 		t.Errorf("messages = %v, want %s", shape, want)
 	}
 }
+
+// A talk-over with no reply running is refused (the client then sends it as its own message), and stores nothing.
+func TestJoinWithNoReply(t *testing.T) {
+	store := dbStore(t)
+	ctx := context.Background()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	(&Handler{Store: store, Assistant: assistant.NewService(store, nil, nil, nil)}).Register(r)
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = store.DeleteSession(context.Background(), sess.ID) })
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/sessions/"+strconv.FormatInt(sess.ID, 10)+"/messages", strings.NewReader(`{"text":"one more thing","join":true}`)))
+	if w.Code != http.StatusConflict {
+		t.Errorf("join with no reply = %d, want 409", w.Code)
+	}
+	if msgs, _ := store.Messages(ctx, sess.ID); len(msgs) != 0 {
+		t.Errorf("stored %d messages", len(msgs))
+	}
+}
