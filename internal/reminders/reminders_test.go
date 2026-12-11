@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,12 +46,17 @@ func TestSlotsDue(t *testing.T) {
 }
 
 func TestDigestAndSend(t *testing.T) {
-	body, path := Digest{CheckIns: []string{"PHQ-9", "GAD-7"}, Commitments: 1}.Text()
-	if body != "2 check-ins due (PHQ-9, GAD-7) · 1 commitment due" || path != "/insights/check-ins" {
+	body, path := Digest{CheckIns: []string{"PHQ-9", "GAD-7"}, Commitments: []string{"Walk after lunch"}}.Text()
+	if body != "2 check-ins due (PHQ-9, GAD-7)\n1 commitment due:\n• Walk after lunch" || path != "/insights/check-ins" {
 		t.Errorf("text = %q %q", body, path)
 	}
-	if _, path := (Digest{Commitments: 2}).Text(); path != "/trying" {
-		t.Errorf("commitments only links %q", path)
+	long := "Write down three things that went well today before bed, even the small ones"
+	body, path = Digest{Commitments: []string{"a", "b", "c", long, "e", "f"}}.Text()
+	if body != "6 commitments due:\n• a\n• b\n• c\n• Write down three things that went well today before bed…\n+2 more" || path != "/trying" {
+		t.Errorf("commitments only = %q %q", body, path)
+	}
+	if body, _ := (Digest{Commitments: []string{"a", "b", "c", "d", "e"}}).Text(); strings.Contains(body, "more") {
+		t.Errorf("five listed in full, got %q", body)
 	}
 	var got *http.Request
 	var gotBody string

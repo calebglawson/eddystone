@@ -60,13 +60,19 @@ type Daily struct {
 	At string
 }
 
-// Digest is what's due now: check-in names and how many commitments are due.
+// Digest is what's due now: check-in names and the due commitments' descriptions.
 type Digest struct {
 	CheckIns    []string
-	Commitments int
+	Commitments []string
 }
 
-func (d Digest) Empty() bool { return len(d.CheckIns) == 0 && d.Commitments == 0 }
+func (d Digest) Empty() bool { return len(d.CheckIns) == 0 && len(d.Commitments) == 0 }
+
+// maxListed is how many commitments the notification names; the rest are counted.
+const maxListed = 4
+
+// maxItemRunes keeps each listed commitment to one line on a phone.
+const maxItemRunes = 60
 
 // Text is the notification body, and the page to link to.
 func (d Digest) Text() (body, path string) {
@@ -74,14 +80,37 @@ func (d Digest) Text() (body, path string) {
 	if n := len(d.CheckIns); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d check-in%s due (%s)", n, plural(n), strings.Join(d.CheckIns, ", ")))
 	}
-	if d.Commitments > 0 {
-		parts = append(parts, fmt.Sprintf("%d commitment%s due", d.Commitments, plural(d.Commitments)))
+	body = strings.Join(parts, " · ")
+	if n := len(d.Commitments); n > 0 {
+		lines := []string{fmt.Sprintf("%d commitment%s due:", n, plural(n))}
+		for i, c := range d.Commitments {
+			if i == maxListed && n > maxListed+1 {
+				lines = append(lines, fmt.Sprintf("+%d more", n-maxListed))
+				break
+			}
+			lines = append(lines, "• "+clip(c))
+		}
+		body = strings.TrimPrefix(body+"\n"+strings.Join(lines, "\n"), "\n")
 	}
 	path = "/trying"
 	if len(d.CheckIns) > 0 {
 		path = "/insights/check-ins"
 	}
-	return strings.Join(parts, " · "), path
+	return body, path
+}
+
+// clip puts a description on one line and cuts it at a word near maxItemRunes.
+func clip(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	r := []rune(s)
+	if len(r) <= maxItemRunes {
+		return s
+	}
+	cut := string(r[:maxItemRunes])
+	if i := strings.LastIndex(cut, " "); i > maxItemRunes/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,;.") + "…"
 }
 
 func plural(n int) string {
@@ -118,7 +147,7 @@ func (r *Daily) Due(ctx context.Context, now time.Time) (Digest, error) {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	for _, c := range active {
 		if c.DueOn != nil && !c.DueOn.After(today) {
-			d.Commitments++
+			d.Commitments = append(d.Commitments, c.Description)
 		}
 	}
 	return d, nil
