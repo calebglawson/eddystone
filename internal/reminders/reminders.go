@@ -60,13 +60,17 @@ type Daily struct {
 	At string
 }
 
-// Digest is what's due now: check-in names and the due commitments' descriptions.
+// Digest is what's due now: check-in names, the due commitments' descriptions, and the
+// Someday ones whose look-again date has come.
 type Digest struct {
 	CheckIns    []string
 	Commitments []string
+	Review      []string
 }
 
-func (d Digest) Empty() bool { return len(d.CheckIns) == 0 && len(d.Commitments) == 0 }
+func (d Digest) Empty() bool {
+	return len(d.CheckIns) == 0 && len(d.Commitments) == 0 && len(d.Review) == 0
+}
 
 // maxListed is how many commitments the notification names; the rest are counted.
 const maxListed = 4
@@ -82,21 +86,30 @@ func (d Digest) Text() (body, path string) {
 	}
 	body = strings.Join(parts, " · ")
 	if n := len(d.Commitments); n > 0 {
-		lines := []string{fmt.Sprintf("%d commitment%s due:", n, plural(n))}
-		for i, c := range d.Commitments {
-			if i == maxListed && n > maxListed+1 {
-				lines = append(lines, fmt.Sprintf("+%d more", n-maxListed))
-				break
-			}
-			lines = append(lines, "• "+clip(c))
-		}
-		body = strings.TrimPrefix(body+"\n"+strings.Join(lines, "\n"), "\n")
+		body += "\n" + listed(fmt.Sprintf("%d commitment%s due:", n, plural(n)), d.Commitments)
 	}
+	if len(d.Review) > 0 {
+		body += "\n" + listed("From Someday, to look at again:", d.Review)
+	}
+	body = strings.TrimPrefix(body, "\n")
 	path = "/trying"
 	if len(d.CheckIns) > 0 {
 		path = "/insights/check-ins"
 	}
 	return body, path
+}
+
+// listed is a heading and up to maxListed items, one per line, then a count of the rest.
+func listed(heading string, items []string) string {
+	lines := []string{heading}
+	for i, c := range items {
+		if i == maxListed && len(items) > maxListed+1 {
+			lines = append(lines, fmt.Sprintf("+%d more", len(items)-maxListed))
+			break
+		}
+		lines = append(lines, "• "+clip(c))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // clip puts a description on one line and cuts it at a word near maxItemRunes.
@@ -149,6 +162,13 @@ func (r *Daily) Due(ctx context.Context, now time.Time) (Digest, error) {
 		if c.DueOn != nil && !c.DueOn.After(today) {
 			d.Commitments = append(d.Commitments, c.Description)
 		}
+	}
+	review, err := r.Store.SomedayToReview(ctx)
+	if err != nil {
+		return d, err
+	}
+	for _, c := range review {
+		d.Review = append(d.Review, c.Description)
 	}
 	return d, nil
 }

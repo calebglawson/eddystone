@@ -187,6 +187,9 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.ActiveCount, c.ActiveLimit, err = s.store.ActiveCommitments(ctx); err != nil {
 		return Request{}, err
 	}
+	if c.WeekCount, c.WeekLimit, err = s.store.ThisWeek(ctx, 0); err != nil {
+		return Request{}, err
+	}
 	if c.CommitmentsThisSession, err = s.store.Commitments(ctx, sessionID); err != nil {
 		return Request{}, err
 	}

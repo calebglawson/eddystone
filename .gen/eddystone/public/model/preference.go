@@ -12,22 +12,23 @@ import (
 )
 
 type Preference struct {
-	ID                   int16 `sql:"primary_key"`
-	DebriefOffers        bool
-	DebriefOffersAskedAt *time.Time
-	Theme                string
-	VoiceMode            *string
-	ReadAloud            bool
-	Voice                string
-	Headphones           bool
-	TimeZone             string
-	TimeNotedAt          *time.Time
-	TimeNotedSession     *int64
-	WebLookups           bool
-	SupportRegion        string
-	MorningReminder      bool
-	MorningReminderAt    string
-	NightReminder        bool
-	NightReminderAt      string
-	MaxActiveCommitments int32
+	ID                     int16 `sql:"primary_key"`
+	DebriefOffers          bool
+	DebriefOffersAskedAt   *time.Time
+	Theme                  string
+	VoiceMode              *string
+	ReadAloud              bool
+	Voice                  string
+	Headphones             bool
+	TimeZone               string
+	TimeNotedAt            *time.Time
+	TimeNotedSession       *int64
+	WebLookups             bool
+	SupportRegion          string
+	MorningReminder        bool
+	MorningReminderAt      string
+	NightReminder          bool
+	NightReminderAt        string
+	MaxActiveCommitments   int32
+	MaxThisWeekCommitments int32
 }

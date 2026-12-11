@@ -62,6 +62,8 @@ func validSettings(u database.SettingsUpdate) string {
 		return "reminder times must be HH:MM"
 	case u.MaxActiveCommitments != nil && (*u.MaxActiveCommitments < 1 || *u.MaxActiveCommitments > 20):
 		return "max_active_commitments must be 1-20"
+	case u.MaxThisWeek != nil && (*u.MaxThisWeek < 1 || *u.MaxThisWeek > 10):
+		return "max_this_week_commitments must be 1-10"
 	}
 	return ""
 }

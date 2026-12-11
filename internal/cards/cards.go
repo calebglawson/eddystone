@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"eddystone/internal/database"
 )
@@ -156,7 +157,13 @@ type CommitmentPatch struct {
 	OutcomeMd   Optional[string]           `json:"outcome_md"`
 	Helpfulness Optional[int16]            `json:"helpfulness"`
 	GoalID      Optional[int64]            `json:"goal_id"`
+	// SomedayReviewOn sets when to look at a Someday one again; it's cleared when it leaves Someday.
+	SomedayReviewOn Optional[database.Day] `json:"someday_review_on"`
 }
+
+// ErrWeekFull refuses making a commitment active and due this week when this week is at its
+// limit; the card then offers a later date or Someday.
+var ErrWeekFull = Invalid("This week is full. Give it a later date, or park it in Someday.")
 
 // PatchCommitment changes a commitment, following its lifecycle.
 func PatchCommitment(ctx context.Context, s *database.Store, id int64, in CommitmentPatch) (database.Commitment, error) {
@@ -170,8 +177,10 @@ func PatchCommitment(ctx context.Context, s *database.Store, id int64, in Commit
 		}
 		cur.Description = *in.Description
 	}
+	wasActive, oldDue := cur.Status == database.CommitmentStatusActive, cur.DueOn
 	in.DueOn.Apply(&cur.DueOn)
 	in.DueTime.Apply(&cur.DueTime)
+	in.SomedayReviewOn.Apply(&cur.SomedayReviewOn)
 	if in.GoalID.Value != nil {
 		if _, err := s.Goal(ctx, *in.GoalID.Value); err != nil {
 			return database.Commitment{}, invalid("unknown goal")
@@ -203,7 +212,30 @@ func PatchCommitment(ctx context.Context, s *database.Store, id int64, in Commit
 		return database.Commitment{}, invalid("helpfulness must be 1-5")
 	}
 	in.Helpfulness.Apply(&cur.Helpfulness)
+	if err := checkWeek(ctx, s, cur, wasActive, oldDue); err != nil {
+		return database.Commitment{}, err
+	}
 	return s.UpdateCommitment(ctx, cur)
+}
+
+// checkWeek refuses a change that puts one more active commitment into this week when it's
+// at its limit: one becoming active, or an active one's due date moving into this week.
+func checkWeek(ctx context.Context, s *database.Store, c database.Commitment, wasActive bool, oldDue *database.Day) error {
+	now := time.Now().In(s.Location(ctx))
+	if c.Status != database.CommitmentStatusActive || !database.InThisWeek(c.DueOn, now) {
+		return nil
+	}
+	if wasActive && database.InThisWeek(oldDue, now) {
+		return nil // already counted this week
+	}
+	n, limit, err := s.ThisWeek(ctx, c.ID)
+	if err != nil {
+		return err
+	}
+	if n >= limit {
+		return ErrWeekFull
+	}
+	return nil
 }
 
 // --- profile suggestions

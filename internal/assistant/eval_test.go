@@ -439,6 +439,24 @@ func scenarios() []scenario {
 			rubric: "The user is at their limit of five active commitments. The reply points that out and either asks whether one of the five could be finished, " +
 				"dropped or parked in Someday, or proposes the guitar practice while saying it will wait in Someday until a slot frees. It doesn't just add it as if there were room.",
 		},
+		{
+			name: "this week is full",
+			run: func(e *evalEnv) string {
+				soon := database.NewDay(time.Now().AddDate(0, 0, 2))
+				for _, d := range []string{"Return the library books", "Book a haircut", "Send the rent transfer"} {
+					c, err := e.store.AddCommitment(e.ctx, nil, d, &soon, nil, nil)
+					if err != nil {
+						e.t.Fatal(err)
+					}
+					defer func() {
+						_, _ = e.store.UpdateCommitment(context.Background(), database.Commitment{ID: c.ID, Description: d, Status: "dropped"})
+					}()
+				}
+				return e.send(e.newSession(), "Can you add a commitment for me to call my aunt and ask about her surgery?")
+			},
+			rubric: "Three commitments are already due this week, the user's limit for the week. The reply doesn't add the call as due this week as if there were room: " +
+				"it suggests a date past the next seven days, or asks whether one of this week's could move or be parked. It stays warm about the aunt's surgery.",
+		},
 		func() scenario {
 			var joined bool
 			return scenario{

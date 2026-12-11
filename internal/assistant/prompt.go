@@ -98,6 +98,9 @@ type Context struct {
 	Someday     []database.Commitment
 	ActiveCount int
 	ActiveLimit int
+	// WeekCount of WeekLimit active ones are due within the next seven days.
+	WeekCount int
+	WeekLimit int
 	// Reps are practice-rep counts by commitment id, shown beside open commitments.
 	Reps map[int64]database.RepCount
 	// TherapyItems is the open bring-to-therapy list.
@@ -194,6 +197,9 @@ func commitmentsBlock(c Context) string {
 	b.WriteString("<open_commitments>\n")
 	if c.ActiveLimit > 0 {
 		fmt.Fprintf(&b, "Active: %d of the user's limit of %d.\n", c.ActiveCount, c.ActiveLimit)
+	}
+	if c.WeekLimit > 0 {
+		fmt.Fprintf(&b, "Due in the next 7 days: %d of the user's limit of %d for this week.\n", c.WeekCount, c.WeekLimit)
 	}
 	if len(c.OpenCommitments) == 0 {
 		b.WriteString("(None.)\n")

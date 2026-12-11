@@ -17,24 +17,25 @@ type preferenceTable struct {
 	postgres.Table
 
 	// Columns
-	ID                   postgres.ColumnInteger
-	DebriefOffers        postgres.ColumnBool
-	DebriefOffersAskedAt postgres.ColumnTimestampz
-	Theme                postgres.ColumnString
-	VoiceMode            postgres.ColumnString
-	ReadAloud            postgres.ColumnBool
-	Voice                postgres.ColumnString
-	Headphones           postgres.ColumnBool
-	TimeZone             postgres.ColumnString
-	TimeNotedAt          postgres.ColumnTimestampz
-	TimeNotedSession     postgres.ColumnInteger
-	WebLookups           postgres.ColumnBool
-	SupportRegion        postgres.ColumnString
-	MorningReminder      postgres.ColumnBool
-	MorningReminderAt    postgres.ColumnString
-	NightReminder        postgres.ColumnBool
-	NightReminderAt      postgres.ColumnString
-	MaxActiveCommitments postgres.ColumnInteger
+	ID                     postgres.ColumnInteger
+	DebriefOffers          postgres.ColumnBool
+	DebriefOffersAskedAt   postgres.ColumnTimestampz
+	Theme                  postgres.ColumnString
+	VoiceMode              postgres.ColumnString
+	ReadAloud              postgres.ColumnBool
+	Voice                  postgres.ColumnString
+	Headphones             postgres.ColumnBool
+	TimeZone               postgres.ColumnString
+	TimeNotedAt            postgres.ColumnTimestampz
+	TimeNotedSession       postgres.ColumnInteger
+	WebLookups             postgres.ColumnBool
+	SupportRegion          postgres.ColumnString
+	MorningReminder        postgres.ColumnBool
+	MorningReminderAt      postgres.ColumnString
+	NightReminder          postgres.ColumnBool
+	NightReminderAt        postgres.ColumnString
+	MaxActiveCommitments   postgres.ColumnInteger
+	MaxThisWeekCommitments postgres.ColumnInteger
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -76,51 +77,53 @@ func newPreferenceTable(schemaName, tableName, alias string) *PreferenceTable {
 
 func newPreferenceTableImpl(schemaName, tableName, alias string) preferenceTable {
 	var (
-		IDColumn                   = postgres.IntegerColumn("id")
-		DebriefOffersColumn        = postgres.BoolColumn("debrief_offers")
-		DebriefOffersAskedAtColumn = postgres.TimestampzColumn("debrief_offers_asked_at")
-		ThemeColumn                = postgres.StringColumn("theme")
-		VoiceModeColumn            = postgres.StringColumn("voice_mode")
-		ReadAloudColumn            = postgres.BoolColumn("read_aloud")
-		VoiceColumn                = postgres.StringColumn("voice")
-		HeadphonesColumn           = postgres.BoolColumn("headphones")
-		TimeZoneColumn             = postgres.StringColumn("time_zone")
-		TimeNotedAtColumn          = postgres.TimestampzColumn("time_noted_at")
-		TimeNotedSessionColumn     = postgres.IntegerColumn("time_noted_session")
-		WebLookupsColumn           = postgres.BoolColumn("web_lookups")
-		SupportRegionColumn        = postgres.StringColumn("support_region")
-		MorningReminderColumn      = postgres.BoolColumn("morning_reminder")
-		MorningReminderAtColumn    = postgres.StringColumn("morning_reminder_at")
-		NightReminderColumn        = postgres.BoolColumn("night_reminder")
-		NightReminderAtColumn      = postgres.StringColumn("night_reminder_at")
-		MaxActiveCommitmentsColumn = postgres.IntegerColumn("max_active_commitments")
-		allColumns                 = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn, MaxActiveCommitmentsColumn}
-		mutableColumns             = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn, MaxActiveCommitmentsColumn}
-		defaultColumns             = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn, MaxActiveCommitmentsColumn}
+		IDColumn                     = postgres.IntegerColumn("id")
+		DebriefOffersColumn          = postgres.BoolColumn("debrief_offers")
+		DebriefOffersAskedAtColumn   = postgres.TimestampzColumn("debrief_offers_asked_at")
+		ThemeColumn                  = postgres.StringColumn("theme")
+		VoiceModeColumn              = postgres.StringColumn("voice_mode")
+		ReadAloudColumn              = postgres.BoolColumn("read_aloud")
+		VoiceColumn                  = postgres.StringColumn("voice")
+		HeadphonesColumn             = postgres.BoolColumn("headphones")
+		TimeZoneColumn               = postgres.StringColumn("time_zone")
+		TimeNotedAtColumn            = postgres.TimestampzColumn("time_noted_at")
+		TimeNotedSessionColumn       = postgres.IntegerColumn("time_noted_session")
+		WebLookupsColumn             = postgres.BoolColumn("web_lookups")
+		SupportRegionColumn          = postgres.StringColumn("support_region")
+		MorningReminderColumn        = postgres.BoolColumn("morning_reminder")
+		MorningReminderAtColumn      = postgres.StringColumn("morning_reminder_at")
+		NightReminderColumn          = postgres.BoolColumn("night_reminder")
+		NightReminderAtColumn        = postgres.StringColumn("night_reminder_at")
+		MaxActiveCommitmentsColumn   = postgres.IntegerColumn("max_active_commitments")
+		MaxThisWeekCommitmentsColumn = postgres.IntegerColumn("max_this_week_commitments")
+		allColumns                   = postgres.ColumnList{IDColumn, DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn, MaxActiveCommitmentsColumn, MaxThisWeekCommitmentsColumn}
+		mutableColumns               = postgres.ColumnList{DebriefOffersColumn, DebriefOffersAskedAtColumn, ThemeColumn, VoiceModeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, TimeNotedAtColumn, TimeNotedSessionColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn, MaxActiveCommitmentsColumn, MaxThisWeekCommitmentsColumn}
+		defaultColumns               = postgres.ColumnList{IDColumn, DebriefOffersColumn, ThemeColumn, ReadAloudColumn, VoiceColumn, HeadphonesColumn, TimeZoneColumn, WebLookupsColumn, SupportRegionColumn, MorningReminderColumn, MorningReminderAtColumn, NightReminderColumn, NightReminderAtColumn, MaxActiveCommitmentsColumn, MaxThisWeekCommitmentsColumn}
 	)
 
 	return preferenceTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:                   IDColumn,
-		DebriefOffers:        DebriefOffersColumn,
-		DebriefOffersAskedAt: DebriefOffersAskedAtColumn,
-		Theme:                ThemeColumn,
-		VoiceMode:            VoiceModeColumn,
-		ReadAloud:            ReadAloudColumn,
-		Voice:                VoiceColumn,
-		Headphones:           HeadphonesColumn,
-		TimeZone:             TimeZoneColumn,
-		TimeNotedAt:          TimeNotedAtColumn,
-		TimeNotedSession:     TimeNotedSessionColumn,
-		WebLookups:           WebLookupsColumn,
-		SupportRegion:        SupportRegionColumn,
-		MorningReminder:      MorningReminderColumn,
-		MorningReminderAt:    MorningReminderAtColumn,
-		NightReminder:        NightReminderColumn,
-		NightReminderAt:      NightReminderAtColumn,
-		MaxActiveCommitments: MaxActiveCommitmentsColumn,
+		ID:                     IDColumn,
+		DebriefOffers:          DebriefOffersColumn,
+		DebriefOffersAskedAt:   DebriefOffersAskedAtColumn,
+		Theme:                  ThemeColumn,
+		VoiceMode:              VoiceModeColumn,
+		ReadAloud:              ReadAloudColumn,
+		Voice:                  VoiceColumn,
+		Headphones:             HeadphonesColumn,
+		TimeZone:               TimeZoneColumn,
+		TimeNotedAt:            TimeNotedAtColumn,
+		TimeNotedSession:       TimeNotedSessionColumn,
+		WebLookups:             WebLookupsColumn,
+		SupportRegion:          SupportRegionColumn,
+		MorningReminder:        MorningReminderColumn,
+		MorningReminderAt:      MorningReminderAtColumn,
+		NightReminder:          NightReminderColumn,
+		NightReminderAt:        NightReminderAtColumn,
+		MaxActiveCommitments:   MaxActiveCommitmentsColumn,
+		MaxThisWeekCommitments: MaxThisWeekCommitmentsColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

@@ -112,8 +112,10 @@ type Commitment struct {
 	FollowedUpAt *time.Time       `alias:"commitment.followed_up_at" json:"followed_up_at"`
 	GoalID       *int64           `alias:"commitment.goal_id" json:"goal_id"`
 	// TargetReps is how many practice reps it asks for, when it names a number.
-	TargetReps *int32    `alias:"commitment.target_reps" json:"target_reps"`
-	CreatedAt  time.Time `alias:"commitment.created_at" json:"created_at"`
+	TargetReps *int32 `alias:"commitment.target_reps" json:"target_reps"`
+	// SomedayReviewOn is when to look at a Someday one again; the morning digest names it then.
+	SomedayReviewOn *Day      `alias:"commitment.someday_review_on" json:"someday_review_on"`
+	CreatedAt       time.Time `alias:"commitment.created_at" json:"created_at"`
 }
 
 // --- profile & timeline
@@ -403,7 +405,7 @@ func (s *Store) RecentNotes(ctx context.Context, exclude int64, n int64) ([]Note
 // --- commitments
 
 var commitmentCols = ColumnList{tbl.Commitment.ID, tbl.Commitment.SessionID, tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn,
-	tbl.Commitment.DueTime, tbl.Commitment.Status, tbl.Commitment.OutcomeMd, tbl.Commitment.Helpfulness, tbl.Commitment.FollowedUpAt, tbl.Commitment.GoalID, tbl.Commitment.TargetReps, tbl.Commitment.CreatedAt}
+	tbl.Commitment.DueTime, tbl.Commitment.Status, tbl.Commitment.OutcomeMd, tbl.Commitment.Helpfulness, tbl.Commitment.FollowedUpAt, tbl.Commitment.GoalID, tbl.Commitment.TargetReps, tbl.Commitment.SomedayReviewOn, tbl.Commitment.CreatedAt}
 
 func (s *Store) CreateCommitment(ctx context.Context, sessionID int64, skill *string, description string, due *Day, dueTime *Clock, goalID *int64) (Commitment, error) {
 	var out Commitment
@@ -455,6 +457,45 @@ func (s *Store) ActiveCommitments(ctx context.Context) (count, limit int, err er
 	return count, limit, err
 }
 
+// WeekDays is how far ahead "this week" reaches: due today through six days from now
+// (overdue ones count too, being still to do).
+const WeekDays = 7
+
+// ThisWeek is how many active commitments are due within WeekDays of today on the user's
+// clock, leaving out exclude, and the user's cap on them.
+func (s *Store) ThisWeek(ctx context.Context, exclude int64) (count, limit int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM commitment WHERE status = 'active' AND id <> $1
+			AND due_on < (now() AT TIME ZONE `+userTZ+`)::date + $2::int),
+		max_this_week_commitments FROM preference WHERE id = 1`, exclude, WeekDays).Scan(&count, &limit)
+	return count, limit, err
+}
+
+// InThisWeek reports whether a due date falls within WeekDays of now (on the user's clock).
+func InThisWeek(due *Day, now time.Time) bool {
+	if due == nil {
+		return false
+	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	return due.Before(today.AddDate(0, 0, WeekDays))
+}
+
+// somedayOnly is c's look-again date, kept only while it is in Someday.
+func somedayOnly(c Commitment) *Day {
+	if c.Status != CommitmentStatusSomeday {
+		return nil
+	}
+	return c.SomedayReviewOn
+}
+
+// SomedayToReview lists Someday commitments whose look-again date has come, on the user's clock.
+func (s *Store) SomedayToReview(ctx context.Context) ([]Commitment, error) {
+	out := []Commitment{}
+	err := SELECT(commitmentCols).FROM(tbl.Commitment).
+		WHERE(tbl.Commitment.Status.EQ(String("someday")).AND(RawBool("commitment.someday_review_on <= (now() AT TIME ZONE "+userTZ+")::date"))).
+		ORDER_BY(tbl.Commitment.SomedayReviewOn.ASC()).QueryContext(ctx, s.db, &out)
+	return out, err
+}
+
 // ActiveFull reports whether active commitments are at the user's cap.
 func (s *Store) ActiveFull(ctx context.Context) (bool, error) {
 	n, limit, err := s.ActiveCommitments(ctx)
@@ -492,6 +533,7 @@ func updateCommitment(ctx context.Context, db qrm.Queryable, c Commitment) (Comm
 		tbl.Commitment.OutcomeMd.SET(stringOrNull(c.OutcomeMd)),
 		tbl.Commitment.Helpfulness.SET(IntExp(int16OrNull(c.Helpfulness))),
 		tbl.Commitment.GoalID.SET(IntExp(int64OrNull(c.GoalID))),
+		tbl.Commitment.SomedayReviewOn.SET(dateOrNull(somedayOnly(c))),
 		followed,
 	).WHERE(tbl.Commitment.ID.EQ(Int64(c.ID))).RETURNING(commitmentCols).QueryContext(ctx, db, &out)
 	return out, notFound(err)

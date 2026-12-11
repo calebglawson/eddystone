@@ -55,6 +55,9 @@ func TestDigestAndSend(t *testing.T) {
 	if body != "6 commitments due:\n• a\n• b\n• c\n• Write down three things that went well today before bed…\n+2 more" || path != "/trying" {
 		t.Errorf("commitments only = %q %q", body, path)
 	}
+	if body, _ := (Digest{Review: []string{"Learn to juggle"}}).Text(); body != "From Someday, to look at again:\n• Learn to juggle" {
+		t.Errorf("review only = %q", body)
+	}
 	if body, _ := (Digest{Commitments: []string{"a", "b", "c", "d", "e"}}).Text(); strings.Contains(body, "more") {
 		t.Errorf("five listed in full, got %q", body)
 	}

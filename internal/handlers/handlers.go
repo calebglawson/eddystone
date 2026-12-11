@@ -185,6 +185,9 @@ func cardResult(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return true
+	case errors.Is(err, cards.ErrWeekFull):
+		// The code lets the card offer a later date or Someday in place of the message alone.
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "week_full"})
 	case errors.As(err, &bad):
 		badRequest(c, bad.Error())
 	case cards.Conflict(err):

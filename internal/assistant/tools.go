@@ -41,6 +41,7 @@ func (s *Service) tools() []Tool {
 			Description: "Offer the user one concrete thing to try before a later session. " +
 				"Use it only after you have explored the situation and the user seems ready, at most once or twice a session. " +
 				"When open_commitments shows the user at their limit of active ones, don't stack another: first ask whether one could be finished, dropped or parked in Someday (suggest_commitment_update), or offer it knowing an accepted one will wait in Someday. " +
+				"When this week is at its limit, give a new one a due date past the next 7 days, or ask which of this week's could move. " +
 				"The user sees a card they can accept, edit or dismiss.",
 			Schema: map[string]any{
 				"properties": map[string]any{

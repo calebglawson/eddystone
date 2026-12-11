@@ -17,20 +17,21 @@ type commitmentTable struct {
 	postgres.Table
 
 	// Columns
-	ID            postgres.ColumnInteger
-	SessionID     postgres.ColumnInteger
-	SkillSlug     postgres.ColumnString
-	Description   postgres.ColumnString
-	DueOn         postgres.ColumnDate
-	Status        postgres.ColumnString
-	OutcomeMd     postgres.ColumnString
-	Helpfulness   postgres.ColumnInteger
-	FollowedUpAt  postgres.ColumnTimestampz
-	CreatedAt     postgres.ColumnTimestampz
-	GoalID        postgres.ColumnInteger
-	DueTime       postgres.ColumnString
-	DueRemindedAt postgres.ColumnTimestampz
-	TargetReps    postgres.ColumnInteger
+	ID              postgres.ColumnInteger
+	SessionID       postgres.ColumnInteger
+	SkillSlug       postgres.ColumnString
+	Description     postgres.ColumnString
+	DueOn           postgres.ColumnDate
+	Status          postgres.ColumnString
+	OutcomeMd       postgres.ColumnString
+	Helpfulness     postgres.ColumnInteger
+	FollowedUpAt    postgres.ColumnTimestampz
+	CreatedAt       postgres.ColumnTimestampz
+	GoalID          postgres.ColumnInteger
+	DueTime         postgres.ColumnString
+	DueRemindedAt   postgres.ColumnTimestampz
+	TargetReps      postgres.ColumnInteger
+	SomedayReviewOn postgres.ColumnDate
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -72,43 +73,45 @@ func newCommitmentTable(schemaName, tableName, alias string) *CommitmentTable {
 
 func newCommitmentTableImpl(schemaName, tableName, alias string) commitmentTable {
 	var (
-		IDColumn            = postgres.IntegerColumn("id")
-		SessionIDColumn     = postgres.IntegerColumn("session_id")
-		SkillSlugColumn     = postgres.StringColumn("skill_slug")
-		DescriptionColumn   = postgres.StringColumn("description")
-		DueOnColumn         = postgres.DateColumn("due_on")
-		StatusColumn        = postgres.StringColumn("status")
-		OutcomeMdColumn     = postgres.StringColumn("outcome_md")
-		HelpfulnessColumn   = postgres.IntegerColumn("helpfulness")
-		FollowedUpAtColumn  = postgres.TimestampzColumn("followed_up_at")
-		CreatedAtColumn     = postgres.TimestampzColumn("created_at")
-		GoalIDColumn        = postgres.IntegerColumn("goal_id")
-		DueTimeColumn       = postgres.StringColumn("due_time")
-		DueRemindedAtColumn = postgres.TimestampzColumn("due_reminded_at")
-		TargetRepsColumn    = postgres.IntegerColumn("target_reps")
-		allColumns          = postgres.ColumnList{IDColumn, SessionIDColumn, SkillSlugColumn, DescriptionColumn, DueOnColumn, StatusColumn, OutcomeMdColumn, HelpfulnessColumn, FollowedUpAtColumn, CreatedAtColumn, GoalIDColumn, DueTimeColumn, DueRemindedAtColumn, TargetRepsColumn}
-		mutableColumns      = postgres.ColumnList{SessionIDColumn, SkillSlugColumn, DescriptionColumn, DueOnColumn, StatusColumn, OutcomeMdColumn, HelpfulnessColumn, FollowedUpAtColumn, CreatedAtColumn, GoalIDColumn, DueTimeColumn, DueRemindedAtColumn, TargetRepsColumn}
-		defaultColumns      = postgres.ColumnList{IDColumn, StatusColumn, CreatedAtColumn}
+		IDColumn              = postgres.IntegerColumn("id")
+		SessionIDColumn       = postgres.IntegerColumn("session_id")
+		SkillSlugColumn       = postgres.StringColumn("skill_slug")
+		DescriptionColumn     = postgres.StringColumn("description")
+		DueOnColumn           = postgres.DateColumn("due_on")
+		StatusColumn          = postgres.StringColumn("status")
+		OutcomeMdColumn       = postgres.StringColumn("outcome_md")
+		HelpfulnessColumn     = postgres.IntegerColumn("helpfulness")
+		FollowedUpAtColumn    = postgres.TimestampzColumn("followed_up_at")
+		CreatedAtColumn       = postgres.TimestampzColumn("created_at")
+		GoalIDColumn          = postgres.IntegerColumn("goal_id")
+		DueTimeColumn         = postgres.StringColumn("due_time")
+		DueRemindedAtColumn   = postgres.TimestampzColumn("due_reminded_at")
+		TargetRepsColumn      = postgres.IntegerColumn("target_reps")
+		SomedayReviewOnColumn = postgres.DateColumn("someday_review_on")
+		allColumns            = postgres.ColumnList{IDColumn, SessionIDColumn, SkillSlugColumn, DescriptionColumn, DueOnColumn, StatusColumn, OutcomeMdColumn, HelpfulnessColumn, FollowedUpAtColumn, CreatedAtColumn, GoalIDColumn, DueTimeColumn, DueRemindedAtColumn, TargetRepsColumn, SomedayReviewOnColumn}
+		mutableColumns        = postgres.ColumnList{SessionIDColumn, SkillSlugColumn, DescriptionColumn, DueOnColumn, StatusColumn, OutcomeMdColumn, HelpfulnessColumn, FollowedUpAtColumn, CreatedAtColumn, GoalIDColumn, DueTimeColumn, DueRemindedAtColumn, TargetRepsColumn, SomedayReviewOnColumn}
+		defaultColumns        = postgres.ColumnList{IDColumn, StatusColumn, CreatedAtColumn}
 	)
 
 	return commitmentTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:            IDColumn,
-		SessionID:     SessionIDColumn,
-		SkillSlug:     SkillSlugColumn,
-		Description:   DescriptionColumn,
-		DueOn:         DueOnColumn,
-		Status:        StatusColumn,
-		OutcomeMd:     OutcomeMdColumn,
-		Helpfulness:   HelpfulnessColumn,
-		FollowedUpAt:  FollowedUpAtColumn,
-		CreatedAt:     CreatedAtColumn,
-		GoalID:        GoalIDColumn,
-		DueTime:       DueTimeColumn,
-		DueRemindedAt: DueRemindedAtColumn,
-		TargetReps:    TargetRepsColumn,
+		ID:              IDColumn,
+		SessionID:       SessionIDColumn,
+		SkillSlug:       SkillSlugColumn,
+		Description:     DescriptionColumn,
+		DueOn:           DueOnColumn,
+		Status:          StatusColumn,
+		OutcomeMd:       OutcomeMdColumn,
+		Helpfulness:     HelpfulnessColumn,
+		FollowedUpAt:    FollowedUpAtColumn,
+		CreatedAt:       CreatedAtColumn,
+		GoalID:          GoalIDColumn,
+		DueTime:         DueTimeColumn,
+		DueRemindedAt:   DueRemindedAtColumn,
+		TargetReps:      TargetRepsColumn,
+		SomedayReviewOn: SomedayReviewOnColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,
