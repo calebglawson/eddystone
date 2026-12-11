@@ -105,6 +105,51 @@ func TestUpdateMemory(t *testing.T) {
 	}
 }
 
+// An update that leaves the memory over its budget is condensed once before it's saved;
+// one under budget isn't.
+func TestUpdateMemoryCondenses(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	t.Cleanup(func() { _, _ = store.SaveMemory(ctx, "", nil) })
+	model := &fakeModel{
+		replies: []Reply{textReply("hm"), textReply("hm")},
+		note:    NoteDraft{Title: "Retro", SummaryMd: "You talked about the retro."},
+	}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	end := func(edit string) {
+		sess, _ := store.CreateSession(ctx)
+		model.structured = nil
+		if err := svc.Send(ctx, sess.ID, "the retro", nil, false, func(Event) {}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.End(ctx, sess.ID); err != nil {
+			t.Fatal(err)
+		}
+		// One reply serves both shapes: the edit (active_topics) and, if asked, the condensed memory (memory_md).
+		raw, _ := json.Marshal(map[string]any{"active_topics": edit, "recurring_patterns": nil, "memory_md": "## Active topics\n- the retro, condensed"})
+		model.structured, model.prompts = raw, nil
+		if err := svc.UpdateMemory(ctx, sess.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	end("- the retro (2026-12-10)")
+	if len(model.prompts) != 1 {
+		t.Fatalf("under budget: %d calls, want 1", len(model.prompts))
+	}
+	if m, _ := store.Memory(ctx); !strings.Contains(m.BodyMd, "the retro (2026-12-10)") {
+		t.Fatalf("memory = %q", m.BodyMd)
+	}
+
+	end(strings.Repeat("- a long bullet about the retro and what it stirred up\n", 300))
+	if len(model.prompts) != 2 || !strings.Contains(model.prompts[1], "over its budget of 12000") {
+		t.Fatalf("over budget: %d calls, want the update and one condense", len(model.prompts))
+	}
+	if m, _ := store.Memory(ctx); m.BodyMd != "## Active topics\n- the retro, condensed" {
+		t.Fatalf("memory after condensing = %.80q", m.BodyMd)
+	}
+}
+
 // A safety concern recorded in code reaches the memory update, so Attention can't miss it.
 func TestUpdateMemorySafetyConcern(t *testing.T) {
 	ctx := context.Background()

@@ -4,7 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
+)
+
+// The client memory's size budget in characters. It's in every request, so past
+// memoryBudget an update is condensed to under memoryCondenseTo before it's saved.
+const (
+	memoryBudget     = 12000
+	memoryCondenseTo = 10000
 )
 
 var memorySchema = map[string]any{
@@ -107,7 +115,7 @@ func memoryEditRules() string {
 
 const memoryRuleList = `
 Rules:
-- Short bullets, at most about 120 lines in all.
+- Each bullet one or two sentences, under about 200 characters. The whole memory stays under about 12000 characters: near that, merge overlapping bullets and drop the stalest items first, never an Attention item that is still open.
 - Merge new material into existing bullets instead of adding near-duplicates. Drop items that are resolved or no longer relevant.
 - Absolute dates (YYYY-MM-DD), never relative ones like "last week".
 - An open thread means something is left, not that it was never discussed. When a session touched one, add to its covered part with that session's date and take what is now done out of not yet; never leave a touched thread reading as untouched. Drop a thread once nothing is left.
@@ -159,9 +167,29 @@ func (s *Service) UpdateMemory(ctx context.Context, sessionID int64) error {
 	if err := json.Unmarshal(raw, &edits); err != nil {
 		return fmt.Errorf("parse memory edits: %w", err)
 	}
+	updated := applyMemoryEdits(mem.BodyMd, edits)
+	if len(updated) > memoryBudget {
+		return s.condenseMemory(ctx, req, updated, sessionID)
+	}
 	// Saved even when nothing changed, so the session counts as folded in.
-	_, err = s.store.SaveMemory(ctx, applyMemoryEdits(mem.BodyMd, edits), &sessionID)
+	_, err = s.store.SaveMemory(ctx, updated, &sessionID)
 	return err
+}
+
+// condenseMemory rewrites a memory that grew past its budget, once, and saves it
+// as folded in from source. Still over after that, it's saved as it came back.
+func (s *Service) condenseMemory(ctx context.Context, req Request, memory string, source int64) error {
+	prompt := fmt.Sprintf("[Condensing client memory] After this session's update, the client memory below is %d characters, over its budget of %d. "+
+		"Rewrite it in full in under %d characters: merge overlapping bullets, shorten long ones, and drop items that are resolved or stale. "+
+		"Keep every Attention item that is still open and every open thread's not-yet part. Nothing new.\n<updated_client_memory>\n%s\n</updated_client_memory>\n\n",
+		len(memory), memoryBudget, memoryCondenseTo, memory) + memoryRules()
+	if err := s.writeMemory(ctx, req, prompt, source); err != nil {
+		return err
+	}
+	if m, err := s.store.Memory(ctx); err == nil && len(m.BodyMd) > memoryBudget {
+		slog.Warn("client memory still over budget after condensing", "chars", len(m.BodyMd), "budget", memoryBudget)
+	}
+	return nil
 }
 
 // BackfillMemory rebuilds the client memory from every session note, oldest first.
