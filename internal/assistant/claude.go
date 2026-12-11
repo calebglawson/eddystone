@@ -136,7 +136,7 @@ var noteSchema = map[string]any{
 				"rated":     map[string]any{"type": "boolean", "description": "True only if the user gave this number themselves (e.g. 'about a 7'); false if you estimated it."},
 			},
 		}, "description": "Each feeling once; the same feeling about two people is two entries."},
-		"skills_discussed": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Library slugs discussed; outside frameworks by name."},
+		"skills_discussed": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Slugs of library skills discussed. Leave out techniques that aren't in the library."},
 	},
 }
 

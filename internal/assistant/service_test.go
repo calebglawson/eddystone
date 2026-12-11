@@ -142,13 +142,16 @@ func TestSessionFlow(t *testing.T) {
 	}
 
 	model.note = NoteDraft{Title: "Snapping at partner", SummaryMd: "You explored...", Themes: []string{"reactivity"},
-		Feelings: []Feeling{{Name: "shame", Intensity: 14}}, SkillsDiscussed: []string{"stop"}}
+		Feelings: []Feeling{{Name: "shame", Intensity: 14}}, SkillsDiscussed: []string{"stop", "Stimulus control (CBT for insomnia)"}}
 	note, err := svc.End(ctx, sess.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if note.SummaryMd != "You explored..." || len(note.Feelings) != 1 || note.Feelings[0].Intensity != 10 {
 		t.Errorf("note = %+v feelings=%v", note, note.Feelings)
+	}
+	if len(note.SkillsDiscussed) != 1 || note.SkillsDiscussed[0] != "stop" {
+		t.Errorf("skills = %v, want only the library's", note.SkillsDiscussed)
 	}
 	ended, _ := store.Session(ctx, sess.ID)
 	if ended.EndedAt == nil || ended.Title != "Snapping at partner" {

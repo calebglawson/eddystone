@@ -588,12 +588,25 @@ func (s *Service) End(ctx context.Context, sessionID int64) (*database.Note, err
 	}
 	n := database.Note{
 		SessionID: sessionID, SummaryMd: draft.SummaryMd, Themes: nonNil(draft.Themes),
-		Feelings: database.Feelings(nonNil(draft.Feelings)), SkillsDiscussed: nonNil(draft.SkillsDiscussed),
+		Feelings: database.Feelings(nonNil(draft.Feelings)), SkillsDiscussed: s.librarySlugs(draft.SkillsDiscussed),
 	}
 	if err := s.store.EndSession(ctx, sessionID, draft.Title, n); err != nil {
 		return nil, err
 	}
 	return s.store.Note(ctx, sessionID)
+}
+
+// librarySlugs keeps the slugs the library has: the note links each one, so a technique
+// from outside the library would read as one of its skills.
+func (s *Service) librarySlugs(slugs []string) []string {
+	lib := s.lib.Get()
+	out := []string{}
+	for _, slug := range slugs {
+		if _, ok := lib.Get(slug); ok {
+			out = append(out, slug)
+		}
+	}
+	return out
 }
 
 func nonNil[T any](s []T) []T {
