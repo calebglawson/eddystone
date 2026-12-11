@@ -691,7 +691,8 @@ func int64OrNull(v *int64) Expression {
 // said: every message after it (assistant turns and their tool results together)
 // and the cards that reply proposed but the user hasn't acted on. userText must
 // match that message, so a late discard can't remove an earlier exchange's reply.
-// withUser also removes that user message, undoing the send entirely.
+// withUser also takes back what the user said: every message they sent since
+// Eddy's last reply with text, so they can say it again differently.
 func (s *Store) DiscardReply(ctx context.Context, sessionID int64, userText string, withUser bool) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -711,7 +712,12 @@ func (s *Store) DiscardReply(ctx context.Context, sessionID int64, userText stri
 	}
 	from := id + 1
 	if withUser {
-		from = id
+		err = tx.QueryRowContext(ctx, `SELECT id, created_at FROM message WHERE session_id = $1 AND role = 'user' AND text <> ''
+			AND id > COALESCE((SELECT max(id) FROM message WHERE session_id = $1 AND role = 'assistant' AND text <> '' AND id < $2), 0)
+			ORDER BY id LIMIT 1`, sessionID, id).Scan(&from, &at)
+		if err != nil {
+			return 0, err
+		}
 	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM message WHERE session_id = $1 AND id >= $2`, sessionID, from)
 	if err != nil {

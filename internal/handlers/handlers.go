@@ -908,7 +908,7 @@ func (h *Handler) discardReply(c *gin.Context) {
 	}
 	var in struct {
 		Text string `json:"text"`
-		// Undo also removes the user's message, as if it was never sent.
+		// Undo also takes back everything the user said since Eddy last replied, as if never sent.
 		Undo bool `json:"undo"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil || strings.TrimSpace(in.Text) == "" {

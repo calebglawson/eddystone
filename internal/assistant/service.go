@@ -297,7 +297,7 @@ func mergeTurns(msgs []database.Message, opening string) []Turn {
 }
 
 // Discard removes the reply to the user's latest message (userText), after any
-// reply still being written has stopped. withUser removes the message itself too (undo send).
+// reply still being written has stopped. withUser takes back everything the user said since Eddy last replied too (undo).
 func (s *Service) Discard(ctx context.Context, sessionID int64, userText string, withUser bool) (int64, error) {
 	defer s.lock(sessionID)()
 	sess, err := s.store.Session(ctx, sessionID)

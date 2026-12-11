@@ -67,12 +67,12 @@ func TestDiscardReply(t *testing.T) {
 		t.Errorf("merged user turn = %s", final)
 	}
 
-	// Undo removes the user's message along with its reply.
-	if n, err := svc.Discard(ctx, sess.ID, "three", true); err != nil || n != 2 {
-		t.Fatalf("undo = %d, %v; want 2 (user, assistant)", n, err)
+	// Undo takes back everything said since Eddy's last reply ("two" and "three") and the reply to it.
+	if n, err := svc.Discard(ctx, sess.ID, "three", true); err != nil || n != 3 {
+		t.Fatalf("undo = %d, %v; want 3 (user, user, assistant)", n, err)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)
-	if got := msgs[len(msgs)-1]; got.Role != "user" || got.Text != "two" {
+	if got := msgs[len(msgs)-1]; got.Role != "assistant" || got.Text != "First." {
 		t.Errorf("last message after undo = %s %q", got.Role, got.Text)
 	}
 }
