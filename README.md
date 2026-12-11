@@ -79,7 +79,7 @@ Web lookups are a setting (Settings → Web lookups): off on a new install, on f
 - **Sources.** Each lookup searches only its own list of sites (catalogs and publishers for books, for example), and an answer that cites nothing comes back as "Nothing reliable found." The search refuses a whole request if a listed site blocks its crawler; a lookup then retries once without the sites named and logs them, and `ANTHROPIC_API_KEY=… go test -tags eval -run TestWebSites ./internal/assistant` checks every list after you edit one.
 - Query text is never logged.
 
-In `../eddystone-ui`, put `EDDYSTONE_DEV_API_TOKEN=<same api_token>` in `.env.local`, then `npm run dev`. The Vite proxy adds the bearer token.
+In `../eddystone-ui`, put `EDDYSTONE_DEV_API_TOKEN=<same api_token>` in `.env.local`, then `npm run dev`. The Vite proxy adds the bearer token, so dev skips the sign-in page; remove that line to try sign-in.
 
 ## Tests
 
@@ -197,7 +197,7 @@ Both are optional and unset by default. `extra_library_dirs` is a list of folder
 You're responsible for securing your deployment. Eddystone holds what you write about your life, so treat it like a private journal. These suggestions come from the author's own setup; they're a starting point, not a guarantee.
 
 1. Keep it on a private network: a VPN such as Tailscale or WireGuard, or your LAN. Don't port-forward it or put it on a public domain without a VPN in front.
-2. Keep Caddy's basic auth in front of everything. Use a long random password and a long random `api_token` (`openssl rand -hex 32`). Never commit the config or `.env` files.
+2. Create your login before anyone else can reach the app (see Signing in). Use a long random password from a password manager and a long random `api_token` (`openssl rand -hex 32`). Never commit the config or `.env` files.
 3. Use HTTPS, even on your LAN: recording needs a secure context, and transcripts are sensitive. Caddy's internal CA or Tailscale certificates both work.
 4. Keep Whisper, TTS and Postgres bound to localhost, so only Caddy listens on the network. eddystone-api always binds 127.0.0.1.
 5. Keep the Anthropic key in the config file only, with mode 600 and owned by the service user.
@@ -209,7 +209,20 @@ You're responsible for securing your deployment. Eddystone holds what you write 
 1. Build: `go build -o /usr/local/bin/eddystone-api ./cmd/eddystone-api`; copy `library/` to `/opt/eddystone/library` (the unit's working directory); run `npm run build` in `eddystone-ui`.
 2. Put the config at `/etc/eddystone/eddystone_config.json`, with `"data_dir": "/var/lib/eddystone"` (the unit's `StateDirectory`). Install poppler for book uploads (and tesseract to read scanned books) and `ffmpeg` to transcribe voice messages in conversations.
 3. Install `deploy/eddystone-api.service` and `deploy/eddystone-backup.{service,timer}`, filling in `REPLACE_WITH_SERVICE_USER`.
-4. Use `deploy/Caddyfile`: Caddy asks for your login (basic auth) and injects the bearer token on `/api/*`.
+4. Use `deploy/Caddyfile`. It terminates TLS and passes `/api/*` through; Eddystone asks for your login itself.
+
+## Signing in
+
+Eddystone has one login, made of a username and a password. The first visit asks you to create it, so create it before the app is reachable by anyone else. Settings → Sign-in changes it (which signs out every other browser) and signs this browser out (which also clears unsent drafts and unfinished questionnaire answers from it). A browser stays signed in for 2 days after its last use. Five wrong passwords in a row lock signing in for a minute.
+
+The sign-in page is a normal form, so password managers can fill it and save the password. Scripts can call `/api/*` with `Authorization: Bearer <api_token>` instead.
+
+Forgot the password? On the server, run `eddystone-api -config /etc/eddystone/eddystone_config.json -reset-login`. It asks for a new username and password in the terminal, replaces the login with them and signs out every browser. Your journal is untouched.
+
+**Moving from basic auth** (an older `deploy/Caddyfile`):
+1. Deploy this version without changing Caddy. Everything keeps working.
+2. While basic auth is still on, create the login in Settings → Sign-in.
+3. Remove **both** `basic_auth` and the `header_up Authorization` line from your Caddyfile, then reload Caddy. Removing only `basic_auth` leaves the app open to anyone who can reach it, because that header signs every request in.
 
 Backups: the timer runs `pg_dump -Fc` nightly and keeps 30 dumps. Test a restore with `createdb eddystone_restore && pg_restore -d eddystone_restore <dump>`.
 

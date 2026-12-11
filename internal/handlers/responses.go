@@ -12,6 +12,16 @@ import (
 // Response bodies that aren't a database row. The UI's TypeScript types are generated
 // from these (make types), so every JSON shape the API sends has a Go type.
 
+// AuthState says whether a login exists and whether this request is signed in. It's
+// served signed out, so it carries the crisis resources for the Safety page too.
+type AuthState struct {
+	Configured bool `json:"configured"`
+	SignedIn   bool `json:"signed_in"`
+	// CanSignOut: signed in with this browser's cookie, not only through the API token.
+	CanSignOut      bool   `json:"can_sign_out"`
+	CrisisResources string `json:"crisis_resources"`
+}
+
 type AppInfo struct {
 	NoticeVersion   string `json:"notice_version"`
 	Acknowledged    bool   `json:"acknowledged"`

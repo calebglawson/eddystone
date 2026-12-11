@@ -31,7 +31,7 @@ Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice (be
 - Schema: add a goose migration in `migrations/`, run `go run ./cmd/eddystone-api -config .eddystone_config.json -migrate-only`, then regenerate `.gen/` with jet (command in README). Never edit `.gen/` by hand. Migrations don't rewrite or drop user data unless the maintainer has decided to (e.g. removing a feature); say so in the migration and the commit.
 - Questionnaires live in `internal/instruments/defs/` and must carry `citation`, `source_url` and `license_note`. Add one only with terms that allow it; mark non-commercial terms with `"noncommercial": true`, and update THIRD_PARTY_NOTICES.md.
 - Skills live in `library/skills/`; describe techniques in your own words and cite the source (library/README.md).
-- Keep the safety behavior on: crisis prompt, PHQ-9 item 9 flag, consent before recording or transcript upload, and the first-use notice.
+- Keep the safety behavior on: crisis prompt, PHQ-9 item 9 flag, consent before recording or transcript upload, the first-use notice, and the sign-in (`internal/handlers/auth.go`: cookie or `api_token` on every `/api` route but the public `/api/auth` ones).
 - Never log message content or transcripts. Never commit `.eddystone_config.json`, `.env` or `data/`.
 - Invent example data. Names, relationships, workplaces and other details in code, tests, prompts, docs and commit messages are made up; never copy them from the user's sessions, screenshots, database or anything else they share.
 - Releases: both repos get the same `vX.Y.Z` tag and `UI_VERSION` names the UI tag; see README "Releasing". `scripts/update.sh` moves a checkout pair to a release.

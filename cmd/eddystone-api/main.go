@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -29,6 +30,7 @@ import (
 	"eddystone/internal/worker"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/term"
 
 	_ "github.com/lib/pq"
 )
@@ -42,6 +44,7 @@ func main() {
 	tidyThemes := flag.Bool("tidy-themes", false, "ask Claude which session themes are near-duplicates; print the alias map as JSON, change nothing, and exit")
 	tidyThemesApply := flag.String("tidy-themes-apply", "", "save an alias map file from -tidy-themes so Insights counts those themes as one (notes are not changed), and exit")
 	remindNow := flag.Bool("remind-now", false, "send the daily reminder now if anything is due, and exit")
+	resetLogin := flag.Bool("reset-login", false, "ask for a new username and password in the terminal, replace the login with them, sign out every browser, and exit")
 	flag.Parse()
 
 	cfg, err := config.Load(*configPath)
@@ -57,6 +60,13 @@ func main() {
 		fatal("failed to migrate database", err)
 	}
 	if *migrateOnly {
+		return
+	}
+	if *resetLogin {
+		if err := resetLoginCLI(database.NewStore(db)); err != nil {
+			fatal("reset login failed", err)
+		}
+		slog.Info("login replaced; every browser is signed out")
 		return
 	}
 
@@ -206,15 +216,47 @@ func main() {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
-	api := r.Group("/api", handlers.AuthMiddleware(cfg.APIToken))
+	auth := handlers.NewAuth(store, cfg.APIToken, cfg.CrisisResources)
+	auth.RegisterPublic(r.Group("/api"))
+	api := r.Group("/api", auth.Require())
+	auth.RegisterSignedIn(api)
 	h.Register(api)
 
-	// Loopback by default: Caddy terminates TLS and authenticates the browser.
+	// Loopback by default: Caddy terminates TLS; the browser signs in to Eddystone itself.
 	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	slog.Info("listening", "addr", addr)
 	if err := r.Run(addr); err != nil {
 		fatal("server stopped", err)
 	}
+}
+
+// resetLoginCLI asks for the new login in the terminal, so the app is never left without one.
+func resetLoginCLI(store *database.Store) error {
+	fd := int(os.Stdin.Fd())
+	if !term.IsTerminal(fd) {
+		return errors.New("run it in a terminal: it asks for the new password")
+	}
+	fmt.Fprint(os.Stderr, "New username: ")
+	username, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(os.Stderr, "New password (at least 12 characters): ")
+	password, err := term.ReadPassword(fd)
+	fmt.Fprintln(os.Stderr)
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(os.Stderr, "Same password again: ")
+	again, err := term.ReadPassword(fd)
+	fmt.Fprintln(os.Stderr)
+	if err != nil {
+		return err
+	}
+	if string(password) != string(again) {
+		return errors.New("the passwords don't match")
+	}
+	return handlers.SetLogin(context.Background(), store, username, string(password))
 }
 
 func fatal(msg string, err error) {

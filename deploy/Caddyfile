@@ -6,11 +6,11 @@
 #   EDDYSTONE_SITE_ADDRESS       host Caddy listens on, e.g. eddystone.home or 192.168.1.20
 #   EDDYSTONE_PORT               port eddystone-api listens on (matches "port" in the config file)
 #   EDDYSTONE_UI_DIST            absolute path to eddystone-ui's built dist/ directory
-#   EDDYSTONE_API_TOKEN          the same value as "api_token" in .eddystone_config.json
-#                              generate with: openssl rand -hex 32
-#   EDDYSTONE_UI_USER            username for the browser login prompt
-#   EDDYSTONE_UI_PASSWORD_HASH   bcrypt hash for that user
-#                              generate with: caddy hash-password
+#
+# Eddystone has its own sign-in page, so there's no basic auth here. Coming from an older
+# version of this file: create your login in Settings -> Sign-in first, while basic auth is
+# still on, then remove BOTH basic_auth and the `header_up Authorization` line. Removing
+# only basic_auth leaves the app open, because that header signs every request in.
 
 {$EDDYSTONE_SITE_ADDRESS} {
 	# Caddy's local CA. Each device on the LAN must trust Caddy's root cert once
@@ -21,21 +21,10 @@
 	# site address above with `http://`.
 	tls internal
 
-	# A client that already presents the API token skips the browser login prompt,
-	# so scripts can call /api/* directly without basic-auth credentials.
-	@needs_auth not header Authorization "Bearer {$EDDYSTONE_API_TOKEN}"
-	basic_auth @needs_auth {
-		{$EDDYSTONE_UI_USER} {$EDDYSTONE_UI_PASSWORD_HASH}
-	}
-
-
 	handle /api/* {
 		# Replies stream as server-sent events; flush each event immediately.
-		# Set unconditionally so browser sessions authenticated by basic_auth still
-		# satisfy the Go app's own bearer-token middleware.
 		reverse_proxy 127.0.0.1:{$EDDYSTONE_PORT} {
 			flush_interval -1
-			header_up Authorization "Bearer {$EDDYSTONE_API_TOKEN}"
 		}
 	}
 

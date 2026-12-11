@@ -30,7 +30,7 @@ type_mappings:
 packages:
   - path: "eddystone/internal/database"
     output_path: "../eddystone-ui/src/api/generated/database.ts"
-    exclude_files: ["date.go", "migrate.go"]
+    exclude_files: ["date.go", "migrate.go", "login.go"]
     enum_style: "union"
     optional_type: "null"
     frontmatter: |

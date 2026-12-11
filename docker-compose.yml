@@ -55,8 +55,6 @@ services:
     build:
       context: ../eddystone-ui
       dockerfile: ../eddystone/deploy/docker/ui.Dockerfile
-    environment:
-      EDDYSTONE_API_TOKEN: ${EDDYSTONE_API_TOKEN:-}
     ports:
       - "127.0.0.1:8443:8443"
     volumes:
