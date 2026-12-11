@@ -101,6 +101,8 @@ if [[ $VOICE == 1 ]]; then
     if [[ -s data/voice/whisper/$1 ]]; then echo "have $1"; else curl -fL --progress-bar -o "data/voice/whisper/$1.part" "$2" && mv "data/voice/whisper/$1.part" "data/voice/whisper/$1"; fi
   done
 
+  deploy/voice/fetch-voices.sh data/voice/kokoro-voices
+
   step "Voice: starting containers"
   docker compose --profile voice up -d whisper tts
   cfg_set whisper_url "http://127.0.0.1:8178"

@@ -15,7 +15,7 @@ Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice (be
 
 ## Voice (optional)
 
-- Local: `scripts/setup.sh --voice`. It uses CUDA images if `docker run --gpus all` works, CPU images otherwise, downloads models to `data/voice/` (about 1.7 GB), starts `docker compose --profile voice`, sets `whisper_url`/`tts_url`, and smoke-tests both. Restart `make dev` afterwards.
+- Local: `scripts/setup.sh --voice`. It uses CUDA images if `docker run --gpus all` works, CPU images otherwise, downloads models and six extra CC0 voices (`deploy/voice/kokoro-voices.txt`) to `data/voice/` (about 1.7 GB), starts `docker compose --profile voice`, sets `whisper_url`/`tts_url`, and smoke-tests both. Restart `make dev` afterwards.
 - Server with systemd: `sudo deploy/voice/install.sh` (needs the NVIDIA Container Toolkit).
 - The browser mic needs HTTPS or localhost.
 

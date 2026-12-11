@@ -31,8 +31,12 @@ services:
   tts:
     profiles: [voice]
     image: ${EDDYSTONE_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:latest}
+    # Adds the extra voices (deploy/voice/kokoro-voices.txt) beside Kokoro's own, then starts as the image would.
+    command: ["sh", "-c", "cp /extra-voices/*.pt api/src/voices/v1_0/ 2>/dev/null; exec ./entrypoint.sh"]
     ports:
       - "127.0.0.1:8880:8880"
+    volumes:
+      - ./data/voice/kokoro-voices:/extra-voices:ro
 
   api:
     profiles: [full]

@@ -30,6 +30,7 @@ By hand:
    sudo curl -L -o ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
    docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda
    docker pull ghcr.io/remsky/kokoro-fastapi-gpu:latest   # weights are inside the image
+   sudo deploy/voice/fetch-voices.sh /var/lib/eddystone-voice/kokoro-voices   # six extra CC0 voices, checksummed
    ```
 3. Units:
    ```sh

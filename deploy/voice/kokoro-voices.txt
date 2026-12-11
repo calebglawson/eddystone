@@ -1,0 +1,10 @@
+# Extra Kokoro voices from https://github.com/n33kos/kokoro-voices (CC0), pinned to one
+# commit. scripts/setup.sh --voice and deploy/voice/install.sh download each file and check
+# its sha256; the tts container copies them in beside Kokoro's own voices at start.
+# commit bbf160ee12f887b872d4f7f18ec0c29ce186086c
+af_amber.pt 471daa9809de3f45de5076b245db331a7fc87a306fe3400cd3356a67fc5744b2
+af_mica.pt 3f7ecf859dddcc64e3d04bb4c5d0d99751c991bcd864a3019abbeaf6ba68c6a3
+af_quartz.pt cf6c844943e5f6a91f44ea5b116b7c00a971c87bfc713a8bbdd1faedf819ea1c
+am_ash.pt 7c4c6447d1fb456f91daf4cd9eb788cb1f65d8d38e524862be1ba9e13e4fff2f
+am_granite.pt 9d564d9fda369753e96216fe306d132286b05eea342b4378fff6399443ef4544
+am_slate.pt c3a56146ae166f1754a67873734fe70df71a78803c9fea87e68c055ff6946ffd

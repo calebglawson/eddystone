@@ -38,6 +38,7 @@ fetch() {
 }
 fetch ggml-large-v3-turbo.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
 fetch ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+./fetch-voices.sh /var/lib/eddystone-voice/kokoro-voices
 docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda
 docker pull ghcr.io/remsky/kokoro-fastapi-gpu:latest
 

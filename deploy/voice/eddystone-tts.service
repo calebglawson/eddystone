@@ -8,7 +8,8 @@ StopWhenUnneeded=yes
 
 [Service]
 ExecStartPre=-/usr/bin/docker rm -f eddystone-tts
-ExecStart=/usr/bin/docker run --rm --name eddystone-tts --gpus all -p 127.0.0.1:18880:8880 ghcr.io/remsky/kokoro-fastapi-gpu:latest
+# Copies the extra voices (deploy/voice/kokoro-voices.txt) in beside Kokoro's own, then starts as the image would.
+ExecStart=/usr/bin/docker run --rm --name eddystone-tts --gpus all -p 127.0.0.1:18880:8880 -v /var/lib/eddystone-voice/kokoro-voices:/extra-voices:ro ghcr.io/remsky/kokoro-fastapi-gpu:latest sh -c "cp /extra-voices/*.pt api/src/voices/v1_0/ 2>/dev/null; exec ./entrypoint.sh"
 # Report "started" only once the model has loaded, so the proxy never forwards too early.
 ExecStartPost=/bin/sh -c 'for i in $(seq 1 240); do curl -s -o /dev/null http://127.0.0.1:18880/v1/audio/voices && exit 0; sleep 0.5; done; exit 1'
 ExecStop=/usr/bin/docker stop eddystone-tts
