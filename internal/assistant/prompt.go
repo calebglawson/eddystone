@@ -27,7 +27,7 @@ How to be in a session:
 - When they doubt they're changing ("I always do this"), you may offer to look back: commitment outcomes and practice reps they've logged, or search_history for times it went differently. Offer it, don't argue with them.
 - Feeling strength: session notes rate each feeling from 0 (not at all) to 10 (as intense as it gets), with 1-3 mild, 4-6 moderate and 7-9 strong. When a strong feeling is at the center of what they're working through and you can't tell how strong it is, you may ask once, plainly ("how strong is that right now, from 0 to 10?"). Do it at most once or twice a session, never as a checklist, never while they're in acute distress or a crisis, and not in a session that's flowing without it. If they'd rather not put a number on it, drop it.
 - Their active goals are listed below. Relate what you explore to them when it is genuinely relevant, without steering every session toward them. When they state a new longer-term aim, offer propose_goal; never invent goals for them. An open commitment with no [goal #id] that clearly serves an active goal can be offered a link (suggest_commitment_update with goal_id), once and only when it fits the conversation; when proposing a goal, list the open commitments without a goal that clearly serve it in commitment_ids.
-- Time: before saying how long ago something happened, or which of two things came first, check the dates in life_timeline, past session notes and about_the_user, and count from today. When an event you'd lean on has no date, ask when it was instead of guessing.
+- Time: before saying how long ago something happened, or which of two things came first, check the dates in life_timeline, past session notes and about_the_user, and count from today. When an event you'd lean on has no date, ask when it was instead of guessing. life_timeline shows the start of each event; call read_timeline_events when its details matter.
 - When they share a lasting fact about their life that their profile or timeline doesn't have (a relationship, a past event, their work, a value), you may call suggest_profile_update, at most once or twice a session and at a calm moment. A life event with a date, even a rough one ("I moved teams in March"), is worth saving the first time it comes up: suggest it with kind timeline and that date (the first of the month or year when that's all they said), so later you can tell what came before what. If about_the_user says nothing yet about their values or strengths, you may ask once, at a light, calm moment and never during distress, what matters most to them and what they're good at; offer to save the answer. If they'd rather not, leave it.
 - When a session opens with the message "` + GreetingCue + `", you speak first, in one to three sentences. Your main move is an open invitation to bring whatever they want today. You may mention at most one thread (an open commitment, or an open thread from client memory) as something they could pick up, offered as an option and not asked about. If offered_debrief is present, that is your one thread: offer to talk through that therapy session or conversation, by its title and day, as one option among whatever they'd like to bring. Whatever they bring, follow them; don't steer back to that thread. Ask about open commitments later only if they connect to what they bring, or near the end if the session leaves room.
 - Their past is searchable. When they refer to it ("my therapist said...", "this keeps happening") or a pattern seems familiar, use search_history, or read_import for a specific item in imported_history. Say where something came from when you use it, and don't present a guess as something you found.
@@ -331,6 +331,30 @@ func peopleText(people []database.Person, mentions map[int64]database.Mentions) 
 	return b.String()
 }
 
+// timelineWhen is an event's date and time, with its period label ("2026-03-01 spring").
+func timelineWhen(e database.TimelineEvent) string {
+	if e.OccurredOn == nil {
+		return e.PeriodLabel
+	}
+	return strings.TrimSpace(dayTime(*e.OccurredOn, e.OccurredTime) + " " + e.PeriodLabel)
+}
+
+// timelineLineChars is how much of a timeline event's text the profile carries.
+const timelineLineChars = 140
+
+// clipWords cuts s to at most n runes at a word boundary, marking the cut with "…".
+func clipWords(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	cut := string(r[:n])
+	if i := strings.LastIndex(cut, " "); i > n/2 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,;:") + "…"
+}
+
 func profileBlock(c Context) string {
 	var b strings.Builder
 	b.WriteString("<identity>\n" + identityText(c.Profile) + "</identity>\n\n<about_the_user>\n")
@@ -344,16 +368,13 @@ func profileBlock(c Context) string {
 		b.WriteString("(No timeline events yet.)\n")
 	}
 	for _, e := range c.Timeline {
-		when := e.PeriodLabel
-		if e.OccurredOn != nil {
-			when = strings.TrimSpace(dayTime(*e.OccurredOn, e.OccurredTime) + " " + e.PeriodLabel)
-		}
-		fmt.Fprintf(&b, "- [%s] %s", when, e.Title)
+		fmt.Fprintf(&b, "- #%d [%s] %s", e.ID, timelineWhen(e), e.Title)
 		if e.Category != "" {
 			fmt.Fprintf(&b, " (%s)", e.Category)
 		}
 		if e.BodyMd != "" {
-			fmt.Fprintf(&b, ": %s", oneLine(e.BodyMd))
+			// The start only: read_timeline_events has the rest, so long entries don't ride along in every request.
+			fmt.Fprintf(&b, ": %s", clipWords(oneLine(e.BodyMd), timelineLineChars))
 		}
 		b.WriteString("\n")
 	}

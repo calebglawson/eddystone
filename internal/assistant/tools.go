@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -137,6 +138,15 @@ func (s *Service) tools() []Tool {
 				"required":   []string{"person_id"},
 			},
 			Run: s.readPerson,
+		},
+		{
+			Name:        "read_timeline_events",
+			Description: "Read the full text of one to five life_timeline events by their #id, when their details matter.",
+			Schema: map[string]any{
+				"properties": map[string]any{"ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "minItems": 1, "maxItems": 5}},
+				"required":   []string{"ids"},
+			},
+			Run: s.readTimelineEvents,
 		},
 		{
 			Name:   "suggest_person_update",
@@ -695,6 +705,37 @@ func (s *Service) readSkill(_ context.Context, _ int64, input json.RawMessage, e
 	}
 	emit(Event{Type: "tool", Text: "Read skill: " + strings.Join(titles, ", ")})
 	return strings.Join(entries, "\n"), nil
+}
+
+func (s *Service) readTimelineEvents(ctx context.Context, _ int64, input json.RawMessage, _ func(Event)) (string, error) {
+	var in struct {
+		IDs []int64 `json:"ids"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return "", fmt.Errorf("input is not valid JSON: %w", err)
+	}
+	if len(in.IDs) == 0 || len(in.IDs) > 5 {
+		return "", errors.New("give one to five ids")
+	}
+	events, err := s.store.Timeline(ctx)
+	if err != nil {
+		return "", errors.New("could not read the timeline")
+	}
+	var b strings.Builder
+	for _, id := range in.IDs {
+		i := slices.IndexFunc(events, func(e database.TimelineEvent) bool { return e.ID == id })
+		if i < 0 {
+			fmt.Fprintf(&b, "#%d: no such timeline event\n\n", id)
+			continue
+		}
+		e := events[i]
+		fmt.Fprintf(&b, "#%d [%s] %s", e.ID, timelineWhen(e), e.Title)
+		if e.Category != "" {
+			fmt.Fprintf(&b, " (%s)", e.Category)
+		}
+		b.WriteString("\n" + cmp.Or(strings.TrimSpace(e.BodyMd), "(No details.)") + "\n\n")
+	}
+	return strings.TrimSpace(b.String()), nil
 }
 
 func (s *Service) readPerson(ctx context.Context, _ int64, input json.RawMessage, _ func(Event)) (string, error) {
