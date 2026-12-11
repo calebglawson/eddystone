@@ -3,12 +3,16 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
+
+	"eddystone/internal/database"
 )
 
 // Reps count toward a commitment's target, show beside it in Eddy's context, and go when
-// the session that logged them is deleted. A therapy item is added once and goes the same way.
+// the session that logged them is deleted. A therapy item is added once, can be
+// ticked off by id once, and goes the same way.
 func TestRepsAndTherapyItems(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)
@@ -59,6 +63,30 @@ func TestRepsAndTherapyItems(t *testing.T) {
 	add()
 	if got := add(); got != "Already on their bring-to-therapy list." {
 		t.Errorf("second add = %q", got)
+	}
+	open, _ := store.TherapyItems(ctx, false)
+	i := slices.IndexFunc(open, func(it database.TherapyItem) bool { return it.BodyMd == item })
+	if i < 0 {
+		t.Fatal("item not on the open list")
+	}
+	req, _ = svc.request(ctx, sess.ID, false)
+	if tail := systemText(req); !strings.Contains(tail, "- #"+jsonInt(open[i].ID)+" "+item) {
+		t.Errorf("bring_to_therapy lacks the item's id:\n%s", tail)
+	}
+	resolve := func() error {
+		_, err := svc.resolveTherapyItem(ctx, sess.ID, json.RawMessage(`{"id":`+jsonInt(open[i].ID)+`,"status":"brought"}`), noop)
+		return err
+	}
+	if err := resolve(); err != nil {
+		t.Fatal(err)
+	}
+	if err := resolve(); err == nil {
+		t.Error("ticking off an item that isn't open succeeded")
+	}
+	if done, _ := store.TherapyItems(ctx, true); !slices.ContainsFunc(done, func(it database.TherapyItem) bool {
+		return it.ID == open[i].ID && it.Status == database.TherapyItemStatusBrought
+	}) {
+		t.Error("item not marked brought")
 	}
 
 	if _, err := store.DeleteSession(ctx, sess.ID); err != nil {

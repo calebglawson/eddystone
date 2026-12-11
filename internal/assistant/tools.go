@@ -331,6 +331,19 @@ func (s *Service) tools() []Tool {
 			Run: s.addTherapyItem,
 		},
 		{
+			Name: "resolve_therapy_item",
+			Description: "Tick off an item on the user's bring-to-therapy list: brought (they raised it with their therapist) or dropped (no longer needed). " +
+				"Only after they've said yes to it; never on your own reading of a transcript.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"id":     map[string]any{"type": "integer", "description": "The item's #id from bring_to_therapy."},
+					"status": map[string]any{"type": "string", "enum": []string{"brought", "dropped"}},
+				},
+				"required": []string{"id", "status"},
+			},
+			Run: s.resolveTherapyItem,
+		},
+		{
 			Name: "note_safety_concern",
 			Description: "Call once when they say something suggesting they may harm themselves or someone else, or that they are in danger, alongside your reply. " +
 				"It saves nothing they said; it turns off web lookups for the rest of the session.",

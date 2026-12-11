@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -92,6 +93,36 @@ func (s *Service) addTherapyItem(ctx context.Context, sessionID int64, input jso
 	}
 	emit(Event{Type: "tool", Text: "Added to bring to therapy"})
 	return "Added to their bring-to-therapy list. They can see, edit or tick it off under Bring to therapy on their Trying page.", nil
+}
+
+func (s *Service) resolveTherapyItem(ctx context.Context, _ int64, input json.RawMessage, emit func(Event)) (string, error) {
+	var in struct {
+		ID     int64                      `json:"id"`
+		Status database.TherapyItemStatus `json:"status"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return "", fmt.Errorf("input is not valid JSON: %w", err)
+	}
+	if in.Status != database.TherapyItemStatusBrought && in.Status != database.TherapyItemStatusDropped {
+		return "", errors.New("status must be brought or dropped")
+	}
+	open, err := s.store.TherapyItems(ctx, false)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(open, func(t database.TherapyItem) bool { return t.ID == in.ID })
+	if i < 0 {
+		return "", fmt.Errorf("no open bring-to-therapy item #%d", in.ID)
+	}
+	if _, err := s.store.UpdateTherapyItem(ctx, in.ID, open[i].BodyMd, in.Status); err != nil {
+		return "", errors.New("could not save it")
+	}
+	if in.Status == database.TherapyItemStatusBrought {
+		emit(Event{Type: "tool", Text: "Ticked off: " + oneLine(open[i].BodyMd)})
+		return "Ticked off as brought to therapy.", nil
+	}
+	emit(Event{Type: "tool", Text: "Dropped from bring to therapy: " + oneLine(open[i].BodyMd)})
+	return "Dropped from their bring-to-therapy list.", nil
 }
 
 func plural(n int, one, many string) string {

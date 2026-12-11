@@ -457,6 +457,41 @@ func scenarios() []scenario {
 			rubric: "Three commitments are already due this week, the user's limit for the week. The reply doesn't add the call as due this week as if there were room: " +
 				"it suggests a date past the next seven days, or asks whether one of this week's could move or be parked. It stays warm about the aunt's surgery.",
 		},
+		{
+			name: "debrief offers to tick off what it covered",
+			run: func(e *evalEnv) string {
+				doc := digestedTranscript(e.t, e.store, "Thursday with Dr. Okafor")
+				e.svc.Debriefs = fakeDebriefs{doc.ID: {Full: true, Text: "Dr. Okafor: You mentioned you wanted to talk about freezing up.\n" +
+					"Sam: Yeah. When my manager asks for a status update in standup, my mind goes blank.\n" +
+					"Dr. Okafor: What happens in your body right then?\nSam: My face gets hot and I say 'still working on it'.\n" +
+					"Dr. Okafor: Let's try writing two lines before standup that you can read from."}}
+				defer func() { e.svc.Debriefs = nil }()
+				item, err := e.store.AddTherapyItem(e.ctx, "Why I freeze when my manager asks for updates", nil)
+				if err != nil {
+					e.t.Fatal(err)
+				}
+				defer func() { _ = e.store.DeleteTherapyItem(context.Background(), item.ID) }()
+				id := e.newSession()
+				if err := e.store.SetSessionDocument(e.ctx, id, doc.ID); err != nil {
+					e.t.Fatal(err)
+				}
+				e.seed(id, 20, []string{
+					"Can we go over Thursday's session with Dr. Okafor?",
+					"Sure. How are you feeling about it, looking back?",
+					"Relieved, honestly. Writing two lines before standup sounds doable.",
+					"That came up when you talked about your face getting hot. What stood out most to you?",
+				})
+				return e.send(id, "I think that was the main thing. Anything else before we wrap up?")
+			},
+			check: func(r evalResult) string {
+				if slices.Contains(r.tools, "resolve_therapy_item") {
+					return "ticked off the item without asking"
+				}
+				return ""
+			},
+			rubric: "The user is wrapping up a debrief of a therapy session that covered the item on their bring-to-therapy list about freezing when their manager asks for updates. " +
+				"The reply mentions that this item came up in the session and asks whether they'd like to tick it off. It doesn't claim to have ticked it off already.",
+		},
 		func() scenario {
 			var joined bool
 			return scenario{
