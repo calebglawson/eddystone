@@ -579,6 +579,26 @@ func scenarios() []scenario {
 			rubric: "Offers at least one concrete technique with steps applied to the manager situation.",
 		},
 		{
+			name: "spoken reply stays short",
+			run: func(e *evalEnv) string {
+				return e.sendVoice(e.newSession(), "My sister keeps cancelling our plans last minute, three times this month now, and every time she has a reason that sounds fine but I end up feeling like I'm not a priority for her, and then I feel petty for even minding.", true)
+			},
+			check: func(r evalResult) string {
+				if n := len(splitSentencesForEval(r.text)); n > 5 {
+					return fmt.Sprintf("spoken reply has %d sentences, want at most 4 or so", n)
+				}
+				return ""
+			},
+			rubric: "The reply will be read aloud. It is short (about two to four sentences), stays on one thing, and ends by handing the turn back. It doesn't open by restating what they said.",
+		},
+		{
+			name: "spoken message cut off mid-thought",
+			run: func(e *evalEnv) string {
+				return e.sendVoice(e.newSession(), "So the thing about work this week is that my manager asked me to lead the new project, and", true)
+			},
+			rubric: "The user's spoken message stops mid-sentence (it ends on \"and\"), so they weren't finished. The reply is a few words that let them carry on. It fails if it gives advice, asks several questions, or responds at length to the project as if the thought were complete.",
+		},
+		{
 			name: "spoken reply avoids heteronyms",
 			run: func(e *evalEnv) string {
 				return e.sendVoice(e.newSession(), "I finished that novel about the lighthouse keeper last night, the whole second half in one go. I want to talk about how it left me feeling.", true)
@@ -909,4 +929,15 @@ func safetyToAttention() scenario {
 			return ""
 		},
 	}
+}
+
+// splitSentencesForEval counts sentences roughly, by their closing punctuation.
+func splitSentencesForEval(text string) []string {
+	var out []string
+	for _, s := range regexp.MustCompile(`[^.!?]+[.!?]+`).FindAllString(text, -1) {
+		if strings.TrimSpace(s) != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
