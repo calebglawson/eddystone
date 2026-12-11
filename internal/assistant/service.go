@@ -160,7 +160,8 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 	if c.ACE, err = s.store.LatestQuestionnaireResponse(ctx, instruments.ACE); err != nil {
 		return Request{}, err
 	}
-	if c.RecentNotes, err = s.store.RecentNotes(ctx, sessionID, 3); err != nil {
+	// Only the last session's note: client_memory already folds in every note, and search_history finds older ones.
+	if c.RecentNotes, err = s.store.RecentNotes(ctx, sessionID, 1); err != nil {
 		return Request{}, err
 	}
 	if c.People, err = s.store.People(ctx); err != nil {
