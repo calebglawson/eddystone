@@ -270,7 +270,7 @@ func complete(p database.ProfileSuggestion) error {
 		}
 	case p.Kind == database.SuggestionKindTerm:
 		var f database.TermFields
-		if json.Unmarshal(p.Fields, &f) != nil || f.Clean().Term == "" || f.Clean().SayAs == "" {
+		if json.Unmarshal(p.Fields, &f) != nil || !f.Clean().Complete() {
 			return Invalid(database.ErrTermIncomplete.Error())
 		}
 	case p.Kind == database.SuggestionKindCommitment:

@@ -57,6 +57,19 @@ func TestSuggestTerm(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.DeleteTerm(context.Background(), saved.ID) })
 
+	// A misheard form alone is enough, and adding the term again keeps the spoken form
+	// while collecting every misheard form.
+	if _, err := run(`{"term":"MR","say_as":"","heard_as":[],"reason":""}`); err == nil {
+		t.Error("accepted a term with nothing to do")
+	}
+	if _, err := store.UpsertTerm(ctx, database.TermFields{Term: "QA", HeardAs: []string{"Kew A", " "}}); err != nil {
+		t.Fatal(err)
+	}
+	merged, err := store.UpsertTerm(ctx, database.TermFields{Term: "QA", HeardAs: []string{"cue a", "Kew A"}})
+	if err != nil || merged.SayAs != "Q A" || strings.Join(merged.HeardAs, "|") != "cue a|Kew A" {
+		t.Fatalf("merged = %+v, %v", merged, err)
+	}
+
 	req, err := svc.request(ctx, sess.ID, false)
 	if err != nil {
 		t.Fatal(err)

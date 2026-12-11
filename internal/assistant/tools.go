@@ -184,15 +184,16 @@ func (s *Service) tools() []Tool {
 		{
 			Name:   "suggest_term",
 			Strict: true,
-			Description: "Suggest a glossary entry after the user says the voice says a term wrong, such as an acronym read as a word. It changes only how replies are read aloud. " +
+			Description: "Suggest a glossary entry after the user says the voice says a term wrong (such as an acronym read as a word), or that dictation keeps mishearing it (their words come through as some other word). It changes only how replies are read aloud and how dictation is corrected. " +
 				"The user sees a card they can accept, edit or dismiss. If pending_profile_suggestions already has a card for the term, this shows that card again.",
 			Schema: map[string]any{
 				"properties": map[string]any{
-					"term":   map[string]any{"type": "string", "description": "The term exactly as written, with its capitals (e.g. 'QA')."},
-					"say_as": map[string]any{"type": "string", "description": "How it should be said, as plain words the voice reads correctly (e.g. 'Q A', 'quality assurance', 'kates')."},
-					"reason": map[string]any{"type": "string", "description": "One short sentence for the user."},
+					"term":     map[string]any{"type": "string", "description": "The term exactly as written, with its capitals (e.g. 'QA')."},
+					"say_as":   map[string]any{"type": "string", "description": "How it should be said, as plain words the voice reads correctly (e.g. 'Q A', 'quality assurance', 'kates'); empty if the voice already says it right."},
+					"heard_as": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "What dictation wrote instead of the term, exactly as it appeared in their message (e.g. 'Seafaces'); empty if it isn't misheard."},
+					"reason":   map[string]any{"type": "string", "description": "One short sentence for the user."},
 				},
-				"required": []string{"term", "say_as", "reason"},
+				"required": []string{"term", "say_as", "heard_as", "reason"},
 			},
 			Run: s.suggestTerm,
 		},
@@ -788,8 +789,8 @@ func (s *Service) suggestTerm(ctx context.Context, sessionID int64, input json.R
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
 	}
 	f := in.TermFields.Clean()
-	if f.Term == "" || f.SayAs == "" {
-		return "", errors.New("term and say_as are both required")
+	if !f.Complete() {
+		return "", errors.New("term is required, with say_as or heard_as")
 	}
 	same := func(p database.ProfileSuggestion) bool {
 		var g database.TermFields

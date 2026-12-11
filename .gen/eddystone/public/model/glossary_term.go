@@ -8,6 +8,7 @@
 package model
 
 import (
+	"github.com/lib/pq"
 	"time"
 )
 
@@ -17,4 +18,5 @@ type GlossaryTerm struct {
 	SayAs     string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	HeardAs   pq.StringArray
 }

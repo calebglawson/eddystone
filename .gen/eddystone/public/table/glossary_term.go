@@ -22,6 +22,7 @@ type glossaryTermTable struct {
 	SayAs     postgres.ColumnString
 	CreatedAt postgres.ColumnTimestampz
 	UpdatedAt postgres.ColumnTimestampz
+	HeardAs   postgres.ColumnStringArray
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -68,9 +69,10 @@ func newGlossaryTermTableImpl(schemaName, tableName, alias string) glossaryTermT
 		SayAsColumn     = postgres.StringColumn("say_as")
 		CreatedAtColumn = postgres.TimestampzColumn("created_at")
 		UpdatedAtColumn = postgres.TimestampzColumn("updated_at")
-		allColumns      = postgres.ColumnList{IDColumn, TermColumn, SayAsColumn, CreatedAtColumn, UpdatedAtColumn}
-		mutableColumns  = postgres.ColumnList{TermColumn, SayAsColumn, CreatedAtColumn, UpdatedAtColumn}
-		defaultColumns  = postgres.ColumnList{IDColumn, CreatedAtColumn, UpdatedAtColumn}
+		HeardAsColumn   = postgres.StringArrayColumn("heard_as")
+		allColumns      = postgres.ColumnList{IDColumn, TermColumn, SayAsColumn, CreatedAtColumn, UpdatedAtColumn, HeardAsColumn}
+		mutableColumns  = postgres.ColumnList{TermColumn, SayAsColumn, CreatedAtColumn, UpdatedAtColumn, HeardAsColumn}
+		defaultColumns  = postgres.ColumnList{IDColumn, CreatedAtColumn, UpdatedAtColumn, HeardAsColumn}
 	)
 
 	return glossaryTermTable{
@@ -82,6 +84,7 @@ func newGlossaryTermTableImpl(schemaName, tableName, alias string) glossaryTermT
 		SayAs:     SayAsColumn,
 		CreatedAt: CreatedAtColumn,
 		UpdatedAt: UpdatedAtColumn,
+		HeardAs:   HeardAsColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

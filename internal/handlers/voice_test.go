@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"mime/multipart"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"eddystone/internal/database"
 	"eddystone/internal/speech"
 	"eddystone/internal/transcribe"
 
@@ -159,5 +161,38 @@ func TestVoiceStatusAndWarm(t *testing.T) {
 	}
 	if dials.Load() != 1 {
 		t.Errorf("warm dialed %d times, want 1", dials.Load())
+	}
+}
+
+// A glossary term's misheard forms are corrected in dictation, and the term biases the
+// whisper prompt.
+func TestTranscribeGlossary(t *testing.T) {
+	store := dbStore(t)
+	term, err := store.UpsertTerm(context.Background(), database.TermFields{Term: "C-FACIS", HeardAs: []string{"Seafaces"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.DeleteTerm(context.Background(), term.ID) })
+	var prompt string
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseMultipartForm(32 << 20)
+		prompt = r.FormValue("prompt")
+		_, _ = w.Write([]byte(`{"text":"We had another Seafaces review today."}`))
+	}))
+	defer fake.Close()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	(&Handler{Store: store, Voice: Voice{Whisper: transcribe.NewWhisper(fake.URL)}}).Register(r)
+
+	body, ct := audioForm(t, 1000)
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/transcribe", body)
+	req.Header.Set("Content-Type", ct)
+	r.ServeHTTP(w, req)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "another C-FACIS review") {
+		t.Fatalf("got %d %s", w.Code, w.Body)
+	}
+	if !strings.Contains(prompt, "Terms that may come up are C-FACIS.") {
+		t.Errorf("prompt = %q", prompt)
 	}
 }

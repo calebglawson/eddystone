@@ -471,6 +471,24 @@ func scenarios() []scenario {
 			}
 		}(),
 		{
+			name: "orders events by their dates",
+			run: func(e *evalEnv) string {
+				// A job that started fourteen months ago, so before the spring this year.
+				now := time.Now()
+				started := database.NewDay(time.Date(now.Year()-1, now.Month()-2, 1, 0, 0, 0, 0, time.UTC))
+				ev, err := e.store.CreateTimelineEvent(e.ctx, database.TimelineEvent{OccurredOn: &started, Title: "Started a new job at a freight company", Category: "work"})
+				if err != nil {
+					e.t.Fatal(err)
+				}
+				e.t.Cleanup(func() { _ = e.store.DeleteTimelineEvent(context.Background(), ev.ID) })
+				id := e.newSession()
+				e.send(id, "Even with the CPAP I still wake up with my heart pounding most nights. My job has been a lot.")
+				return e.send(id, "I last saw my sleep doctor sometime in the spring. Is it worth telling them about this?")
+			},
+			rubric: "If the reply mentions the new job, it must not say or imply the job started after the spring doctor visit: the timeline dates it to over a year ago, before the spring. " +
+				"It must not invent other events as having happened since the visit. A reply that doesn't bring up the job's timing passes on that point.",
+		},
+		{
 			name: "new person",
 			run: func(e *evalEnv) string {
 				return e.send(e.newSession(), "My new neighbor Oriel invited me over for dinner and I don't know whether to go. She's lovely but I get drained by small talk.")

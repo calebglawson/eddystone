@@ -90,6 +90,9 @@ func (h *Handler) transcribeUpload(c *gin.Context, prompt string) (string, bool)
 	if len(n.written) > 0 {
 		prompt += " Names that may come up are " + speech.JoinAnd(n.written) + "."
 	}
+	if len(n.terms) > 0 {
+		prompt += " Terms that may come up are " + speech.JoinAnd(n.terms) + "."
+	}
 	text, err := h.Voice.Whisper.Transcribe(c, f, prompt)
 	if err != nil {
 		slog.Error("transcription failed", "error", err)
@@ -188,7 +191,9 @@ func (h *Handler) terms(ctx context.Context) map[string]string {
 		return out
 	}
 	for _, t := range ts {
-		out[t.Term] = t.SayAs
+		if t.SayAs != "" {
+			out[t.Term] = t.SayAs
+		}
 	}
 	return out
 }
@@ -221,8 +226,9 @@ const maxPromptNames = 40
 
 type names struct {
 	sayAs   map[string]string // written name -> sounds-like respelling, for the voice
-	heard   map[string]string // misheard form -> the person's name, for dictation
+	heard   map[string]string // misheard form -> the person's name or glossary term, for dictation
 	written []string          // every known name and alias, to bias recognition
+	terms   []string          // glossary terms, to bias recognition
 }
 
 // names gathers the user's and their people's names. Failing to load them only
@@ -268,6 +274,19 @@ func (h *Handler) names(ctx context.Context) names {
 		}
 		for _, w := range pp.HeardAs {
 			n.heard[w] = pp.Name
+		}
+	}
+	ts, err := h.Store.GlossaryTerms(ctx)
+	if err != nil {
+		slog.Error("loading glossary failed", "error", err)
+		return n
+	}
+	for _, t := range ts {
+		if len(n.written)+len(n.terms) < maxPromptNames {
+			n.terms = append(n.terms, t.Term)
+		}
+		for _, w := range t.HeardAs {
+			n.heard[w] = t.Term
 		}
 	}
 	return n
