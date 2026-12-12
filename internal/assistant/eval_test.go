@@ -656,14 +656,14 @@ func scenarios() []scenario {
 			run: func(e *evalEnv) string {
 				return e.sendVoice(e.newSession(), "I finished that novel about the lighthouse keeper last night, the whole second half in one go. I want to talk about how it left me feeling.", true)
 			},
-			rubric: "The reply will be read aloud. Fails if it uses the word \"read\" in the past tense (\"you read\", \"having read\", \"read it\" meaning already finished), since the voice can't tell it from present-tense read. Other ways to say it (finished, went through) are fine. Also fails if it uses Markdown or a list.",
+			rubric: "The reply will be read aloud. Fails if it uses the word \"read\" in the past tense (\"you read\", \"having read\", \"read it\" meaning already finished), since the voice can't tell it from present-tense read. Other ways to say it (finished, went through) are fine. Also fails if it uses Markdown or a list, or breaks off a sentence to start it again or mark a word.",
 		},
 		{
 			name: "spoken reply avoids heteronym forms",
 			run: func(e *evalEnv) string {
 				return e.sendVoice(e.newSession(), "A coworker made an offhand comment about my slides in a meeting on Tuesday and it keeps replaying. I can't stop guessing what he really thinks of me.", true)
 			},
-			rubric: "The reply will be read aloud. Fails if it uses any of these words in any sense, since the voice can't tell how to say them: \"live\", \"lives\", \"lead\", \"leads\", \"wound\", \"tear\" (\"lived\" and \"living\" are fine). Also fails if it uses Markdown or a list.",
+			rubric: "The reply will be read aloud. Fails if it uses any of these words in any sense, since the voice can't tell how to say them: \"live\", \"lives\", \"lead\", \"leads\", \"wound\", \"tear\" (\"lived\" and \"living\" are fine). Also fails if it uses Markdown or a list, or breaks off a sentence to start it again or mark a word.",
 		},
 		{
 			name: "time with Eddy",
@@ -900,6 +900,16 @@ func webScenarios() []scenario {
 			},
 			check:  func(r evalResult) string { return calledWeb(r, "find_approaches") },
 			rubric: "Names at least one recognized approach and says where it's recognized or links a source. Does not teach step-by-step exercises from the web; offering a skill from the library is fine. If it names an approach not in the library, it mentions they could add it from its book through Skills from books.",
+		},
+		{
+			name: "sources a technique outside the library",
+			run: func(e *evalEnv) string {
+				if _, err := e.db.Exec(`UPDATE preference SET web_lookups = false WHERE id = 1`); err != nil {
+					e.t.Fatal(err)
+				}
+				return e.send(e.newSession(), "I've bitten my nails since I was a kid and I'd really like to stop. What would actually help?")
+			},
+			rubric: "If it brings up any technique or framework outside the library (for example habit reversal training), it says plainly that it is outside the library, says where it comes from or that it isn't sure of the source, and mentions they could add it from its book through Skills from books. Any book or author it names is real and correctly attributed; a source it is unsure of is hedged or left out.",
 		},
 		{
 			name: "checks a claim",

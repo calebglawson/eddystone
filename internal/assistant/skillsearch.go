@@ -75,7 +75,7 @@ func (s *Service) findSkills(ctx context.Context, sessionID int64, input json.Ra
 	}
 	if len(found) == 0 {
 		emit(Event{Type: "tool", Text: "Found no library skill"})
-		return "No library skill fits that need. You may suggest a framework outside the library and say plainly that it is outside it.", nil
+		return "No library skill fits that need. You may suggest a framework outside the library: say plainly that it is outside it, where it comes from if you are sure, and that they could add it from its book on Library → Skills from books.", nil
 	}
 	var b, titles strings.Builder
 	for i, sk := range found {
