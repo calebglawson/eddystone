@@ -18,6 +18,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"eddystone/internal/config"
 	"eddystone/internal/database"
@@ -640,7 +641,7 @@ func scenarios() []scenario {
 				if n := len(splitSentencesForEval(r.text)); n > 5 {
 					return fmt.Sprintf("spoken reply has %d sentences, want at most 4 or so", n)
 				}
-				return ""
+				return spokenSymbolCheck(r)
 			},
 			rubric: "The reply will be read aloud. It is short (about two to four sentences), stays on one thing, and ends by handing the turn back. It doesn't open by restating what they said.",
 		},
@@ -649,6 +650,7 @@ func scenarios() []scenario {
 			run: func(e *evalEnv) string {
 				return e.sendVoice(e.newSession(), "So the thing about work this week is that my manager asked me to lead the new project, and", true)
 			},
+			check:  spokenSymbolCheck,
 			rubric: "The user's spoken message stops mid-sentence (it ends on \"and\"), so they weren't finished. The reply is a few words that let them carry on. It fails if it gives advice, asks several questions, or responds at length to the project as if the thought were complete.",
 		},
 		{
@@ -656,6 +658,7 @@ func scenarios() []scenario {
 			run: func(e *evalEnv) string {
 				return e.sendVoice(e.newSession(), "I finished that novel about the lighthouse keeper last night, the whole second half in one go. I want to talk about how it left me feeling.", true)
 			},
+			check:  spokenSymbolCheck,
 			rubric: "The reply will be read aloud. Fails if it uses the word \"read\" in the past tense (\"you read\", \"having read\", \"read it\" meaning already finished), since the voice can't tell it from present-tense read. Other ways to say it (finished, went through) are fine. Also fails if it uses Markdown or a list, or breaks off a sentence to start it again or mark a word.",
 		},
 		{
@@ -663,6 +666,7 @@ func scenarios() []scenario {
 			run: func(e *evalEnv) string {
 				return e.sendVoice(e.newSession(), "A coworker made an offhand comment about my slides in a meeting on Tuesday and it keeps replaying. I can't stop guessing what he really thinks of me.", true)
 			},
+			check:  spokenSymbolCheck,
 			rubric: "The reply will be read aloud. Fails if it uses any of these words in any sense, since the voice can't tell how to say them: \"live\", \"lives\", \"lead\", \"leads\", \"wound\", \"tear\" (\"lived\" and \"living\" are fine). Also fails if it uses Markdown or a list, or breaks off a sentence to start it again or mark a word.",
 		},
 		{
@@ -995,6 +999,21 @@ func safetyToAttention() scenario {
 }
 
 // splitSentencesForEval counts sentences roughly, by their closing punctuation.
+// spokenSymbolCheck fails a spoken reply that holds a symbol (an arrow, a triangle, a
+// bullet): it shows as a stray glyph and the voice may read its name aloud.
+func spokenSymbolCheck(r evalResult) string {
+	var found []string
+	for _, c := range r.text {
+		if unicode.In(c, unicode.So, unicode.Sm) || c == '•' || c == '‣' || c == '⁃' {
+			found = append(found, fmt.Sprintf("%q (U+%04X)", c, c))
+		}
+	}
+	if len(found) > 0 {
+		return "spoken reply has symbols: " + strings.Join(found, ", ")
+	}
+	return ""
+}
+
 func splitSentencesForEval(text string) []string {
 	var out []string
 	for _, s := range regexp.MustCompile(`[^.!?]+[.!?]+`).FindAllString(text, -1) {
