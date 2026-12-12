@@ -45,7 +45,7 @@ var defaultEffort = map[string]string{
 	"find_people":    "low",
 	"identity":       "low",
 	"person":         "low",
-	"skill_overlap":  "low",
+	"skill_overlap":  "medium",
 	"skill_retag":    "low",
 	"skill_search":   "low",
 	"image_describe": "low",

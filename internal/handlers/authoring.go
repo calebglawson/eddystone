@@ -470,9 +470,19 @@ func (h *Handler) listOverlaps(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-// findOverlaps asks Claude for skills that overlap, replacing the open suggestions.
+// findOverlaps asks Claude for skills that overlap and adds new groups to the open ones.
+// An optional {"slugs": [...]} limits it to groups containing one of those skills.
 func (h *Handler) findOverlaps(c *gin.Context) {
-	groups, err := h.Drafter.Overlaps(c)
+	var in struct {
+		Slugs []string `json:"slugs"`
+	}
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&in); err != nil {
+			badRequest(c, err.Error())
+			return
+		}
+	}
+	groups, err := h.Drafter.Overlaps(c, in.Slugs)
 	if err != nil {
 		fail(c, err)
 		return

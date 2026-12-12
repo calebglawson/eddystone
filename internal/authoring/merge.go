@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,15 +33,51 @@ var overlapSchema = map[string]any{
 
 const overlapSystem = `You review a personal library of therapy and self-help skills for entries that overlap enough to merge into one.
 
-Group skills only when a reader would reach for them in the same situation and they teach mostly the same method, so one well-written entry could hold both. Skills from different frameworks can overlap. Don't group skills that merely share a theme (two different distress skills are not a merge). Return no groups when nothing overlaps. Use only slugs from the list.`
+Group skills only when a reader would reach for them in the same situation and they teach mostly the same method, so one well-written entry could hold both. Skills from different frameworks can overlap. Don't group skills that merely share a theme (two different distress skills are not a merge). Return every group you find, not a sample, and no groups when nothing overlaps. Use only slugs from the list.
 
-// Overlaps asks Claude which skills overlap enough to merge.
-func (d *Drafter) Overlaps(ctx context.Context) ([]database.MergeSuggestion, error) {
+Pairs listed as not duplicates were reviewed and judged distinct: never group them together again. Pairs listed as already suggested are on the list already: don't return a group made only of those. When skills are marked [new], return only groups that include at least one of them.`
+
+// Overlaps asks Claude which skills overlap enough to merge. With newSlugs, it returns only
+// groups containing one of them. Pairs already dismissed never come back in a group.
+func (d *Drafter) Overlaps(ctx context.Context, newSlugs []string) ([]database.MergeSuggestion, error) {
 	lib := d.Library.Get()
+	dismissed, suggested, err := d.Store.ReviewedPairs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	isNew := map[string]bool{}
+	for _, s := range newSlugs {
+		if _, ok := lib.Get(s); ok {
+			isNew[s] = true
+		}
+	}
+	if len(newSlugs) > 0 && len(isNew) == 0 {
+		return []database.MergeSuggestion{}, nil
+	}
 	var list strings.Builder
 	for _, s := range lib.All() {
-		fmt.Fprintf(&list, "- %s | %s | %s | when: %s\n", s.Slug, s.Title, s.Framework, s.WhenToUse)
+		mark := ""
+		if isNew[s.Slug] {
+			mark = "[new] "
+		}
+		fmt.Fprintf(&list, "- %s%s | %s | %s | when: %s\n", mark, s.Slug, s.Title, s.Framework, s.WhenToUse)
 	}
+	writePairs := func(title string, pairs map[[2]string]bool) {
+		var lines []string
+		for p := range pairs {
+			_, a := lib.Get(p[0])
+			_, b := lib.Get(p[1])
+			if a && b {
+				lines = append(lines, "- "+p[0]+" + "+p[1])
+			}
+		}
+		if len(lines) > 0 {
+			sort.Strings(lines)
+			fmt.Fprintf(&list, "\n%s:\n%s\n", title, strings.Join(lines, "\n"))
+		}
+	}
+	writePairs("Not duplicates (reviewed)", dismissed)
+	writePairs("Already suggested", suggested)
 	raw, err := d.Model.Structured(ctx, assistant.Request{Kind: "skill_overlap", System: []assistant.SystemBlock{{Text: overlapSystem, Label: "instructions"}}}, "Library:\n"+list.String(), overlapSchema)
 	if err != nil {
 		return nil, err
@@ -64,12 +101,25 @@ func (d *Drafter) Overlaps(ctx context.Context) ([]database.MergeSuggestion, err
 				slugs = append(slugs, s)
 			}
 		}
-		if len(slugs) >= 2 {
+		slugs = withoutDismissed(slugs, dismissed)
+		if len(slugs) >= 2 && (len(isNew) == 0 || slices.ContainsFunc(slugs, func(s string) bool { return isNew[s] })) {
 			sort.Strings(slugs)
 			groups = append(groups, database.MergeSuggestion{Slugs: slugs, Reason: strings.TrimSpace(g.Reason)})
 		}
 	}
 	return groups, nil
+}
+
+// withoutDismissed drops, from a group, members that were judged distinct from another
+// member, keeping the earlier one of each dismissed pair.
+func withoutDismissed(slugs []string, dismissed map[[2]string]bool) []string {
+	var out []string
+	for _, s := range slugs {
+		if !slices.ContainsFunc(out, func(k string) bool { return dismissed[database.PairOf(k, s)] }) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // --- merging

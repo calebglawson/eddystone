@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/lib/pq"
@@ -68,5 +69,48 @@ func TestMergeSuggestionLifecycle(t *testing.T) {
 	}
 	if n := open(); n != 0 {
 		t.Fatalf("approved merge came back: %d", n)
+	}
+}
+
+// A new search adds to the open list instead of replacing it, and a group comes in only
+// when it has a pair no earlier suggestion grouped: a dismissed pair inside a bigger
+// group adds nothing.
+func TestMergeSuggestionsAccumulate(t *testing.T) {
+	db, s := testStore(t)
+	ctx := context.Background()
+	reset := func() {
+		if _, err := db.Exec(`DELETE FROM skill_merge_suggestion`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reset()
+	t.Cleanup(reset)
+	group := func(slugs ...string) MergeSuggestion { return MergeSuggestion{Slugs: slugs, Reason: "r"} }
+
+	if err := s.AddMergeSuggestions(ctx, []MergeSuggestion{group("a", "b"), group("c", "d")}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.MergeSuggestions(ctx)
+	if err := s.SetMergeSuggestionStatus(ctx, list[0].ID, "dismissed"); err != nil {
+		t.Fatal(err)
+	}
+	// b+a was dismissed and c+d is open: neither group is new. e+f is.
+	if err := s.AddMergeSuggestions(ctx, []MergeSuggestion{group("a", "b"), group("c", "d"), group("e", "f")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddMergeSuggestions(ctx, []MergeSuggestion{group("a", "b", "c")}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.MergeSuggestions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, g := range list {
+		got = append(got, strings.Join(g.Slugs, "+"))
+	}
+	// a+b+c holds the ungrouped pairs a+c and b+c, so it comes in; c+d stayed open.
+	if want := "c+d e+f a+b+c"; strings.Join(got, " ") != want {
+		t.Fatalf("open suggestions = %v, want %s", got, want)
 	}
 }

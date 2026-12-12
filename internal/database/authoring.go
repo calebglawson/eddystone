@@ -240,23 +240,78 @@ func (s *Store) MergeSuggestions(ctx context.Context) ([]MergeSuggestion, error)
 	return out, rows.Err()
 }
 
-// AddMergeSuggestions stores new overlap groups, skipping any group already suggested
-// (in any status, so dismissed ones stay dismissed) and replacing still-open ones.
+// PairOf is a and b in sorted order, a key for a pair of skills.
+func PairOf(a, b string) [2]string {
+	if a > b {
+		a, b = b, a
+	}
+	return [2]string{a, b}
+}
+
+func pairsOf(slugs []string) [][2]string {
+	var out [][2]string
+	for i := range slugs {
+		for _, b := range slugs[i+1:] {
+			out = append(out, PairOf(slugs[i], b))
+		}
+	}
+	return out
+}
+
+// ReviewedPairs is every pair of skills that have shared a merge suggestion: dismissed
+// ones were judged not to be duplicates; the rest are open, drafted or already merged.
+func (s *Store) ReviewedPairs(ctx context.Context) (dismissed, other map[[2]string]bool, err error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT slugs, status FROM skill_merge_suggestion`)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+	dismissed, other = map[[2]string]bool{}, map[[2]string]bool{}
+	for rows.Next() {
+		var slugs pq.StringArray
+		var status string
+		if err := rows.Scan(&slugs, &status); err != nil {
+			return nil, nil, err
+		}
+		for _, p := range pairsOf(slugs) {
+			if status == "dismissed" {
+				dismissed[p] = true
+			} else {
+				other[p] = true
+			}
+		}
+	}
+	return dismissed, other, rows.Err()
+}
+
+// AddMergeSuggestions adds new overlap groups to the open list. Open ones stay, and a group
+// is skipped unless it has a pair of skills no earlier suggestion grouped, so a dismissed
+// pair doesn't come back inside a different group and the list settles instead of churning.
 func (s *Store) AddMergeSuggestions(ctx context.Context, groups []MergeSuggestion) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
-	if _, err := tx.ExecContext(ctx, `DELETE FROM skill_merge_suggestion WHERE status = 'proposed'`); err != nil {
+	dismissed, other, err := s.ReviewedPairs(ctx)
+	if err != nil {
 		return err
 	}
 	for _, g := range groups {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO skill_merge_suggestion (slugs, reason)
-			SELECT $1, $2 WHERE NOT EXISTS (SELECT 1 FROM skill_merge_suggestion WHERE slugs @> $1 AND slugs <@ $1)`,
-			g.Slugs, g.Reason); err != nil {
+		fresh := false
+		for _, p := range pairsOf(g.Slugs) {
+			if !dismissed[p] && !other[p] {
+				fresh = true
+			}
+		}
+		if !fresh {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO skill_merge_suggestion (slugs, reason) VALUES ($1, $2)`, g.Slugs, g.Reason); err != nil {
 			return err
+		}
+		for _, p := range pairsOf(g.Slugs) {
+			other[p] = true
 		}
 	}
 	return tx.Commit()

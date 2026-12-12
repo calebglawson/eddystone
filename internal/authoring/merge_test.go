@@ -122,3 +122,66 @@ func TestMergeUsesSourcePages(t *testing.T) {
 		t.Errorf("commitment skill = %v", got.SkillSlug)
 	}
 }
+
+type overlapModel struct{ prompt, reply string }
+
+func (m *overlapModel) Structured(_ context.Context, _ assistant.Request, prompt string, _ map[string]any) (json.RawMessage, error) {
+	m.prompt = prompt
+	return json.RawMessage(m.reply), nil
+}
+
+// The search tells the model which pairs were dismissed, removes a dismissed pair from a
+// group anyway, and with new skills keeps only groups that contain one.
+func TestOverlapsRespectsReviewedPairs(t *testing.T) {
+	dsn := os.Getenv("EDDYSTONE_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("EDDYSTONE_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := database.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	reset := func() { _, _ = db.Exec(`DELETE FROM skill_merge_suggestion`) }
+	reset()
+	t.Cleanup(reset)
+	store := database.NewStore(db)
+	var seed []library.Skill
+	for _, slug := range []string{"check-the-facts", "defusion", "dear-man", "committed-action", "completing-the-stress-cycle"} {
+		seed = append(seed, library.Skill{Slug: slug, Title: slug})
+	}
+	lib, err := library.NewStore(ctx, seed, func(context.Context) (library.Authored, error) { return library.Authored{}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO skill_merge_suggestion (slugs, reason, status) VALUES ('{check-the-facts,defusion}', 'r', 'dismissed')`); err != nil {
+		t.Fatal(err)
+	}
+	model := &overlapModel{reply: `{"groups":[
+		{"slugs":["defusion","check-the-facts","dear-man"],"reason":"x"},
+		{"slugs":["committed-action","completing-the-stress-cycle"],"reason":"y"}]}`}
+	d := &Drafter{Store: store, Model: model, Library: lib}
+
+	groups, err := d.Overlaps(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(model.prompt, "Not duplicates (reviewed):\n- check-the-facts + defusion") {
+		t.Fatalf("prompt doesn't list the dismissed pair:\n%s", model.prompt)
+	}
+	if len(groups) != 2 || strings.Join(groups[0].Slugs, "+") != "dear-man+defusion" {
+		t.Fatalf("groups = %+v, want the dismissed check-the-facts dropped from the first", groups)
+	}
+
+	groups, err = d.Overlaps(ctx, []string{"dear-man"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(model.prompt, "- [new] dear-man |") || len(groups) != 1 {
+		t.Fatalf("with a new skill, groups = %+v", groups)
+	}
+}
