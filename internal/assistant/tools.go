@@ -298,13 +298,44 @@ func (s *Service) tools() []Tool {
 			Run: s.readSkill,
 		},
 		{
+			Name: "read_track_record",
+			Description: "Look up what the user finished or let go of, which your context leaves out: done and dropped commitments with how they went and their helpfulness rating, achieved and dropped goals, or bring-to-therapy items they resolved. Newest first. " +
+				"Call it before proposing a commitment or goal like ones they may have tried, or when they ask what they've tried or how something went. Not every turn.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"kind":       map[string]any{"type": "string", "enum": []string{"commitments", "goals", "therapy_items"}},
+					"skill_slug": map[string]any{"type": []string{"string", "null"}, "description": "Commitments: only those using this skill."},
+					"goal_id":    map[string]any{"type": []string{"integer", "null"}, "description": "Commitments linked to this goal, or this goal."},
+					"query":      map[string]any{"type": "string", "description": "Words that must all appear, such as sleep or walk; empty for any."},
+					"limit":      map[string]any{"type": "integer", "description": "How many, newest first; default 15, at most 40."},
+				},
+				"required": []string{"kind"},
+			},
+			Run: s.readTrackRecord,
+		},
+		{
+			Name: "get_patterns",
+			Description: "How their feelings and themes changed over time, month by month, from session notes: each feeling's count and average intensity, who or what they were about, and the top themes by quarter. " +
+				"Call it when they ask how things with someone, or a feeling, have changed over time. Intensities are estimates from their words unless they rated them; say so.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"person_id": map[string]any{"type": []string{"integer", "null"}, "description": "Only feelings about this person, by id from people."},
+					"feeling":   map[string]any{"type": "string", "description": "Only feelings whose name contains this, such as guilt; empty for all."},
+					"months":    map[string]any{"type": "integer", "description": "How far back; default 12, at most 36."},
+				},
+				"required": []string{},
+			},
+			Run: s.getPatterns,
+		},
+		{
 			Name: "get_measures",
-			Description: "Look up the user's validated questionnaire results: latest and previous score and date, what each score means, published bands, cutoffs and sample norms with percentiles, and the reading shown on their results page. " +
+			Description: "Look up the user's validated questionnaire results: latest and previous score and date (or every result, newest first, with history), what each score means, published bands, cutoffs and sample norms with percentiles, and the reading shown on their results page. " +
 				"Only call this when the user asks about their scores, symptoms over time, or progress.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"codes": map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": s.instrumentCodes()},
 						"description": "Instruments to look up; an empty array means all taken so far."},
+					"history": map[string]any{"type": "boolean", "description": "List every result, not just the latest two: for questions about the longer trend."},
 				},
 				"required": []string{"codes"},
 			},
@@ -376,15 +407,23 @@ func (s *Service) instrumentCodes() []string {
 	return codes
 }
 
+// measureHistoryMax caps how many results of one questionnaire get_measures lists with history.
+const measureHistoryMax = 52
+
 func (s *Service) getMeasures(ctx context.Context, _ int64, input json.RawMessage, emit func(Event)) (string, error) {
 	var in struct {
-		Codes []string `json:"codes"`
+		Codes   []string `json:"codes"`
+		History bool     `json:"history"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
 	}
 	if len(in.Codes) == 0 {
 		in.Codes = s.instrumentCodes()
+	}
+	n := int64(2)
+	if in.History {
+		n = measureHistoryMax
 	}
 	emit(Event{Type: "tool", Text: "Looked at your measures"})
 	var b strings.Builder
@@ -393,7 +432,7 @@ func (s *Service) getMeasures(ctx context.Context, _ int64, input json.RawMessag
 		if !ok {
 			return "", fmt.Errorf("unknown instrument %q", code)
 		}
-		rs, err := s.store.LatestResponses(ctx, code, 2)
+		rs, err := s.store.LatestResponses(ctx, code, n)
 		if err != nil {
 			return "", err
 		}
@@ -419,6 +458,8 @@ func (s *Service) getMeasures(ctx context.Context, _ int64, input json.RawMessag
 			label := "latest"
 			if i == 1 {
 				label = "previous"
+			} else if i > 1 {
+				label = "earlier"
 			}
 			fmt.Fprintf(&b, "  %s (%s):", label, r.CompletedAt.In(s.store.Location(ctx)).Format("2006-01-02"))
 			for _, sc := range res.Scores {
@@ -434,7 +475,9 @@ func (s *Service) getMeasures(ctx context.Context, _ int64, input json.RawMessag
 				}
 				b.WriteString(");")
 			}
-			if res.SafetyConcern {
+			if res.SafetyConcern && i > 1 {
+				b.WriteString(" Self-harm question answered above its lowest option then.")
+			} else if res.SafetyConcern {
 				b.WriteString(" They answered a self-harm question above its lowest option: check in gently about their safety and share crisis resources.")
 			}
 			b.WriteString("\n")
@@ -682,7 +725,7 @@ func (s *Service) readImport(ctx context.Context, _ int64, input json.RawMessage
 // keeps each result small, since tool results are replayed for the rest of the session.
 const maxSkillsPerRead = 3
 
-func (s *Service) readSkill(_ context.Context, _ int64, input json.RawMessage, emit func(Event)) (string, error) {
+func (s *Service) readSkill(ctx context.Context, _ int64, input json.RawMessage, emit func(Event)) (string, error) {
 	var in struct {
 		Slugs []string `json:"slugs"`
 	}
@@ -702,6 +745,15 @@ func (s *Service) readSkill(_ context.Context, _ int64, input json.RawMessage, e
 		}
 		entries = append(entries, library.RenderSkill(sk))
 		titles = append(titles, sk.Title)
+	}
+	records, err := s.skillRecords(ctx, in.Slugs)
+	if err != nil {
+		return "", err
+	}
+	for i, slug := range in.Slugs {
+		if r := records[slug]; r != "" {
+			entries[i] += r + "\n"
+		}
 	}
 	emit(Event{Type: "tool", Text: "Read skill: " + strings.Join(titles, ", ")})
 	return strings.Join(entries, "\n"), nil

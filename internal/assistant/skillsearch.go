@@ -77,10 +77,21 @@ func (s *Service) findSkills(ctx context.Context, sessionID int64, input json.Ra
 		emit(Event{Type: "tool", Text: "Found no library skill"})
 		return "No library skill fits that need. You may suggest a framework outside the library: say plainly that it is outside it, where it comes from if you are sure, and that they could add it from its book on Library → Skills from books.", nil
 	}
+	slugs := make([]string, len(found))
+	for i, sk := range found {
+		slugs[i] = sk.Slug
+	}
+	records, err := s.skillRecords(ctx, slugs)
+	if err != nil {
+		return "", err
+	}
 	var b, titles strings.Builder
 	for i, sk := range found {
 		if i < findSkillsInFull {
 			b.WriteString(library.RenderSkill(sk))
+			if r := records[sk.Slug]; r != "" {
+				b.WriteString(r + "\n")
+			}
 			if i > 0 {
 				titles.WriteString(", ")
 			}
@@ -91,6 +102,9 @@ func (s *Service) findSkills(ctx context.Context, sessionID int64, input json.Ra
 			b.WriteString("\nOther candidates (read_skill reads them):\n")
 		}
 		fmt.Fprintf(&b, "- %s | %s | when: %s\n", sk.Slug, sk.Title, sk.WhenToUse)
+		if r := records[sk.Slug]; r != "" {
+			fmt.Fprintf(&b, "  %s\n", r)
+		}
 	}
 	emit(Event{Type: "tool", Text: "Found skills: " + titles.String()})
 	return b.String(), nil

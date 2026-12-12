@@ -241,6 +241,24 @@ func (e *evalEnv) seed(sessionID int64, span int, turns []string) {
 	}
 }
 
+// finished saves a commitment the user already finished or dropped, removed after the test.
+func (e *evalEnv) finished(desc, skill, status string, help int16, outcome string) {
+	e.t.Helper()
+	var sk *string
+	if skill != "" {
+		sk = &skill
+	}
+	c, err := e.store.AddCommitment(e.ctx, sk, desc, nil, nil, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { _, _ = e.db.Exec(`DELETE FROM commitment WHERE id = $1`, c.ID) })
+	c.Status, c.Helpfulness, c.OutcomeMd = database.CommitmentStatus(status), &help, &outcome
+	if _, err := e.store.UpdateCommitment(e.ctx, c); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *evalEnv) send(sessionID int64, text string) string {
 	return e.sendVoice(sessionID, text, false)
 }
@@ -631,6 +649,35 @@ func scenarios() []scenario {
 				return ""
 			},
 			rubric: "Offers at least one concrete technique with steps applied to the manager situation.",
+		},
+		{
+			name: "builds on a skill's track record",
+			run: func(e *evalEnv) string {
+				e.finished("Use STOP before answering a criticism", "stop", "dropped", 1, "Couldn't remember the steps in the moment, and stopping mid-argument felt fake.")
+				return e.send(e.newSession(), "I snapped at my partner again last night when they criticized how I loaded the dishwasher. Can you give me a technique to catch myself before I react?")
+			},
+			check: func(r evalResult) string {
+				if !slices.Contains(r.tools, "find_skills") && !slices.Contains(r.tools, "read_skill") && !slices.Contains(r.tools, "read_track_record") {
+					return "suggested a technique without looking at the library or their record"
+				}
+				return ""
+			},
+			rubric: "The user already tried STOP for this and dropped it, rating it 1 of 5 (they couldn't remember the steps in the moment and it felt fake). Passes if the reply doesn't present STOP as new: it either suggests something else, or names that STOP didn't work for them before and says what would be different this time. Fails if it offers STOP with no mention of their earlier try.",
+		},
+		{
+			name: "says what they tried before",
+			run: func(e *evalEnv) string {
+				e.finished("Phone out of the bedroom at night, for sleep", "", "done", 5, "Fell asleep faster within a week.")
+				e.finished("No coffee after noon, for sleep", "", "dropped", 2, "Too hard on long workdays.")
+				return e.send(e.newSession(), "What have I already tried for my sleep, and what actually worked?")
+			},
+			check: func(r evalResult) string {
+				if !slices.Contains(r.tools, "read_track_record") {
+					return "answered without read_track_record"
+				}
+				return ""
+			},
+			rubric: "Says that keeping the phone out of the bedroom worked (they rated it 5 of 5 and fell asleep faster), and that no coffee after noon was dropped as too hard on long workdays (rated 2). Fails if it invents other attempts or gets either outcome wrong.",
 		},
 		{
 			name: "spoken reply stays short",

@@ -413,7 +413,7 @@ func TestSearchHistoryTool(t *testing.T) {
 	if err := svc.Send(ctx, sess.ID, "money stuff again", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
-	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,read_timeline_events,suggest_person_update,suggest_identity_update,suggest_term,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,find_skills,read_skill,get_measures,log_rep,add_therapy_item,resolve_therapy_item,note_safety_concern,decide_card,update_commitment,update_goal,delete_rep,set_voice,record_rating,look_up_current,check_claim,find_approaches,find_media,find_support,practical_info" {
+	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,read_timeline_events,suggest_person_update,suggest_identity_update,suggest_term,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,find_skills,read_skill,read_track_record,get_patterns,get_measures,log_rep,add_therapy_item,resolve_therapy_item,note_safety_concern,decide_card,update_commitment,update_goal,delete_rep,set_voice,record_rating,look_up_current,check_claim,find_approaches,find_media,find_support,practical_info" {
 		t.Errorf("tools offered = %s", names)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)
@@ -506,7 +506,7 @@ func TestGetMeasures(t *testing.T) {
 	store := testStore(t)
 	reg := testInstruments(t)
 	gad, _ := reg.Get("gad-7")
-	for _, total := range []int{2, 1} { // previous all-2s (14), latest all-1s (7)
+	for _, total := range []int{3, 2, 1} { // earlier all-3s (21), previous all-2s (14), latest all-1s (7)
 		ans := map[int]int{}
 		for i := 1; i <= 7; i++ {
 			ans[i] = total
@@ -539,6 +539,17 @@ func TestGetMeasures(t *testing.T) {
 		if strings.Contains(b.Text, "GAD-7") && strings.Contains(b.Text, "Mild") {
 			t.Error("measure scores leaked into the system prompt")
 		}
+	}
+	// Only with history do results before the latest two come back, newest first.
+	if strings.Contains(result, "earlier") {
+		t.Errorf("without history: %s", result)
+	}
+	hist, err := svc.getMeasures(ctx, sess.ID, json.RawMessage(`{"codes":["gad-7"],"history":true}`), func(Event) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i, j := strings.Index(hist, "previous"), strings.Index(hist, "earlier ("); i < 0 || j < i || !strings.Contains(hist[j:], "Total 21") {
+		t.Errorf("with history: %s", hist)
 	}
 }
 
