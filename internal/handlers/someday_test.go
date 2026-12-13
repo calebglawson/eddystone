@@ -20,13 +20,8 @@ func TestActiveCapParksInSomeday(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	maxActive := n + 1
-	if _, err := store.UpdateSettings(ctx, database.SettingsUpdate{MaxActiveCommitments: &maxActive}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = store.UpdateSettings(context.Background(), database.SettingsUpdate{MaxActiveCommitments: &limit})
-	})
+	database.MaxActiveCommitments = n + 1
+	t.Cleanup(func() { database.MaxActiveCommitments = limit })
 	sess, err := store.CreateSession(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -68,18 +63,13 @@ func TestActiveCapParksInSomeday(t *testing.T) {
 func TestThisWeekLimit(t *testing.T) {
 	store := dbStore(t)
 	ctx := context.Background()
-	before, _ := store.Settings(ctx)
 	n, _, err := store.ThisWeek(ctx, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	week, roomy := n+1, 20
-	if _, err := store.UpdateSettings(ctx, database.SettingsUpdate{MaxThisWeek: &week, MaxActiveCommitments: &roomy}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = store.UpdateSettings(context.Background(), database.SettingsUpdate{MaxThisWeek: &before.MaxThisWeek, MaxActiveCommitments: &before.MaxActiveCommitments})
-	})
+	week, activeCap := database.MaxThisWeek, database.MaxActiveCommitments
+	database.MaxThisWeek, database.MaxActiveCommitments = n+1, 1000
+	t.Cleanup(func() { database.MaxThisWeek, database.MaxActiveCommitments = week, activeCap })
 	sess, err := store.CreateSession(ctx)
 	if err != nil {
 		t.Fatal(err)

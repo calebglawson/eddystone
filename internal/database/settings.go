@@ -26,39 +26,38 @@ type Settings struct {
 	MorningReminderAt string `json:"morning_reminder_at"`
 	NightReminder     bool   `json:"night_reminder"`
 	NightReminderAt   string `json:"night_reminder_at"`
-	// MaxActiveCommitments caps active commitments; past it, an accepted one goes to Someday.
+	// The fixed caps on commitments (MaxActiveCommitments, MaxThisWeek), sent so the UI can
+	// name them; they can't be changed.
 	MaxActiveCommitments int `json:"max_active_commitments"`
-	// MaxThisWeek caps active commitments due within the next seven days.
-	MaxThisWeek int `json:"max_this_week_commitments"`
+	MaxThisWeek          int `json:"max_this_week_commitments"`
 }
 
 // SettingsUpdate changes the fields that are set. VoiceMode can't go back to unchosen.
 type SettingsUpdate struct {
-	Theme                *string `json:"theme"`
-	VoiceMode            *string `json:"voice_mode"`
-	ReadAloud            *bool   `json:"read_aloud"`
-	Voice                *string `json:"voice"`
-	Headphones           *bool   `json:"headphones"`
-	DebriefOffers        *bool   `json:"debrief_offers"`
-	TimeZone             *string `json:"time_zone"`
-	WebLookups           *bool   `json:"web_lookups"`
-	SupportRegion        *string `json:"support_region"`
-	MorningReminder      *bool   `json:"morning_reminder"`
-	MorningReminderAt    *string `json:"morning_reminder_at"`
-	NightReminder        *bool   `json:"night_reminder"`
-	NightReminderAt      *string `json:"night_reminder_at"`
-	MaxActiveCommitments *int    `json:"max_active_commitments"`
-	MaxThisWeek          *int    `json:"max_this_week_commitments"`
+	Theme             *string `json:"theme"`
+	VoiceMode         *string `json:"voice_mode"`
+	ReadAloud         *bool   `json:"read_aloud"`
+	Voice             *string `json:"voice"`
+	Headphones        *bool   `json:"headphones"`
+	DebriefOffers     *bool   `json:"debrief_offers"`
+	TimeZone          *string `json:"time_zone"`
+	WebLookups        *bool   `json:"web_lookups"`
+	SupportRegion     *string `json:"support_region"`
+	MorningReminder   *bool   `json:"morning_reminder"`
+	MorningReminderAt *string `json:"morning_reminder_at"`
+	NightReminder     *bool   `json:"night_reminder"`
+	NightReminderAt   *string `json:"night_reminder_at"`
 }
 
 const settingsCols = `theme, voice_mode, read_aloud, voice, headphones, debrief_offers, time_zone, web_lookups, support_region,
-	morning_reminder, morning_reminder_at, night_reminder, night_reminder_at, max_active_commitments, max_this_week_commitments`
+	morning_reminder, morning_reminder_at, night_reminder, night_reminder_at`
 
 func (s *Store) Settings(ctx context.Context) (Settings, error) {
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `SELECT `+settingsCols+` FROM preference WHERE id = 1`).
 		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion,
-			&out.MorningReminder, &out.MorningReminderAt, &out.NightReminder, &out.NightReminderAt, &out.MaxActiveCommitments, &out.MaxThisWeek)
+			&out.MorningReminder, &out.MorningReminderAt, &out.NightReminder, &out.NightReminderAt)
+	out.MaxActiveCommitments, out.MaxThisWeek = MaxActiveCommitments, MaxThisWeek
 	return out, err
 }
 
@@ -111,19 +110,14 @@ func (s *Store) UpdateSettings(ctx context.Context, u SettingsUpdate) (Settings,
 	if u.NightReminderAt != nil {
 		add("night_reminder_at", *u.NightReminderAt)
 	}
-	if u.MaxActiveCommitments != nil {
-		add("max_active_commitments", *u.MaxActiveCommitments)
-	}
-	if u.MaxThisWeek != nil {
-		add("max_this_week_commitments", *u.MaxThisWeek)
-	}
 	if len(sets) == 0 {
 		return s.Settings(ctx)
 	}
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `UPDATE preference SET `+strings.Join(sets, ", ")+` WHERE id = 1 RETURNING `+settingsCols, args...).
 		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion,
-			&out.MorningReminder, &out.MorningReminderAt, &out.NightReminder, &out.NightReminderAt, &out.MaxActiveCommitments, &out.MaxThisWeek)
+			&out.MorningReminder, &out.MorningReminderAt, &out.NightReminder, &out.NightReminderAt)
+	out.MaxActiveCommitments, out.MaxThisWeek = MaxActiveCommitments, MaxThisWeek
 	return out, err
 }
 

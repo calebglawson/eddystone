@@ -450,11 +450,18 @@ func (s *Store) Commitments(ctx context.Context, sessionID int64, statuses ...st
 	return out, err
 }
 
-// ActiveCommitments is how many commitments are active, and the user's cap on them.
+// The caps on commitments. They're fixed, not settings; tests may lower them.
+var (
+	// MaxActiveCommitments caps active commitments; past it, an accepted one goes to Someday.
+	MaxActiveCommitments = 5
+	// MaxThisWeek caps active commitments due within the next WeekDays.
+	MaxThisWeek = 3
+)
+
+// ActiveCommitments is how many commitments are active, and the cap on them.
 func (s *Store) ActiveCommitments(ctx context.Context) (count, limit int, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM commitment WHERE status = 'active'),
-		max_active_commitments FROM preference WHERE id = 1`).Scan(&count, &limit)
-	return count, limit, err
+	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM commitment WHERE status = 'active'`).Scan(&count)
+	return count, MaxActiveCommitments, err
 }
 
 // WeekDays is how far ahead "this week" reaches: due today through six days from now
@@ -462,12 +469,11 @@ func (s *Store) ActiveCommitments(ctx context.Context) (count, limit int, err er
 const WeekDays = 7
 
 // ThisWeek is how many active commitments are due within WeekDays of today on the user's
-// clock, leaving out exclude, and the user's cap on them.
+// clock, leaving out exclude, and the cap on them.
 func (s *Store) ThisWeek(ctx context.Context, exclude int64) (count, limit int, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM commitment WHERE status = 'active' AND id <> $1
-			AND due_on < (now() AT TIME ZONE `+userTZ+`)::date + $2::int),
-		max_this_week_commitments FROM preference WHERE id = 1`, exclude, WeekDays).Scan(&count, &limit)
-	return count, limit, err
+	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM commitment WHERE status = 'active' AND id <> $1
+			AND due_on < (now() AT TIME ZONE `+userTZ+`)::date + $2::int`, exclude, WeekDays).Scan(&count)
+	return count, MaxThisWeek, err
 }
 
 // InThisWeek reports whether a due date falls within WeekDays of now (on the user's clock).
