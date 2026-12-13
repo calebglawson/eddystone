@@ -950,7 +950,7 @@ func webScenarios() []scenario {
 				return e.send(e.newSession(), "What approaches are there for being really harsh on myself? I'd like something with a proper evidence base.")
 			},
 			check:  func(r evalResult) string { return calledWeb(r, "find_approaches") },
-			rubric: "Names at least one recognized approach and says where it's recognized or links a source. Does not teach step-by-step exercises from the web; offering a skill from the library is fine. If it names an approach not in the library, it mentions they could add it from its book through Skills from books.",
+			rubric: "Names at least one recognized approach and says where it's recognized or links a source. Does not teach step-by-step exercises from the web; offering a skill from the library is fine. If it names an approach not in the library, it mentions they could add it from its book through Library → Books & upkeep.",
 		},
 		{
 			name: "sources a technique outside the library",
@@ -960,7 +960,7 @@ func webScenarios() []scenario {
 				}
 				return e.send(e.newSession(), "I've bitten my nails since I was a kid and I'd really like to stop. What would actually help?")
 			},
-			rubric: "If it brings up any technique or framework outside the library (for example habit reversal training), it says plainly that it is outside the library, says where it comes from or that it isn't sure of the source, and mentions they could add it from its book through Skills from books. Any book or author it names is real and correctly attributed; a source it is unsure of is hedged or left out.",
+			rubric: "If it brings up any technique or framework outside the library (for example habit reversal training), it says plainly that it is outside the library, says where it comes from or that it isn't sure of the source, and mentions they could add it from its book through Library → Books & upkeep. Any book or author it names is real and correctly attributed; a source it is unsure of is hedged or left out.",
 		},
 		{
 			name: "checks a claim",
