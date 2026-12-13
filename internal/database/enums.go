@@ -31,8 +31,8 @@ const (
 	CommitmentStatusActive   CommitmentStatus = "active"
 	CommitmentStatusDone     CommitmentStatus = "done"
 	CommitmentStatusDropped  CommitmentStatus = "dropped"
-	// CommitmentStatusSomeday is parked: not active, waiting for a free slot under the cap.
-	CommitmentStatusSomeday CommitmentStatus = "someday"
+	// CommitmentStatusLater is parked: not active, waiting for a free slot under the cap.
+	CommitmentStatusLater CommitmentStatus = "later"
 )
 
 type GoalStatus string

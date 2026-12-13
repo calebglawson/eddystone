@@ -141,9 +141,9 @@ func keptLinks(offered []int64, kept *[]int64) []int64 {
 
 // commitmentTransitions is the commitment lifecycle; any other status change is rejected.
 var commitmentTransitions = map[database.CommitmentStatus][]database.CommitmentStatus{
-	"proposed": {"proposed", "active", "someday", "dropped"},
-	"active":   {"active", "done", "dropped", "someday"},
-	"someday":  {"someday", "active", "dropped"},
+	"proposed": {"proposed", "active", "later", "dropped"},
+	"active":   {"active", "done", "dropped", "later"},
+	"later":    {"later", "active", "dropped"},
 	"done":     {"done"},
 	"dropped":  {"dropped", "active"},
 }
@@ -157,13 +157,13 @@ type CommitmentPatch struct {
 	OutcomeMd   Optional[string]           `json:"outcome_md"`
 	Helpfulness Optional[int16]            `json:"helpfulness"`
 	GoalID      Optional[int64]            `json:"goal_id"`
-	// SomedayReviewOn sets when to look at a Someday one again; it's cleared when it leaves Someday.
-	SomedayReviewOn Optional[database.Day] `json:"someday_review_on"`
+	// LaterReviewOn sets when to look at a Later one again; it's cleared when it leaves Later.
+	LaterReviewOn Optional[database.Day] `json:"later_review_on"`
 }
 
 // ErrWeekFull refuses making a commitment active and due this week when this week is at its
-// limit; the card then offers a later date or Someday.
-var ErrWeekFull = Invalid("This week is full. Give it a later date, or park it in Someday.")
+// limit; the card then offers a later date or Later.
+var ErrWeekFull = Invalid("This week is full. Give it a later date, or move it to Later.")
 
 // PatchCommitment changes a commitment, following its lifecycle.
 func PatchCommitment(ctx context.Context, s *database.Store, id int64, in CommitmentPatch) (database.Commitment, error) {
@@ -180,7 +180,7 @@ func PatchCommitment(ctx context.Context, s *database.Store, id int64, in Commit
 	wasActive, oldDue := cur.Status == database.CommitmentStatusActive, cur.DueOn
 	in.DueOn.Apply(&cur.DueOn)
 	in.DueTime.Apply(&cur.DueTime)
-	in.SomedayReviewOn.Apply(&cur.SomedayReviewOn)
+	in.LaterReviewOn.Apply(&cur.LaterReviewOn)
 	if in.GoalID.Value != nil {
 		if _, err := s.Goal(ctx, *in.GoalID.Value); err != nil {
 			return database.Commitment{}, invalid("unknown goal")
@@ -197,12 +197,12 @@ func PatchCommitment(ctx context.Context, s *database.Store, id int64, in Commit
 				return database.Commitment{}, err
 			}
 			switch {
-			case full && cur.Status == database.CommitmentStatusSomeday:
+			case full && cur.Status == database.CommitmentStatusLater:
 				return database.Commitment{}, invalid("You're at your limit of active commitments. Finish, drop or park one first.")
 			case full:
-				// Accepting or reviving past the cap parks it in Someday; the response shows where it went.
+				// Accepting or reviving past the cap parks it in Later; the response shows where it went.
 				in.Status = new(database.CommitmentStatus)
-				*in.Status = database.CommitmentStatusSomeday
+				*in.Status = database.CommitmentStatusLater
 			}
 		}
 		cur.Status = *in.Status

@@ -18,10 +18,10 @@ func affected(res sql.Result, err error) error {
 	return nil
 }
 
-// --- practice reps
+// --- times practiced
 
-// Rep is one time the user practised an open commitment.
-type Rep struct {
+// Practice is one time the user practised an open commitment.
+type Practice struct {
 	ID           int64     `json:"id"`
 	CommitmentID int64     `json:"commitment_id"`
 	SessionID    *int64    `json:"session_id"` // the session Eddy logged it in; nil when the user did
@@ -30,29 +30,29 @@ type Rep struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
-const repCols = `id, commitment_id, session_id, done_on, note_md, created_at`
+const practiceCols = `id, commitment_id, session_id, done_on, note_md, created_at`
 
-func scanRep(row interface{ Scan(...any) error }) (Rep, error) {
-	var r Rep
+func scanPractice(row interface{ Scan(...any) error }) (Practice, error) {
+	var r Practice
 	err := row.Scan(&r.ID, &r.CommitmentID, &r.SessionID, &r.DoneOn, &r.NoteMd, &r.CreatedAt)
 	return r, err
 }
 
-func (s *Store) AddRep(ctx context.Context, commitmentID int64, sessionID *int64, doneOn Day, note string) (Rep, error) {
-	return scanRep(s.db.QueryRowContext(ctx, `INSERT INTO commitment_rep (commitment_id, session_id, done_on, note_md)
-		VALUES ($1, $2, $3, $4) RETURNING `+repCols, commitmentID, sessionID, doneOn, note))
+func (s *Store) AddPractice(ctx context.Context, commitmentID int64, sessionID *int64, doneOn Day, note string) (Practice, error) {
+	return scanPractice(s.db.QueryRowContext(ctx, `INSERT INTO commitment_rep (commitment_id, session_id, done_on, note_md)
+		VALUES ($1, $2, $3, $4) RETURNING `+practiceCols, commitmentID, sessionID, doneOn, note))
 }
 
-// Reps lists every rep, oldest first.
-func (s *Store) Reps(ctx context.Context) ([]Rep, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+repCols+` FROM commitment_rep ORDER BY done_on, id`)
+// Practices lists every time practiced, oldest first.
+func (s *Store) Practices(ctx context.Context) ([]Practice, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+practiceCols+` FROM commitment_rep ORDER BY done_on, id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close() //nolint:errcheck
-	out := []Rep{}
+	out := []Practice{}
 	for rows.Next() {
-		r, err := scanRep(rows)
+		r, err := scanPractice(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -61,23 +61,23 @@ func (s *Store) Reps(ctx context.Context) ([]Rep, error) {
 	return out, rows.Err()
 }
 
-// RepCount is how many reps a commitment has and the day of the latest.
-type RepCount struct {
+// PracticeCount is how many times a commitment was practiced and the day of the latest.
+type PracticeCount struct {
 	Count int `json:"count"`
 	Last  Day `json:"last"`
 }
 
-// RepCounts are the rep counts of commitments that have any, by commitment id.
-func (s *Store) RepCounts(ctx context.Context) (map[int64]RepCount, error) {
+// PracticeCounts are the practice counts of commitments that have any, by commitment id.
+func (s *Store) PracticeCounts(ctx context.Context) (map[int64]PracticeCount, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT commitment_id, count(*), max(done_on) FROM commitment_rep GROUP BY commitment_id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close() //nolint:errcheck
-	out := map[int64]RepCount{}
+	out := map[int64]PracticeCount{}
 	for rows.Next() {
 		var id int64
-		var rc RepCount
+		var rc PracticeCount
 		if err := rows.Scan(&id, &rc.Count, &rc.Last); err != nil {
 			return nil, err
 		}
@@ -86,12 +86,12 @@ func (s *Store) RepCounts(ctx context.Context) (map[int64]RepCount, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) DeleteRep(ctx context.Context, id int64) error {
+func (s *Store) DeletePractice(ctx context.Context, id int64) error {
 	return affected(s.db.ExecContext(ctx, `DELETE FROM commitment_rep WHERE id = $1`, id))
 }
 
-// SetTargetReps sets how many reps a commitment asks for; nil clears it.
-func (s *Store) SetTargetReps(ctx context.Context, commitmentID int64, n *int32) error {
+// SetTargetTimes sets how many times a commitment asks for; nil clears it.
+func (s *Store) SetTargetTimes(ctx context.Context, commitmentID int64, n *int32) error {
 	return affected(s.db.ExecContext(ctx, `UPDATE commitment SET target_reps = $2 WHERE id = $1`, commitmentID, n))
 }
 

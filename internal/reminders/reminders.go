@@ -61,7 +61,7 @@ type Daily struct {
 }
 
 // Digest is what's due now: check-in names, the due commitments' descriptions, and the
-// Someday ones whose look-again date has come.
+// Later ones whose look-again date has come.
 type Digest struct {
 	CheckIns    []string
 	Commitments []string
@@ -89,7 +89,7 @@ func (d Digest) Text() (body, path string) {
 		body += "\n" + listed(fmt.Sprintf("%d commitment%s due:", n, plural(n)), d.Commitments)
 	}
 	if len(d.Review) > 0 {
-		body += "\n" + listed("From Someday, to look at again:", d.Review)
+		body += "\n" + listed("From Later, to look at again:", d.Review)
 	}
 	body = strings.TrimPrefix(body, "\n")
 	path = "/trying"
@@ -163,7 +163,7 @@ func (r *Daily) Due(ctx context.Context, now time.Time) (Digest, error) {
 			d.Commitments = append(d.Commitments, c.Description)
 		}
 	}
-	review, err := r.Store.SomedayToReview(ctx)
+	review, err := r.Store.LaterToReview(ctx)
 	if err != nil {
 		return d, err
 	}

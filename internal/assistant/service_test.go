@@ -79,8 +79,8 @@ func testStore(t *testing.T) *database.Store {
 	if err := database.Migrate(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}
-	// Commitments earlier tests left active would fill the cap on active ones and park new ones in Someday.
-	if _, err := db.ExecContext(context.Background(), `UPDATE commitment SET status = 'dropped' WHERE status IN ('active', 'someday')`); err != nil {
+	// Commitments earlier tests left active would fill the cap on active ones and park new ones in Later.
+	if _, err := db.ExecContext(context.Background(), `UPDATE commitment SET status = 'dropped' WHERE status IN ('active', 'later')`); err != nil {
 		t.Fatal(err)
 	}
 	// Sessions earlier tests left open would count as in progress, and Greet skips a greeting then.
@@ -413,7 +413,7 @@ func TestSearchHistoryTool(t *testing.T) {
 	if err := svc.Send(ctx, sess.ID, "money stuff again", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
-	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,read_timeline_events,suggest_person_update,suggest_identity_update,suggest_term,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,find_skills,read_skill,read_track_record,get_patterns,get_measures,log_rep,add_therapy_item,resolve_therapy_item,note_safety_concern,decide_card,update_commitment,update_goal,delete_rep,set_voice,record_rating,look_up_current,check_claim,find_approaches,find_media,find_support,practical_info" {
+	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,read_timeline_events,suggest_person_update,suggest_identity_update,suggest_term,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,find_skills,read_skill,read_track_record,get_patterns,get_measures,log_practice,add_therapy_item,resolve_therapy_item,note_safety_concern,decide_card,update_commitment,update_goal,delete_practice,set_voice,record_rating,look_up_current,check_claim,find_approaches,find_media,find_support,practical_info" {
 		t.Errorf("tools offered = %s", names)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)

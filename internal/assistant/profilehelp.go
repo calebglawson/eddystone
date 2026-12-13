@@ -117,36 +117,36 @@ func (s *Service) FindPeople(ctx context.Context) ([]database.ProfileSuggestion,
 	return out, nil
 }
 
-const reshapeSystem = `You help one person rewrite the About me page of a private reflection app: what they want the app's reflection partner to know about them. Follow their instruction. Keep their voice, first person and their facts; never invent anything. Only "fill gaps" may add facts, and only ones the background material states. Return the whole rewritten text as Markdown, and in notes one or two short sentences on what you changed.`
+const tidyAboutSystem = `You help one person rewrite the About me page of a private reflection app: what they want the app's reflection partner to know about them. Follow their instruction. Keep their voice, first person and their facts; never invent anything. Only "fill gaps" may add facts, and only ones the background material states. Return the whole rewritten text as Markdown, and in notes one or two short sentences on what you changed.`
 
-var reshapeSchema = map[string]any{
+var tidyAboutSchema = map[string]any{
 	"type": "object", "additionalProperties": false, "required": []string{"text", "notes"},
 	"properties": map[string]any{"text": map[string]any{"type": "string"}, "notes": map[string]any{"type": "string"}},
 }
 
-// Reshaped is a proposed rewrite of About me; nothing is saved.
-type Reshaped struct {
+// TidiedAbout is a proposed rewrite of About me; nothing is saved.
+type TidiedAbout struct {
 	Text  string `json:"text"`
 	Notes string `json:"notes"`
 }
 
-// ReshapeAbout rewrites text per instruction. With fillGaps, Eddy's background
+// TidyAbout rewrites text per instruction. With fillGaps, Eddy's background
 // material is included so missing facts can be added from it.
-func (s *Service) ReshapeAbout(ctx context.Context, text, instruction string, fillGaps bool) (Reshaped, error) {
+func (s *Service) TidyAbout(ctx context.Context, text, instruction string, fillGaps bool) (TidiedAbout, error) {
 	var prompt strings.Builder
 	fmt.Fprintf(&prompt, "<instruction>%s</instruction>\n\n<about_me>\n%s\n</about_me>\n", instruction, text)
 	if fillGaps {
 		bg, _, err := s.background(ctx)
 		if err != nil {
-			return Reshaped{}, err
+			return TidiedAbout{}, err
 		}
 		prompt.WriteString("\n<background>\n" + bg + "</background>\n")
 	}
-	raw, err := s.model.Structured(ctx, Request{Kind: "reshape", System: []SystemBlock{{Text: reshapeSystem, Label: "instructions"}}}, prompt.String(), reshapeSchema)
+	raw, err := s.model.Structured(ctx, Request{Kind: "reshape", System: []SystemBlock{{Text: tidyAboutSystem, Label: "instructions"}}}, prompt.String(), tidyAboutSchema)
 	if err != nil {
-		return Reshaped{}, err
+		return TidiedAbout{}, err
 	}
-	var out Reshaped
+	var out TidiedAbout
 	err = json.Unmarshal(raw, &out)
 	return out, err
 }

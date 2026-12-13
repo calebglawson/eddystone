@@ -109,10 +109,10 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/commitments", h.listCommitments)
 	r.POST("/commitments", h.createCommitment)
 	r.PATCH("/commitments/:id", h.patchCommitment)
-	r.PUT("/commitments/:id/target-reps", h.setTargetReps)
-	r.POST("/commitments/:id/reps", h.addRep)
-	r.GET("/reps", h.listReps)
-	r.DELETE("/reps/:id", h.deleteRep)
+	r.PUT("/commitments/:id/target-times", h.setTargetTimes)
+	r.POST("/commitments/:id/practices", h.addPractice)
+	r.GET("/practices", h.listPractices)
+	r.DELETE("/practices/:id", h.deletePractice)
 	r.GET("/therapy-items", h.listTherapyItems)
 	r.POST("/therapy-items", h.addTherapyItem)
 	r.PUT("/therapy-items/:id", h.updateTherapyItem)
@@ -124,7 +124,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/goals", h.createGoal)
 	r.PATCH("/goals/:id", h.patchGoal)
 	r.PUT("/profile/identity", h.putIdentity)
-	r.POST("/profile/reshape", h.reshapeAbout)
+	r.POST("/profile/tidy", h.tidyAbout)
 	r.POST("/people/find", h.findPeople)
 	r.GET("/people", h.listPeople)
 	r.POST("/people", h.createPerson)
@@ -186,7 +186,7 @@ func cardResult(c *gin.Context, err error) bool {
 	case err == nil:
 		return true
 	case errors.Is(err, cards.ErrWeekFull):
-		// The code lets the card offer a later date or Someday in place of the message alone.
+		// The code lets the card offer a later date or Later in place of the message alone.
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "week_full"})
 	case errors.As(err, &bad):
 		badRequest(c, bad.Error())

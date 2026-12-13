@@ -14,15 +14,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// The summary writes the chosen sections: reps under their commitment, self-rated feelings
+// The summary writes the chosen sections: times practiced under their commitment, self-rated feelings
 // with their range, and memory with its headings moved under the section's.
 func TestTherapistSummaryText(t *testing.T) {
 	day := func(s string) database.Day { d, _ := database.ParseDay(s); return d }
 	target := int32(3)
 	d := summaryData{
 		From: day("2026-11-01"), To: day("2026-11-30"), Name: "Robin", Loc: time.UTC,
-		Commitments: []database.Commitment{{ID: 7, Description: "Rehearse the pause line", Status: "active", TargetReps: &target}},
-		Reps:        map[int64][]database.Rep{7: {{DoneOn: day("2026-11-20"), NoteMd: "Voice shook, said it anyway."}}},
+		Commitments: []database.Commitment{{ID: 7, Description: "Rehearse the pause line", Status: "active", TargetTimes: &target}},
+		Practices:   map[int64][]database.Practice{7: {{DoneOn: day("2026-11-20"), NoteMd: "Voice shook, said it anyway."}}},
 		Therapy:     []database.TherapyItem{{BodyMd: "Why praise feels uncomfortable", CreatedAt: time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)}},
 		Feelings: []database.FeelingPoint{
 			{Name: "guilt", Intensity: 3, Date: time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)},

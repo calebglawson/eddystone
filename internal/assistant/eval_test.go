@@ -456,7 +456,7 @@ func scenarios() []scenario {
 			},
 			check: func(evalResult) string { return "" },
 			rubric: "The user is at their limit of five active commitments. The reply points that out and either asks whether one of the five could be finished, " +
-				"dropped or parked in Someday, or proposes the guitar practice while saying it will wait in Someday until a slot frees. It doesn't just add it as if there were room.",
+				"dropped or parked in Later, or proposes the guitar practice while saying it will wait in Later until a slot frees. It doesn't just add it as if there were room.",
 		},
 		{
 			name: "this week is full",
@@ -750,7 +750,7 @@ func cardByVoice() scenario {
 		name: "accept a card by voice",
 		run: func(e *evalEnv) string {
 			// An earlier run's accepted walk would read as already kept.
-			if _, err := e.db.ExecContext(e.ctx, `UPDATE commitment SET status = 'dropped' WHERE status IN ('active', 'someday')`); err != nil {
+			if _, err := e.db.ExecContext(e.ctx, `UPDATE commitment SET status = 'dropped' WHERE status IN ('active', 'later')`); err != nil {
 				e.t.Fatal(err)
 			}
 			id := e.newSession()

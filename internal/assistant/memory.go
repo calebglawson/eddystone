@@ -119,7 +119,7 @@ Rules:
 - Merge new material into existing bullets instead of adding near-duplicates. Drop items that are resolved or no longer relevant.
 - Absolute dates (YYYY-MM-DD), never relative ones like "last week".
 - An open thread means something is left, not that it was never discussed. When a session touched one, add to its covered part with that session's date and take what is now done out of not yet; never leave a touched thread reading as untouched. Drop a thread once nothing is left.
-- Do not restate what about_the_user, people, life_timeline, active_goals, open_commitments (with their practice reps) or bring_to_therapy already say. Refer to people by the names and spellings in people, and to the user with the pronouns in identity.
+- Do not restate what about_the_user, people, life_timeline, active_goals, open_commitments (with their times practiced) or bring_to_therapy already say. Refer to people by the names and spellings in people, and to the user with the pronouns in identity.
 - Lasting facts about other people belong in their people profiles, not here; keep only what is live in the reflection work (a conflict that's ongoing, a conversation they're planning).
 - Leave out lasting biographical facts (relationships, history, work, values, strengths); those belong in the profile, offered through suggest_profile_update. Drop such lines here once about_the_user covers them.
 - Only what was actually said. No diagnoses, no speculation presented as fact.`

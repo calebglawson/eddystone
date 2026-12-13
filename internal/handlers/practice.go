@@ -11,10 +11,10 @@ import (
 	"eddystone/internal/database"
 )
 
-// --- practice reps
+// --- times practiced
 
-func (h *Handler) listReps(c *gin.Context) {
-	out, err := h.Store.Reps(c)
+func (h *Handler) listPractices(c *gin.Context) {
+	out, err := h.Store.Practices(c)
 	if err != nil {
 		fail(c, err)
 		return
@@ -22,8 +22,8 @@ func (h *Handler) listReps(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-// addRep records one the user logged themselves, on an open commitment.
-func (h *Handler) addRep(c *gin.Context) {
+// addPractice records one the user logged themselves, on an open commitment.
+func (h *Handler) addPractice(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
 		return
@@ -42,7 +42,7 @@ func (h *Handler) addRep(c *gin.Context) {
 		return
 	}
 	if cm.Status != database.CommitmentStatusActive {
-		badRequest(c, "reps go on open commitments")
+		badRequest(c, "practice is logged on open commitments")
 		return
 	}
 	today := database.NewDay(time.Now().In(h.Store.Location(c)))
@@ -54,7 +54,7 @@ func (h *Handler) addRep(c *gin.Context) {
 		}
 		day = *in.DoneOn
 	}
-	out, err := h.Store.AddRep(c, id, nil, day, strings.TrimSpace(in.NoteMd))
+	out, err := h.Store.AddPractice(c, id, nil, day, strings.TrimSpace(in.NoteMd))
 	if err != nil {
 		fail(c, err)
 		return
@@ -62,36 +62,36 @@ func (h *Handler) addRep(c *gin.Context) {
 	c.JSON(http.StatusCreated, out)
 }
 
-func (h *Handler) deleteRep(c *gin.Context) {
+func (h *Handler) deletePractice(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
 		return
 	}
-	if err := h.Store.DeleteRep(c, id); err != nil {
+	if err := h.Store.DeletePractice(c, id); err != nil {
 		fail(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
 }
 
-// setTargetReps sets how many reps a commitment asks for; null clears it.
-func (h *Handler) setTargetReps(c *gin.Context) {
+// setTargetTimes sets how many times a commitment asks for; null clears it.
+func (h *Handler) setTargetTimes(c *gin.Context) {
 	id, ok := idParam(c)
 	if !ok {
 		return
 	}
 	var in struct {
-		TargetReps *int32 `json:"target_reps"`
+		TargetTimes *int32 `json:"target_times"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		badRequest(c, err.Error())
 		return
 	}
-	if in.TargetReps != nil && (*in.TargetReps < 1 || *in.TargetReps > 100) {
-		badRequest(c, "target_reps must be 1 to 100")
+	if in.TargetTimes != nil && (*in.TargetTimes < 1 || *in.TargetTimes > 100) {
+		badRequest(c, "target_times must be 1 to 100")
 		return
 	}
-	if err := h.Store.SetTargetReps(c, id, in.TargetReps); err != nil {
+	if err := h.Store.SetTargetTimes(c, id, in.TargetTimes); err != nil {
 		fail(c, err)
 		return
 	}

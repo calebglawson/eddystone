@@ -111,11 +111,11 @@ type Commitment struct {
 	Helpfulness  *int16           `alias:"commitment.helpfulness" json:"helpfulness"`
 	FollowedUpAt *time.Time       `alias:"commitment.followed_up_at" json:"followed_up_at"`
 	GoalID       *int64           `alias:"commitment.goal_id" json:"goal_id"`
-	// TargetReps is how many practice reps it asks for, when it names a number.
-	TargetReps *int32 `alias:"commitment.target_reps" json:"target_reps"`
-	// SomedayReviewOn is when to look at a Someday one again; the morning digest names it then.
-	SomedayReviewOn *Day      `alias:"commitment.someday_review_on" json:"someday_review_on"`
-	CreatedAt       time.Time `alias:"commitment.created_at" json:"created_at"`
+	// TargetTimes is how many times practiced it asks for, when it names a number.
+	TargetTimes *int32 `alias:"commitment.target_reps" json:"target_times"`
+	// LaterReviewOn is when to look at a Later one again; the morning digest names it then.
+	LaterReviewOn *Day      `alias:"commitment.someday_review_on" json:"later_review_on"`
+	CreatedAt     time.Time `alias:"commitment.created_at" json:"created_at"`
 }
 
 // --- profile & timeline
@@ -416,14 +416,14 @@ func (s *Store) CreateCommitment(ctx context.Context, sessionID int64, skill *st
 }
 
 // AddCommitment saves one the user added themselves, tied to no session: active, or in
-// Someday when the active ones are at the cap.
+// Later when the active ones are at the cap.
 func (s *Store) AddCommitment(ctx context.Context, skill *string, description string, due *Day, dueTime *Clock, goalID *int64) (Commitment, error) {
 	var out Commitment
 	status := CommitmentStatusActive
 	if full, err := s.ActiveFull(ctx); err != nil {
 		return out, err
 	} else if full {
-		status = CommitmentStatusSomeday
+		status = CommitmentStatusLater
 	}
 	err := tbl.Commitment.INSERT(tbl.Commitment.SkillSlug, tbl.Commitment.Description, tbl.Commitment.DueOn, tbl.Commitment.DueTime, tbl.Commitment.GoalID, tbl.Commitment.Status).
 		MODEL(model.Commitment{SkillSlug: skill, Description: description, DueOn: timePtr(due), DueTime: clockPtr(clockOn(due, dueTime)), GoalID: goalID, Status: string(status)}).
@@ -452,7 +452,7 @@ func (s *Store) Commitments(ctx context.Context, sessionID int64, statuses ...st
 
 // The caps on commitments. They're fixed, not settings; tests may lower them.
 var (
-	// MaxActiveCommitments caps active commitments; past it, an accepted one goes to Someday.
+	// MaxActiveCommitments caps active commitments; past it, an accepted one goes to Later.
 	MaxActiveCommitments = 5
 	// MaxThisWeek caps active commitments due within the next WeekDays.
 	MaxThisWeek = 3
@@ -485,19 +485,19 @@ func InThisWeek(due *Day, now time.Time) bool {
 	return due.Before(today.AddDate(0, 0, WeekDays))
 }
 
-// somedayOnly is c's look-again date, kept only while it is in Someday.
-func somedayOnly(c Commitment) *Day {
-	if c.Status != CommitmentStatusSomeday {
+// laterOnly is c's look-again date, kept only while it is in Later.
+func laterOnly(c Commitment) *Day {
+	if c.Status != CommitmentStatusLater {
 		return nil
 	}
-	return c.SomedayReviewOn
+	return c.LaterReviewOn
 }
 
-// SomedayToReview lists Someday commitments whose look-again date has come, on the user's clock.
-func (s *Store) SomedayToReview(ctx context.Context) ([]Commitment, error) {
+// LaterToReview lists Later commitments whose look-again date has come, on the user's clock.
+func (s *Store) LaterToReview(ctx context.Context) ([]Commitment, error) {
 	out := []Commitment{}
 	err := SELECT(commitmentCols).FROM(tbl.Commitment).
-		WHERE(tbl.Commitment.Status.EQ(String("someday")).AND(RawBool("commitment.someday_review_on <= (now() AT TIME ZONE "+userTZ+")::date"))).
+		WHERE(tbl.Commitment.Status.EQ(String("later")).AND(RawBool("commitment.someday_review_on <= (now() AT TIME ZONE "+userTZ+")::date"))).
 		ORDER_BY(tbl.Commitment.SomedayReviewOn.ASC()).QueryContext(ctx, s.db, &out)
 	return out, err
 }
@@ -539,7 +539,7 @@ func updateCommitment(ctx context.Context, db qrm.Queryable, c Commitment) (Comm
 		tbl.Commitment.OutcomeMd.SET(stringOrNull(c.OutcomeMd)),
 		tbl.Commitment.Helpfulness.SET(IntExp(int16OrNull(c.Helpfulness))),
 		tbl.Commitment.GoalID.SET(IntExp(int64OrNull(c.GoalID))),
-		tbl.Commitment.SomedayReviewOn.SET(dateOrNull(somedayOnly(c))),
+		tbl.Commitment.SomedayReviewOn.SET(dateOrNull(laterOnly(c))),
 		followed,
 	).WHERE(tbl.Commitment.ID.EQ(Int64(c.ID))).RETURNING(commitmentCols).QueryContext(ctx, db, &out)
 	return out, notFound(err)
@@ -569,8 +569,8 @@ func (ch CommitmentChange) Validate() error {
 	if ch.Status == nil && ch.OutcomeMd == nil && ch.Helpfulness == nil && ch.Description == nil && ch.DueOn == nil && ch.GoalID == nil {
 		return errors.New("nothing to change")
 	}
-	if ch.Status != nil && *ch.Status != CommitmentStatusDone && *ch.Status != CommitmentStatusDropped && *ch.Status != CommitmentStatusSomeday {
-		return errors.New("status must be done, dropped or someday")
+	if ch.Status != nil && *ch.Status != CommitmentStatusDone && *ch.Status != CommitmentStatusDropped && *ch.Status != CommitmentStatusLater {
+		return errors.New("status must be done, dropped or later")
 	}
 	if ch.Helpfulness != nil && (*ch.Helpfulness < 1 || *ch.Helpfulness > 5) {
 		return errors.New("helpfulness must be 1-5")

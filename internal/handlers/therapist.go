@@ -24,7 +24,7 @@ type summaryData struct {
 	Name        string
 	Notes       []database.NoteWithSession
 	Commitments []database.Commitment
-	Reps        map[int64][]database.Rep
+	Practices   map[int64][]database.Practice
 	Therapy     []database.TherapyItem
 	Feelings    []database.FeelingPoint // the user's own ratings only
 	Memory      string
@@ -34,7 +34,7 @@ type summaryData struct {
 }
 
 // therapistSummary writes the summary as Markdown: session notes (never transcripts), commitments
-// with their reps, the bring-to-therapy list, self-rated feelings, and whatever else include names.
+// with times practiced, the bring-to-therapy list, self-rated feelings, and whatever else include names.
 func therapistSummary(d summaryData, include map[string]bool) string {
 	var b strings.Builder
 	day := func(t time.Time) string { return t.In(d.Loc).Format("Jan 2, 2006") }
@@ -83,15 +83,15 @@ func therapistSummary(d summaryData, include map[string]bool) string {
 				fmt.Fprintf(&b, " Helpfulness %d/5.", *c.Helpfulness)
 			}
 			b.WriteString("\n")
-			reps := d.Reps[c.ID]
-			if len(reps) > 0 || c.TargetReps != nil {
-				count := fmt.Sprint(len(reps))
-				if c.TargetReps != nil {
-					count += fmt.Sprintf(" of %d", *c.TargetReps)
+			done := d.Practices[c.ID]
+			if len(done) > 0 || c.TargetTimes != nil {
+				count := fmt.Sprint(len(done))
+				if c.TargetTimes != nil {
+					count += fmt.Sprintf(" of %d", *c.TargetTimes)
 				}
 				fmt.Fprintf(&b, "  - Practised %s times\n", count)
 			}
-			for _, r := range reps {
+			for _, r := range done {
 				if r.NoteMd != "" {
 					fmt.Fprintf(&b, "  - %s: %s\n", day(r.DoneOn.Time), oneLine(r.NoteMd))
 				}
@@ -240,7 +240,7 @@ func (h *Handler) gatherSummary(ctx context.Context, from, to database.Day, loc 
 	start := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, loc)
 	end := time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1)
 	in := func(t time.Time) bool { return !t.Before(start) && t.Before(end) }
-	d := summaryData{From: from, To: to, Loc: loc, Reps: map[int64][]database.Rep{}}
+	d := summaryData{From: from, To: to, Loc: loc, Practices: map[int64][]database.Practice{}}
 	if p, err := s.Profile(ctx); err == nil {
 		d.Name = p.Name
 	} else {
@@ -262,14 +262,14 @@ func (h *Handler) gatherSummary(ctx context.Context, from, to database.Day, loc 
 		if err != nil {
 			return d, err
 		}
-		reps, err := s.Reps(ctx)
+		practices, err := s.Practices(ctx)
 		if err != nil {
 			return d, err
 		}
 		practised := map[int64]bool{}
-		for _, r := range reps {
+		for _, r := range practices {
 			if !r.DoneOn.Before(from.Time) && !r.DoneOn.After(to.Time) {
-				d.Reps[r.CommitmentID] = append(d.Reps[r.CommitmentID], r)
+				d.Practices[r.CommitmentID] = append(d.Practices[r.CommitmentID], r)
 				practised[r.CommitmentID] = true
 			}
 		}

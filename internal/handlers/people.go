@@ -97,8 +97,8 @@ func (h *Handler) findPeople(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-// reshapeAbout proposes a rewrite of About me; it saves nothing.
-func (h *Handler) reshapeAbout(c *gin.Context) {
+// tidyAbout proposes a rewrite of About me; it saves nothing.
+func (h *Handler) tidyAbout(c *gin.Context) {
 	var in struct {
 		Text        string `json:"text"`
 		Instruction string `json:"instruction"`
@@ -112,7 +112,7 @@ func (h *Handler) reshapeAbout(c *gin.Context) {
 		badRequest(c, "instruction is required")
 		return
 	}
-	out, err := h.Assistant.ReshapeAbout(c, in.Text, in.Instruction, in.FillGaps)
+	out, err := h.Assistant.TidyAbout(c, in.Text, in.Instruction, in.FillGaps)
 	if err != nil {
 		fail(c, err)
 		return

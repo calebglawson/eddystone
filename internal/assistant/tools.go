@@ -41,7 +41,7 @@ func (s *Service) tools() []Tool {
 			Strict: true,
 			Description: "Offer the user one concrete thing to try before a later session. " +
 				"Use it only after you have explored the situation and the user seems ready, at most once or twice a session. " +
-				"When open_commitments shows the user at their limit of active ones, don't stack another: first ask whether one could be finished, dropped or parked in Someday (suggest_commitment_update), or offer it knowing an accepted one will wait in Someday. " +
+				"When open_commitments shows the user at their limit of active ones, don't stack another: first ask whether one could be finished, dropped or parked in Later (suggest_commitment_update), or offer it knowing an accepted one will wait in Later. " +
 				"When this week is at its limit, give a new one a due date past the next 7 days, or ask which of this week's could move. " +
 				"The user sees a card they can accept, edit or dismiss.",
 			Schema: map[string]any{
@@ -119,7 +119,7 @@ func (s *Service) tools() []Tool {
 		{
 			Name: "offer_rating",
 			Description: "Show a card where the user rates how strong a feeling is right now, 0-10, with the feeling (and person or topic, if any) filled in. " +
-				"Use it when a feeling is clearly present and a number would help, such as before and after a skill or a practice rep, or when they ask to rate one. " +
+				"Use it when a feeling is clearly present and a number would help, such as before and after a skill or a time practiced, or when they ask to rate one. " +
 				"At most once or twice a session, never press, and not in the same reply as another card. Ask in your reply too, in a few words, so the card has context.",
 			Schema: map[string]any{
 				"properties": map[string]any{
@@ -218,7 +218,7 @@ func (s *Service) tools() []Tool {
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"commitment_id": map[string]any{"type": "integer", "description": "The #id from open_commitments or commitments_this_session (an accepted one)."},
-					"status":        map[string]any{"type": "string", "enum": []string{"open", "done", "dropped", "someday"}, "description": "done or dropped to close it out; someday to park it (not active for now, frees a slot under their limit); open to leave it open (when only editing)."},
+					"status":        map[string]any{"type": "string", "enum": []string{"open", "done", "dropped", "later"}, "description": "done or dropped to close it out; later to park it (not active for now, frees a slot under their limit); open to leave it open (when only editing)."},
 					"outcome_md":    map[string]any{"type": []string{"string", "null"}, "description": "How it went, in a sentence or two, close to the user's own words; null if they didn't say."},
 					"helpfulness":   map[string]any{"type": []string{"integer", "null"}, "description": "1-5, only if the user gave a rating or clearly said how helpful it was; else null."},
 					"description":   map[string]any{"type": []string{"string", "null"}, "description": "New wording, only if they asked to change it; else null."},
@@ -344,19 +344,19 @@ func (s *Service) tools() []Tool {
 		// Not strict, though they save data: the strict grammar is near its size limit (see Tool.Strict).
 		// Their few fields are checked in Run.
 		{
-			Name: "log_rep",
+			Name: "log_practice",
 			Description: "Record one time the user practised an open commitment: a rehearsal, an attempt, one go at it. " +
-				"Call it when they tell you they did it, once per occasion; the reps already logged show on the commitment in open_commitments. Saved straight away; they can delete it on their Trying page.",
+				"Call it when they tell you they did it, once per occasion; the times already logged show on the commitment in open_commitments. Saved straight away; they can delete it on their Trying page.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"commitment_id": map[string]any{"type": "integer", "description": "The #id from open_commitments or commitments_this_session (an accepted one)."},
 					"done_on":       map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD it happened, or null for today."},
 					"note":          map[string]any{"type": "string", "description": "What happened in a sentence or two, close to their words: what they did, what their body did, how it went."},
-					"target_reps":   map[string]any{"type": []string{"integer", "null"}, "description": "How many reps the commitment asks for, if it names a number and none is set yet (or they change it); else null."},
+					"target_times":  map[string]any{"type": []string{"integer", "null"}, "description": "How many times the commitment asks for, if it names a number and none is set yet (or they change it); else null."},
 				},
-				"required": []string{"commitment_id", "done_on", "note", "target_reps"},
+				"required": []string{"commitment_id", "done_on", "note", "target_times"},
 			},
-			Run: s.logRep,
+			Run: s.logPractice,
 		},
 		{
 			Name: "add_therapy_item",

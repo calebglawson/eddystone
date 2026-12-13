@@ -43,7 +43,7 @@ func (s *Service) cardToolDefs() []Tool {
 		{
 			Name: "update_commitment",
 			Description: "Change an accepted commitment when the user asks: mark it done (with how it went), drop it, bring a dropped one back, " +
-				"or change what it says, when it's due or its goal. For practice reps use log_rep.",
+				"or change what it says, when it's due or its goal. For times practiced use log_practice.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"id":          idOf("open_commitments or commitments_this_session"),
@@ -76,17 +76,17 @@ func (s *Service) cardToolDefs() []Tool {
 			Run: s.updateGoal,
 		},
 		{
-			Name: "delete_rep",
-			Description: "Take back a practice rep when the user says it was logged by mistake or twice (\"undo that last one\", \"Tuesday's didn't happen\"). " +
-				"Deletes the latest rep on that commitment, or the latest one on done_on.",
+			Name: "delete_practice",
+			Description: "Take back a time practiced when the user says it was logged by mistake or twice (\"undo that last one\", \"Tuesday's didn't happen\"). " +
+				"Deletes the latest one logged on that commitment, or the latest one on done_on.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"commitment_id": idOf("open_commitments or commitments_this_session"),
-					"done_on":       map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD of the rep to take back, or null for the latest."},
+					"done_on":       map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD of the one to take back, or null for the latest."},
 				},
 				"required": []string{"commitment_id"},
 			},
-			Run: s.deleteRep,
+			Run: s.deletePractice,
 		},
 		{
 			Name:        "set_voice",
@@ -308,7 +308,7 @@ func (s *Service) recordRating(ctx context.Context, sessionID int64, input json.
 	return fmt.Sprintf("Saved %q at %d/10%s.", r.Name, r.Intensity, aboutNote(r.About)), nil
 }
 
-func (s *Service) deleteRep(ctx context.Context, _ int64, input json.RawMessage, _ func(Event)) (string, error) {
+func (s *Service) deletePractice(ctx context.Context, _ int64, input json.RawMessage, _ func(Event)) (string, error) {
 	var in struct {
 		CommitmentID int64   `json:"commitment_id"`
 		DoneOn       *string `json:"done_on"`
@@ -316,12 +316,12 @@ func (s *Service) deleteRep(ctx context.Context, _ int64, input json.RawMessage,
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", err
 	}
-	reps, err := s.store.Reps(ctx) // oldest first
+	practices, err := s.store.Practices(ctx) // oldest first
 	if err != nil {
 		return "", err
 	}
-	var mine []database.Rep
-	for _, r := range reps {
+	var mine []database.Practice
+	for _, r := range practices {
 		if r.CommitmentID == in.CommitmentID {
 			mine = append(mine, r)
 		}
@@ -334,12 +334,12 @@ func (s *Service) deleteRep(ctx context.Context, _ int64, input json.RawMessage,
 	}
 	if pick < 0 {
 		if in.DoneOn != nil {
-			return "", fmt.Errorf("not changed: no rep on %s for that commitment", *in.DoneOn)
+			return "", fmt.Errorf("not changed: nothing practiced on %s for that commitment", *in.DoneOn)
 		}
-		return "", errors.New("not changed: that commitment has no reps")
+		return "", errors.New("not changed: that commitment has no times practiced")
 	}
-	if err := s.store.DeleteRep(ctx, mine[pick].ID); err != nil {
+	if err := s.store.DeletePractice(ctx, mine[pick].ID); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Deleted the rep from %s. %d left on this commitment.", mine[pick].DoneOn, len(mine)-1), nil
+	return fmt.Sprintf("Deleted the time practiced on %s. %d left on this commitment.", mine[pick].DoneOn, len(mine)-1), nil
 }

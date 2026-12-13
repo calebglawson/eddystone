@@ -12,12 +12,12 @@ import (
 	"eddystone/internal/database"
 )
 
-func (s *Service) logRep(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
+func (s *Service) logPractice(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
 	var in struct {
 		CommitmentID int64   `json:"commitment_id"`
 		DoneOn       *string `json:"done_on"`
 		Note         string  `json:"note"`
-		TargetReps   *int32  `json:"target_reps"`
+		TargetTimes  *int32  `json:"target_times"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
@@ -27,7 +27,7 @@ func (s *Service) logRep(ctx context.Context, sessionID int64, input json.RawMes
 		return "", fmt.Errorf("no commitment #%d; use an id from open_commitments", in.CommitmentID)
 	}
 	if cm.Status != database.CommitmentStatusActive {
-		return "", fmt.Errorf("commitment #%d is %s, not open; reps go on open (accepted) commitments", cm.ID, cm.Status)
+		return "", fmt.Errorf("commitment #%d is %s, not open; practice is logged on open (accepted) commitments", cm.ID, cm.Status)
 	}
 	today := database.NewDay(time.Now().In(s.store.Location(ctx)))
 	day := today
@@ -39,27 +39,27 @@ func (s *Service) logRep(ctx context.Context, sessionID int64, input json.RawMes
 		}
 		day = *d
 	}
-	if in.TargetReps != nil && (*in.TargetReps < 1 || *in.TargetReps > 100) {
-		return "", errors.New("target_reps must be 1 to 100, or null")
+	if in.TargetTimes != nil && (*in.TargetTimes < 1 || *in.TargetTimes > 100) {
+		return "", errors.New("target_times must be 1 to 100, or null")
 	}
-	if _, err := s.store.AddRep(ctx, cm.ID, &sessionID, day, strings.TrimSpace(in.Note)); err != nil {
-		return "", errors.New("could not save the rep")
+	if _, err := s.store.AddPractice(ctx, cm.ID, &sessionID, day, strings.TrimSpace(in.Note)); err != nil {
+		return "", errors.New("could not save it")
 	}
-	target := cm.TargetReps
-	if in.TargetReps != nil {
-		if err := s.store.SetTargetReps(ctx, cm.ID, in.TargetReps); err != nil {
-			return "", errors.New("saved the rep, but could not set target_reps")
+	target := cm.TargetTimes
+	if in.TargetTimes != nil {
+		if err := s.store.SetTargetTimes(ctx, cm.ID, in.TargetTimes); err != nil {
+			return "", errors.New("saved it, but could not set target_times")
 		}
-		target = in.TargetReps
+		target = in.TargetTimes
 	}
-	counts, err := s.store.RepCounts(ctx)
+	counts, err := s.store.PracticeCounts(ctx)
 	if err != nil {
 		return "", err
 	}
 	n := counts[cm.ID].Count
-	emit(Event{Type: "tool", Text: "Logged a practice rep"})
+	emit(Event{Type: "tool", Text: "Logged a time practiced"})
 	if target == nil {
-		return fmt.Sprintf("Logged. That's %d %s so far.", n, plural(n, "rep", "reps")), nil
+		return fmt.Sprintf("Logged. That's %d %s so far.", n, plural(n, "time", "times")), nil
 	}
 	msg := fmt.Sprintf("Logged. That's %d of %d.", n, *target)
 	if n >= int(*target) {
@@ -132,17 +132,17 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// repNote is a commitment's practice so far, for open_commitments: " [reps: 2 of 3, last 2026-12-01]".
-func repNote(cm database.Commitment, counts map[int64]database.RepCount) string {
+// practiceNote is a commitment's practice so far, for open_commitments: " [practiced: 2 of 3, last 2026-12-01]".
+func practiceNote(cm database.Commitment, counts map[int64]database.PracticeCount) string {
 	rc, ok := counts[cm.ID]
 	switch {
-	case !ok && cm.TargetReps == nil:
+	case !ok && cm.TargetTimes == nil:
 		return ""
 	case !ok:
-		return fmt.Sprintf(" [reps: 0 of %d]", *cm.TargetReps)
-	case cm.TargetReps == nil:
-		return fmt.Sprintf(" [reps: %d, last %s]", rc.Count, rc.Last)
+		return fmt.Sprintf(" [practiced: 0 of %d]", *cm.TargetTimes)
+	case cm.TargetTimes == nil:
+		return fmt.Sprintf(" [practiced: %d, last %s]", rc.Count, rc.Last)
 	default:
-		return fmt.Sprintf(" [reps: %d of %d, last %s]", rc.Count, *cm.TargetReps, rc.Last)
+		return fmt.Sprintf(" [practiced: %d of %d, last %s]", rc.Count, *cm.TargetTimes, rc.Last)
 	}
 }
