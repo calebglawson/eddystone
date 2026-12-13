@@ -11,8 +11,8 @@ import (
 	"eddystone/internal/database"
 )
 
-// At the cap, accepting parks a commitment in Later, Later can't jump the line, and
-// parking one frees the slot.
+// At the cap, accepting parks a commitment in Later, Later can't jump the line but can be
+// finished straight from Later, and parking one frees the slot.
 func TestActiveCapParksInLater(t *testing.T) {
 	store := dbStore(t)
 	ctx := context.Background()
@@ -45,8 +45,8 @@ func TestActiveCapParksInLater(t *testing.T) {
 	}
 	if added, err := store.AddCommitment(ctx, nil, "Walk at lunch", nil, nil, nil); err != nil || added.Status != "later" {
 		t.Fatalf("added at cap = %s, %v", added.Status, err)
-	} else {
-		t.Cleanup(func() { _, _ = status(added.ID, "dropped") })
+	} else if got, err := status(added.ID, "done"); err != nil || got != "done" {
+		t.Fatalf("later -> done at cap = %s, %v", got, err)
 	}
 	if got, err := status(a.ID, "later"); err != nil || got != "later" {
 		t.Fatalf("park = %s, %v", got, err)

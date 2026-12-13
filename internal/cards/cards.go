@@ -143,7 +143,7 @@ func keptLinks(offered []int64, kept *[]int64) []int64 {
 var commitmentTransitions = map[database.CommitmentStatus][]database.CommitmentStatus{
 	"proposed": {"proposed", "active", "later", "dropped"},
 	"active":   {"active", "done", "dropped", "later"},
-	"later":    {"later", "active", "dropped"},
+	"later":    {"later", "active", "done", "dropped"},
 	"done":     {"done"},
 	"dropped":  {"dropped", "active"},
 }
