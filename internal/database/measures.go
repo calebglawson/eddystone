@@ -281,6 +281,7 @@ func (s *Store) Feelings(ctx context.Context) ([]FeelingPoint, error) {
 		if err := rows.Scan(&p.Date, &p.SessionID, &p.Name, &p.About, &p.Intensity, &p.Rated); err != nil {
 			return nil, err
 		}
+		p.Name = CanonicalFeeling(p.Name)
 		out = append(out, p)
 	}
 	return out, rows.Err()

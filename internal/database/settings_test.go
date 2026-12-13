@@ -2,7 +2,10 @@ package database
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestUpdateSettings(t *testing.T) {
@@ -148,5 +151,34 @@ func TestFeelingRated(t *testing.T) {
 	}
 	if len(got) != 2 || !got["zz-anger"] || got["zz-guilt"] {
 		t.Errorf("rated = %v", got)
+	}
+}
+
+// Word forms of one feeling read back under one name, so "Anxious" and "anxiety" are one line.
+func TestFeelingWordForms(t *testing.T) {
+	ctx := context.Background()
+	db, store := testStore(t)
+	sess, _ := store.CreateSession(ctx)
+	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM session WHERE id = $1", sess.ID) })
+	feelings := Feelings{{Name: "Anxious", Intensity: 6}, {Name: "anxiety ", Intensity: 4}, {Name: "zz-unlisted", Intensity: 2}}
+	if err := store.EndSession(ctx, sess.ID, "t", Note{SummaryMd: "s", Themes: []string{}, Feelings: feelings, SkillsDiscussed: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	points, err := store.Feelings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, p := range points {
+		if p.SessionID == sess.ID {
+			names = append(names, p.Name)
+		}
+	}
+	slices.Sort(names)
+	if strings.Join(names, ",") != "anxiety,anxiety,zz-unlisted" {
+		t.Errorf("names = %v", names)
+	}
+	if f := FeelingFamilies(points, time.Time{}); f[2].Family != "fear" || f[2].Count < 2 {
+		t.Errorf("fear family = %+v", f[2])
 	}
 }
