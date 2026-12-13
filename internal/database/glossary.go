@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -90,11 +89,7 @@ func upsertTerm(ctx context.Context, q queryRower, f TermFields) (GlossaryTerm, 
 }
 
 // applyTerm saves an accepted term suggestion.
-func applyTerm(ctx context.Context, tx *sql.Tx, raw json.RawMessage) error {
-	var f TermFields
-	if err := json.Unmarshal(raw, &f); err != nil {
-		return err
-	}
+func applyTerm(ctx context.Context, tx *sql.Tx, f TermFields) error {
 	_, err := upsertTerm(ctx, tx, f)
 	return err
 }

@@ -17,7 +17,7 @@ func TestAcceptPersonSuggestions(t *testing.T) {
 	accept := func(personID *int64, f PersonFields) {
 		t.Helper()
 		raw, _ := json.Marshal(f)
-		s, err := store.CreateSuggestion(ctx, ProfileSuggestion{Kind: "person", PersonID: personID, Fields: raw})
+		s, err := store.CreateSuggestion(ctx, Suggestion{Kind: "person", PersonID: personID, Fields: raw})
 		if err != nil {
 			t.Fatal(err)
 		}

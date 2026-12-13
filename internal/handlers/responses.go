@@ -39,7 +39,7 @@ type SessionDetail struct {
 	Note        *database.Note               `json:"note"`
 	Commitments []database.Commitment        `json:"commitments"`
 	Goals       []database.Goal              `json:"goals"`
-	Suggestions []database.ProfileSuggestion `json:"suggestions"`
+	Suggestions []database.Suggestion `json:"suggestions"`
 	Offers      []database.Offer             `json:"offers"`
 	// Debrief is the transcript or conversation the session talks through, if any.
 	Debrief *DebriefRef `json:"debrief"`

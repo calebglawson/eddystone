@@ -611,7 +611,7 @@ func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, inp
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
 	}
-	p := database.ProfileSuggestion{SessionID: &sessionID, Kind: database.SuggestionKind(in.Kind), Reason: strings.TrimSpace(in.Reason)}
+	p := database.Suggestion{SessionID: &sessionID, Kind: database.SuggestionKind(in.Kind), Reason: strings.TrimSpace(in.Reason)}
 	switch in.Kind {
 	case "about":
 		p.AboutText = strings.TrimSpace(in.AboutText)
@@ -849,7 +849,7 @@ func (s *Service) suggestPersonUpdate(ctx context.Context, sessionID int64, inpu
 			return "", fmt.Errorf("%s is already in people as #%d; to change them, call again with person_id %d", p.Name, p.ID, p.ID)
 		}
 	}
-	same := func(p database.ProfileSuggestion) bool {
+	same := func(p database.Suggestion) bool {
 		if p.Kind != "person" {
 			return false
 		}
@@ -862,7 +862,7 @@ func (s *Service) suggestPersonUpdate(ctx context.Context, sessionID int64, inpu
 	if msg, found, err := s.showExisting(ctx, sessionID, same, emit); found || err != nil {
 		return msg, err
 	}
-	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: "person", PersonID: in.PersonID, Reason: in.Reason}, in.PersonFields, emit)
+	return s.suggest(ctx, database.Suggestion{SessionID: &sessionID, Kind: "person", PersonID: in.PersonID, Reason: in.Reason}, in.PersonFields, emit)
 }
 
 func (s *Service) suggestIdentityUpdate(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
@@ -877,14 +877,14 @@ func (s *Service) suggestIdentityUpdate(ctx context.Context, sessionID int64, in
 	if strings.TrimSpace(id.Name+id.SayAs+id.Pronouns+id.GenderIdentity+id.AssistantName) == "" {
 		return "", errors.New("nothing to suggest: every field is empty")
 	}
-	same := func(p database.ProfileSuggestion) bool {
+	same := func(p database.Suggestion) bool {
 		var f database.Identity
 		return p.Kind == "identity" && json.Unmarshal(p.Fields, &f) == nil && f.Clean() == id.Clean()
 	}
 	if msg, found, err := s.showExisting(ctx, sessionID, same, emit); found || err != nil {
 		return msg, err
 	}
-	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: "identity", Reason: in.Reason}, id, emit)
+	return s.suggest(ctx, database.Suggestion{SessionID: &sessionID, Kind: "identity", Reason: in.Reason}, id, emit)
 }
 
 func (s *Service) suggestTerm(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
@@ -899,14 +899,14 @@ func (s *Service) suggestTerm(ctx context.Context, sessionID int64, input json.R
 	if !f.Complete() {
 		return "", errors.New("term is required, with say_as or heard_as")
 	}
-	same := func(p database.ProfileSuggestion) bool {
+	same := func(p database.Suggestion) bool {
 		var g database.TermFields
 		return p.Kind == database.SuggestionKindTerm && json.Unmarshal(p.Fields, &g) == nil && g.Clean().Term == f.Term
 	}
 	if msg, found, err := s.showExisting(ctx, sessionID, same, emit); found || err != nil {
 		return msg, err
 	}
-	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: database.SuggestionKindTerm, Reason: in.Reason}, f, emit)
+	return s.suggest(ctx, database.Suggestion{SessionID: &sessionID, Kind: database.SuggestionKindTerm, Reason: in.Reason}, f, emit)
 }
 
 func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
@@ -981,11 +981,11 @@ func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, 
 			return "Updated the card already waiting for this commitment. They can accept, edit or dismiss it.", nil
 		}
 	}
-	return s.suggest(ctx, database.ProfileSuggestion{SessionID: &sessionID, Kind: database.SuggestionKindCommitment, CommitmentID: &cm.ID, Reason: in.Reason}, ch, emit)
+	return s.suggest(ctx, database.Suggestion{SessionID: &sessionID, Kind: database.SuggestionKindCommitment, CommitmentID: &cm.ID, Reason: in.Reason}, ch, emit)
 }
 
 // suggest saves an identity or person suggestion with fields and shows its card.
-func (s *Service) suggest(ctx context.Context, p database.ProfileSuggestion, fields any, emit func(Event)) (string, error) {
+func (s *Service) suggest(ctx context.Context, p database.Suggestion, fields any, emit func(Event)) (string, error) {
 	raw, err := json.Marshal(fields)
 	if err != nil {
 		return "", err
@@ -1054,7 +1054,7 @@ func (s *Service) offer(kind string) func(context.Context, int64, json.RawMessag
 // showExisting reports whether a still-pending card already matches, moving it
 // into this session so the user sees it here. Finding one isn't a failure: the
 // card is on screen, so whatever Eddy said about leaving one stays true.
-func (s *Service) showExisting(ctx context.Context, sessionID int64, same func(database.ProfileSuggestion) bool, emit func(Event)) (string, bool, error) {
+func (s *Service) showExisting(ctx context.Context, sessionID int64, same func(database.Suggestion) bool, emit func(Event)) (string, bool, error) {
 	pending, err := s.store.Suggestions(ctx, database.SuggestionFilter{Status: "proposed"})
 	if err != nil {
 		return "", false, err

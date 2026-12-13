@@ -61,7 +61,7 @@ var findPeopleSchema = map[string]any{
 }
 
 // FindPeople proposes person suggestions from memory, the timeline and recent notes.
-func (s *Service) FindPeople(ctx context.Context) ([]database.ProfileSuggestion, error) {
+func (s *Service) FindPeople(ctx context.Context) ([]database.Suggestion, error) {
 	bg, people, err := s.background(ctx)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (s *Service) FindPeople(ctx context.Context) ([]database.ProfileSuggestion,
 			waiting[strings.ToLower(strings.TrimSpace(f.Name))] = true
 		}
 	}
-	out := []database.ProfileSuggestion{}
+	out := []database.Suggestion{}
 	for _, p := range resp.People {
 		if p.PersonID != nil && !known[*p.PersonID] {
 			p.PersonID = nil
@@ -108,7 +108,7 @@ func (s *Service) FindPeople(ctx context.Context) ([]database.ProfileSuggestion,
 			waiting[key] = true
 		}
 		fields, _ := json.Marshal(p.PersonFields)
-		saved, err := s.store.CreateSuggestion(ctx, database.ProfileSuggestion{Kind: "person", PersonID: p.PersonID, Fields: fields, Reason: strings.TrimSpace(p.Reason)})
+		saved, err := s.store.CreateSuggestion(ctx, database.Suggestion{Kind: "person", PersonID: p.PersonID, Fields: fields, Reason: strings.TrimSpace(p.Reason)})
 		if err != nil {
 			return out, err
 		}

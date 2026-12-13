@@ -117,10 +117,10 @@ type Context struct {
 	FeelingBalance string
 	// Goals and PendingSuggestions change between sessions, so they go in the uncached last block.
 	Goals              []database.Goal
-	PendingSuggestions []database.ProfileSuggestion
+	PendingSuggestions []database.Suggestion
 	// ResolvedThisSession is this session's cards the user has accepted or
 	// dismissed, so Eddy doesn't mistake what they saved for an old entry.
-	ResolvedThisSession []database.ProfileSuggestion
+	ResolvedThisSession []database.Suggestion
 	// CommitmentsThisSession are commitment cards from this session in any
 	// status, which open_commitments leaves out, so Eddy sees what was accepted.
 	CommitmentsThisSession []database.Commitment
@@ -660,7 +660,7 @@ func aboutNote(about string) string {
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // suggestionSummary describes a pending card in a line Eddy can refer to.
-func suggestionSummary(p database.ProfileSuggestion, people []database.Person) string {
+func suggestionSummary(p database.Suggestion, people []database.Person) string {
 	switch p.Kind {
 	case "commitment":
 		var ch database.CommitmentChange
@@ -721,7 +721,7 @@ func suggestionSummary(p database.ProfileSuggestion, people []database.Person) s
 // suggestionOrigin says where a pending card came from. The prompt is rebuilt
 // after each tool call, so a card made during the current reply must not read
 // as one from earlier.
-func suggestionOrigin(p database.ProfileSuggestion, c Context) string {
+func suggestionOrigin(p database.Suggestion, c Context) string {
 	if p.SessionID != nil && *p.SessionID == c.SessionID && c.SessionID != 0 {
 		if !c.ReplyStarted.IsZero() && !p.CreatedAt.Before(c.ReplyStarted) {
 			return "you just suggested this in your current reply"

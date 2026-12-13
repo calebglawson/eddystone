@@ -31,7 +31,7 @@ type Event struct {
 	Text       string                      `json:"text,omitempty"`
 	Commitment *database.Commitment        `json:"commitment,omitempty"`
 	Goal       *database.Goal              `json:"goal,omitempty"`
-	Suggestion *database.ProfileSuggestion `json:"suggestion,omitempty"`
+	Suggestion *database.Suggestion `json:"suggestion,omitempty"`
 	Offer      *database.Offer             `json:"offer,omitempty"`
 	// Context and Window (type usage) are the reply's context size and the model's limit, in tokens.
 	Context int64 `json:"context,omitempty"`

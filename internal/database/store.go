@@ -582,16 +582,12 @@ func (ch CommitmentChange) Validate() error {
 }
 
 // applyCommitmentChange applies an accepted commitment suggestion, if the commitment is still active.
-func applyCommitmentChange(ctx context.Context, tx *sql.Tx, id *int64, raw json.RawMessage) error {
-	var ch CommitmentChange
-	if id == nil || json.Unmarshal(raw, &ch) != nil {
-		return errors.New("malformed commitment suggestion")
-	}
+func applyCommitmentChange(ctx context.Context, tx *sql.Tx, id int64, ch CommitmentChange) error {
 	if err := ch.Validate(); err != nil {
 		return err
 	}
 	var cur Commitment
-	err := SELECT(commitmentCols).FROM(tbl.Commitment).WHERE(tbl.Commitment.ID.EQ(Int64(*id))).FOR(UPDATE()).QueryContext(ctx, tx, &cur)
+	err := SELECT(commitmentCols).FROM(tbl.Commitment).WHERE(tbl.Commitment.ID.EQ(Int64(id))).FOR(UPDATE()).QueryContext(ctx, tx, &cur)
 	if errors.Is(err, qrm.ErrNoRows) {
 		return ErrCommitmentChanged
 	}
@@ -729,7 +725,7 @@ func (s *Store) DiscardReply(ctx context.Context, sessionID int64, userText stri
 	if err != nil {
 		return 0, err
 	}
-	for _, table := range []string{"commitment", "goal", "profile_suggestion"} {
+	for _, table := range append([]string{"commitment", "goal"}, suggestionTables...) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE session_id = $1 AND status = 'proposed' AND created_at >= $2`, sessionID, at); err != nil {
 			return 0, err
 		}

@@ -112,7 +112,7 @@ func TestSuggestPersonShowsExistingCard(t *testing.T) {
 func TestPendingCardsIDsAndOrigin(t *testing.T) {
 	sid := int64(14)
 	start := time.Date(2026, 11, 28, 17, 0, 0, 0, time.UTC)
-	c := Context{SessionID: sid, ReplyStarted: start, PendingSuggestions: []database.ProfileSuggestion{
+	c := Context{SessionID: sid, ReplyStarted: start, PendingSuggestions: []database.Suggestion{
 		{ID: 41, SessionID: &sid, Kind: "about", AboutText: "Older card", CreatedAt: start.Add(-time.Minute)},
 		{ID: 42, SessionID: &sid, Kind: "about", AboutText: "New card", CreatedAt: start.Add(time.Second)},
 	}}
@@ -137,7 +137,7 @@ func TestResolvedCardsThisSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	card, err := store.CreateSuggestion(ctx, database.ProfileSuggestion{SessionID: &sess.ID, Kind: "person",
+	card, err := store.CreateSuggestion(ctx, database.Suggestion{SessionID: &sess.ID, Kind: "person",
 		Fields: json.RawMessage(`{"name":"Marisol","relationship":"aunt"}`), Status: "proposed"})
 	if err != nil {
 		t.Fatal(err)

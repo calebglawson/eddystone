@@ -85,7 +85,7 @@ func TestCardTools(t *testing.T) {
 	}
 
 	// A suggestion accepted with its text emptied is refused; dismissing works.
-	sg, err := store.CreateSuggestion(ctx, database.ProfileSuggestion{SessionID: &sess.ID, Kind: "about", AboutText: "I work night shifts.", Status: "proposed"})
+	sg, err := store.CreateSuggestion(ctx, database.Suggestion{SessionID: &sess.ID, Kind: "about", AboutText: "I work night shifts.", Status: "proposed"})
 	if err != nil {
 		t.Fatal(err)
 	}

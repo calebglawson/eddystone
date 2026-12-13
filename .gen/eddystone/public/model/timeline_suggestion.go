@@ -11,13 +11,12 @@ import (
 	"time"
 )
 
-type ProfileSuggestion struct {
+type TimelineSuggestion struct {
 	ID           int64 `sql:"primary_key"`
 	SessionID    *int64
 	DocumentID   *int64
-	Kind         string
-	AboutText    string
 	OccurredOn   *time.Time
+	OccurredTime *string
 	PeriodLabel  string
 	Title        string
 	BodyMd       string
@@ -25,8 +24,4 @@ type ProfileSuggestion struct {
 	Reason       string
 	Status       string
 	CreatedAt    time.Time
-	PersonID     *int64
-	Fields       string
-	CommitmentID *int64
-	OccurredTime *string
 }

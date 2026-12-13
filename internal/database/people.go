@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -210,11 +209,7 @@ func (f PersonFields) Merge(p Person) Person {
 }
 
 // applyIdentity merges an identity suggestion's non-empty fields into the profile.
-func applyIdentity(ctx context.Context, tx *sql.Tx, raw json.RawMessage) error {
-	var f Identity
-	if err := json.Unmarshal(raw, &f); err != nil {
-		return err
-	}
+func applyIdentity(ctx context.Context, tx *sql.Tx, f Identity) error {
 	_, err := tx.ExecContext(ctx, `UPDATE profile SET
 		name = COALESCE(NULLIF(btrim($1), ''), name), say_as = COALESCE(NULLIF(btrim($2), ''), say_as),
 		pronouns = COALESCE(NULLIF(btrim($3), ''), pronouns), gender_identity = COALESCE(NULLIF(btrim($4), ''), gender_identity),
@@ -224,11 +219,7 @@ func applyIdentity(ctx context.Context, tx *sql.Tx, raw json.RawMessage) error {
 }
 
 // applyPerson creates the suggested person, or merges the fields into the existing one.
-func applyPerson(ctx context.Context, tx *sql.Tx, personID *int64, raw json.RawMessage) error {
-	var f PersonFields
-	if err := json.Unmarshal(raw, &f); err != nil {
-		return err
-	}
+func applyPerson(ctx context.Context, tx *sql.Tx, personID *int64, f PersonFields) error {
 	if personID == nil {
 		_, err := createPerson(ctx, tx, f.Merge(Person{}))
 		return err

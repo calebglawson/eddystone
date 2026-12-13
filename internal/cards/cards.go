@@ -255,8 +255,8 @@ type SuggestionDecision struct {
 }
 
 // ResolveSuggestion applies the decision. An accepted suggestion must still be complete after its edits.
-func ResolveSuggestion(ctx context.Context, s *database.Store, id int64, in SuggestionDecision) (database.ProfileSuggestion, error) {
-	none := database.ProfileSuggestion{}
+func ResolveSuggestion(ctx context.Context, s *database.Store, id int64, in SuggestionDecision) (database.Suggestion, error) {
+	none := database.Suggestion{}
 	if in.Status != "accepted" && in.Status != "dismissed" {
 		return none, invalid("status must be accepted or dismissed")
 	}
@@ -293,7 +293,7 @@ func ResolveSuggestion(ctx context.Context, s *database.Store, id int64, in Sugg
 }
 
 // complete checks that an accepted suggestion has what its kind needs.
-func complete(p database.ProfileSuggestion) error {
+func complete(p database.Suggestion) error {
 	switch {
 	case p.Kind == "person" && p.PersonID == nil:
 		var f database.PersonFields
