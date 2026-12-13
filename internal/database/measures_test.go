@@ -140,7 +140,7 @@ func TestPatterns(t *testing.T) {
 		}
 	}
 	feelings, _ := store.Feelings(ctx)
-	if len(feelings) == 0 || feelings[len(feelings)-1].Name != "anxious" {
+	if len(feelings) == 0 || feelings[len(feelings)-1].Name != "anxiety" { // stored as "anxious"; read under its noun
 		t.Errorf("feelings = %+v", feelings)
 	}
 }
