@@ -166,18 +166,6 @@ func (h *Handler) updateTherapyItem(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-func (h *Handler) deleteTherapyItem(c *gin.Context) {
-	id, ok := idParam(c)
-	if !ok {
-		return
-	}
-	if err := h.Store.DeleteTherapyItem(c, id); err != nil {
-		fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
-
 // timeUse is time spent in sessions this week and last, for Insights.
 func (h *Handler) timeUse(c *gin.Context) {
 	loc := h.Store.Location(c)

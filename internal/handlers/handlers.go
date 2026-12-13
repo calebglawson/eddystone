@@ -116,7 +116,6 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/therapy-items", h.listTherapyItems)
 	r.POST("/therapy-items", h.addTherapyItem)
 	r.PUT("/therapy-items/:id", h.updateTherapyItem)
-	r.DELETE("/therapy-items/:id", h.deleteTherapyItem)
 	r.GET("/sessions/:id/ratings", h.listFeelingRatings)
 	r.POST("/sessions/:id/ratings", h.addFeelingRating)
 	r.DELETE("/ratings/:id", h.deleteFeelingRating)
