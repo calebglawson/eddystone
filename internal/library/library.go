@@ -29,6 +29,9 @@ type Skill struct {
 	WhenToUse string   `json:"when_to_use"`
 	Sources   []Source `json:"sources"`
 	Body      string   `json:"body"`
+	// Idea marks an entry without steps: an idea a book defines (a schema, a style, a list
+	// of needs) rather than a skill to practice. Derived from Body, never declared.
+	Idea bool `json:"idea"`
 	// Authored marks skills written in the app rather than shipped as files.
 	Authored bool `json:"authored"`
 	// Edited marks a built-in skill whose text was changed in the app.
@@ -134,6 +137,7 @@ func Validate(markdown string) (Skill, error) {
 	}
 	s := Skill{Slug: fm.Slug, Title: fm.Title, Framework: fm.Framework, Tags: fm.Tags, WhenToUse: fm.WhenToUse, Sources: fm.Sources}
 	s.Body = strings.TrimSpace(string(body))
+	s.Idea = !hasSteps(s.Body)
 	s.Markdown = string(data)
 	switch {
 	case !slugPattern.MatchString(s.Slug):
@@ -146,6 +150,20 @@ func Validate(markdown string) (Skill, error) {
 		return Skill{}, fmt.Errorf("body is empty")
 	}
 	return s, nil
+}
+
+// hasSteps reports whether body has a "## Steps" section with something in it.
+func hasSteps(body string) bool {
+	_, after, ok := strings.Cut("\n"+body, "\n## Steps\n")
+	if !ok {
+		return false
+	}
+	if i := strings.Index(after, "\n## "); i >= 0 {
+		after = after[:i]
+	} else if strings.HasPrefix(after, "## ") {
+		after = ""
+	}
+	return strings.TrimSpace(after) != ""
 }
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -166,15 +184,23 @@ func (l *Library) Get(slug string) (Skill, bool) {
 func (l *Library) RenderIndex() string {
 	var b strings.Builder
 	for _, s := range l.skills {
-		fmt.Fprintf(&b, "- %s | %s | %s | when: %s | tags: %s\n", s.Slug, s.Title, s.Framework, s.WhenToUse, strings.Join(s.Tags, ", "))
+		fmt.Fprintf(&b, "- %s | %s | %s | when: %s | tags: %s\n", s.Slug, s.Label(), s.Framework, s.WhenToUse, strings.Join(s.Tags, ", "))
 	}
 	return b.String()
+}
+
+// Label is the title as Eddy sees it, marking an idea so it is explained, never practiced.
+func (s Skill) Label() string {
+	if s.Idea {
+		return s.Title + " (idea)"
+	}
+	return s.Title
 }
 
 // RenderSkill is one skill's full entry: metadata, sources and body.
 func RenderSkill(s Skill) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<skill slug=%q framework=%q>\n# %s\nWhen to use: %s\nTags: %s\nSources: ", s.Slug, s.Framework, s.Title, s.WhenToUse, strings.Join(s.Tags, ", "))
+	fmt.Fprintf(&b, "<skill slug=%q framework=%q>\n# %s\nWhen to use: %s\nTags: %s\nSources: ", s.Slug, s.Framework, s.Label(), s.WhenToUse, strings.Join(s.Tags, ", "))
 	for i, src := range s.Sources {
 		if i > 0 {
 			b.WriteString("; ")

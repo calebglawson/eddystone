@@ -31,9 +31,9 @@ var overlapSchema = map[string]any{
 	},
 }
 
-const overlapSystem = `You review a personal library of therapy and self-help skills for entries that overlap enough to merge into one.
+const overlapSystem = `You review a personal library of therapy and self-help entries for ones that overlap enough to merge into one. An entry is a skill, or an idea marked (idea): a named pattern, style or list a book defines, with no steps.
 
-Group skills only when a reader would reach for them in the same situation and they teach mostly the same method, so one well-written entry could hold both. Skills from different frameworks can overlap. Don't group skills that merely share a theme (two different distress skills are not a merge). Return every group you find, not a sample, and no groups when nothing overlaps. Use only slugs from the list.
+Group entries only when a reader would reach for them in the same situation with mostly the same content, so one well-written entry could hold both. Entries from different frameworks can overlap. Never group a skill with an idea. Group ideas only when they are the same idea under different names, usually from different books; ideas a book names separately stay separate, even when related (a style and its strategies, a pattern and one of its signs, two lists). Don't group entries that merely share a theme (two different distress skills are not a merge). Return every group you find, not a sample, and no groups when nothing overlaps. Use only slugs from the list.
 
 Pairs listed as not duplicates were reviewed and judged distinct: never group them together again. Pairs listed as already suggested are on the list already: don't return a group made only of those. When skills are marked [new], return only groups that include at least one of them.`
 
@@ -60,7 +60,7 @@ func (d *Drafter) Overlaps(ctx context.Context, newSlugs []string) ([]database.M
 		if isNew[s.Slug] {
 			mark = "[new] "
 		}
-		fmt.Fprintf(&list, "- %s%s | %s | %s | when: %s\n", mark, s.Slug, s.Title, s.Framework, s.WhenToUse)
+		fmt.Fprintf(&list, "- %s%s | %s | %s | when: %s\n", mark, s.Slug, s.Label(), s.Framework, s.WhenToUse)
 	}
 	writePairs := func(title string, pairs map[[2]string]bool) {
 		var lines []string
@@ -102,12 +102,42 @@ func (d *Drafter) Overlaps(ctx context.Context, newSlugs []string) ([]database.M
 			}
 		}
 		slugs = withoutDismissed(slugs, dismissed)
+		// A merge of a skill and an idea would invent steps or drop them.
+		ideas := 0
+		for _, s := range slugs {
+			if sk, _ := lib.Get(s); sk.Idea {
+				ideas++
+			}
+		}
+		if ideas > 0 && ideas < len(slugs) || ideas > 0 && sameBook(lib, slugs) {
+			continue
+		}
 		if len(slugs) >= 2 && (len(isNew) == 0 || slices.ContainsFunc(slugs, func(s string) bool { return isNew[s] })) {
 			sort.Strings(slugs)
 			groups = append(groups, database.MergeSuggestion{Slugs: slugs, Reason: strings.TrimSpace(g.Reason)})
 		}
 	}
 	return groups, nil
+}
+
+// sameBook reports whether two of slugs cite the same book. Drafting already keeps a book's
+// ideas apart from each other, so ideas merge only across books.
+func sameBook(lib *library.Library, slugs []string) bool {
+	seen := map[string]bool{}
+	for _, slug := range slugs {
+		sk, _ := lib.Get(slug)
+		books := map[string]bool{}
+		for _, src := range sk.Sources {
+			books[src.Title] = true
+		}
+		for b := range books {
+			if seen[b] {
+				return true
+			}
+			seen[b] = true
+		}
+	}
+	return false
 }
 
 // withoutDismissed drops, from a group, members that were judged distinct from another
@@ -136,11 +166,11 @@ var mergeSchema = map[string]any{
 		"framework":   map[string]any{"type": "string", "description": "The shared framework, or both joined with ' / '."},
 		"tags":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "3-6 lowercase tags"},
 		"when_to_use": map[string]any{"type": "string", "description": "One sentence describing the situation it fits."},
-		"body":        map[string]any{"type": "string", "description": "Markdown with ## Purpose, ## When to use, ## Steps, ## Pitfalls, ## Example."},
+		"body":        map[string]any{"type": "string", "description": "Markdown with ## Purpose, ## When to use, ## Steps, ## Pitfalls, ## Example. Leave out ## Steps when merging ideas."},
 	},
 }
 
-const mergeSystem = `You merge overlapping entries from a personal skill library into one entry.
+const mergeSystem = `You merge overlapping entries from a personal library of skills and ideas into one entry. A skill has steps; an idea (a named pattern, style or list a book defines) has none, and merging ideas gives an idea, never invented steps.
 
 Rules:
 - Lose nothing: keep every distinct step, caution, variation and example found in any of the entries or their book pages. Combine duplicates; keep differences, noting where the books differ.

@@ -12,8 +12,8 @@ import (
 
 // Skills are found by asking rather than listed in the chat prompt: the index
 // grows with every book and would be resent each turn. A cheap model ranks it.
-const skillSearchSystem = `You pick skills from a library of reflection and coping techniques for a need someone describes. The library is below, one skill per line: slug | title | framework | when to use | tags.
-Return up to 5 slugs, best fit first, only ones in the library and only ones that genuinely fit the need. Return none if nothing fits.`
+const skillSearchSystem = `You pick entries from a library of reflection and coping skills, and ideas books define (titles marked (idea): a named pattern, style or list, with no steps), for a need someone describes. The library is below, one entry per line: slug | title | framework | when to use | tags.
+Return up to 5 slugs, best fit first, only ones in the library and only ones that genuinely fit the need. When the need is to understand or name something, prefer ideas; when it is to do something, prefer skills. Return none if nothing fits.`
 
 var skillSearchSchema = map[string]any{
 	"type":                 "object",
@@ -40,7 +40,7 @@ func librarySummary(lib *library.Library) string {
 		return ""
 	}
 	slices.Sort(fw)
-	return "The skill library holds techniques from " + strings.Join(fw, ", ") + ". find_skills searches it."
+	return "The library holds skills, and ideas books define, from " + strings.Join(fw, ", ") + ". find_skills searches it."
 }
 
 func (s *Service) findSkills(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
@@ -74,8 +74,8 @@ func (s *Service) findSkills(ctx context.Context, sessionID int64, input json.Ra
 		}
 	}
 	if len(found) == 0 {
-		emit(Event{Type: "tool", Text: "Found no library skill"})
-		return "No library skill fits that need. You may suggest an approach outside the library: say plainly that it is outside it, where it comes from if you are sure, and that they could add it from its book on Library → Books & upkeep.", nil
+		emit(Event{Type: "tool", Text: "Found nothing in the library"})
+		return "Nothing in the library fits that need. You may suggest an approach outside the library: say plainly that it is outside it, where it comes from if you are sure, and that they could add it from its book on Library → Books & upkeep.", nil
 	}
 	slugs := make([]string, len(found))
 	for i, sk := range found {
@@ -101,11 +101,11 @@ func (s *Service) findSkills(ctx context.Context, sessionID int64, input json.Ra
 		if i == findSkillsInFull {
 			b.WriteString("\nOther candidates (read_skill reads them):\n")
 		}
-		fmt.Fprintf(&b, "- %s | %s | when: %s\n", sk.Slug, sk.Title, sk.WhenToUse)
+		fmt.Fprintf(&b, "- %s | %s | when: %s\n", sk.Slug, sk.Label(), sk.WhenToUse)
 		if r := records[sk.Slug]; r != "" {
 			fmt.Fprintf(&b, "  %s\n", r)
 		}
 	}
-	emit(Event{Type: "tool", Text: "Found skills: " + titles.String()})
+	emit(Event{Type: "tool", Text: "Found in the library: " + titles.String()})
 	return b.String(), nil
 }

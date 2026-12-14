@@ -1058,8 +1058,13 @@ func (h *Handler) createCommitment(c *gin.Context) {
 		in.SkillSlug = nil
 	}
 	if in.SkillSlug != nil {
-		if _, known := h.Library.Get().Get(*in.SkillSlug); !known {
+		sk, known := h.Library.Get().Get(*in.SkillSlug)
+		if !known {
 			badRequest(c, "unknown skill")
+			return
+		}
+		if sk.Idea {
+			badRequest(c, "that's an idea, with no steps to practice")
 			return
 		}
 	}

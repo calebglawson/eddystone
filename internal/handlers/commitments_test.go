@@ -18,7 +18,7 @@ import (
 func TestCreateCommitment(t *testing.T) {
 	store := dbStore(t)
 	ctx := context.Background()
-	seed, err := library.Validate("---\nslug: stop\ntitle: STOP\nframework: DBT\ntags: [x]\nwhen_to_use: Urges.\nsources:\n  - { author: M, title: T }\n---\nStop.\n")
+	seed, err := library.Validate("---\nslug: stop\ntitle: STOP\nframework: DBT\ntags: [x]\nwhen_to_use: Urges.\nsources:\n  - { author: M, title: T }\n---\n## Steps\nStop.\n")
 	if err != nil {
 		t.Fatal(err)
 	}

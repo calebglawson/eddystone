@@ -276,8 +276,8 @@ func (s *Service) tools() []Tool {
 		},
 		{
 			Name: "find_skills",
-			Description: "Search the skill library for techniques that fit a need. Returns the best matches in full (steps, pitfalls, example, sources) and other candidates by slug. " +
-				"Call it before suggesting a library skill.",
+			Description: "Search the library for skills (techniques with steps) and ideas (what a book means by a schema, style, mode or list) that fit a need. Returns the best matches in full (steps for a skill, pitfalls, example, sources) and other candidates by slug. " +
+				"Call it before suggesting a library skill or explaining a framework's idea.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"need": map[string]any{"type": "string", "description": "The situation and what they want from it, in general terms and without names, e.g. \"saying no to extra work from a manager without guilt\"."},
@@ -288,7 +288,7 @@ func (s *Service) tools() []Tool {
 		},
 		{
 			Name:        "read_skill",
-			Description: "Read the full entry (steps, pitfalls, example, sources) for one to three skills: candidates find_skills listed, or a commitment's [skill: slug].",
+			Description: "Read the full entry (steps for a skill, pitfalls, example, sources) for one to three library entries: candidates find_skills listed, or a commitment's [skill: slug].",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"slugs": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "One to three library slugs."},
@@ -508,8 +508,12 @@ func (s *Service) proposeCommitment(ctx context.Context, sessionID int64, input 
 		return "", errors.New("description is required")
 	}
 	if in.SkillSlug != nil {
-		if _, ok := s.lib.Get().Get(*in.SkillSlug); !ok {
+		sk, ok := s.lib.Get().Get(*in.SkillSlug)
+		if !ok {
 			return "", fmt.Errorf("unknown skill_slug %q; use a library slug or null", *in.SkillSlug)
+		}
+		if sk.Idea {
+			return "", fmt.Errorf("%q is an idea, with no steps to practice; link a skill or null", *in.SkillSlug)
 		}
 	}
 	due, err := parseDay(in.DueOn, "due_on")
@@ -751,7 +755,7 @@ func (s *Service) readSkill(ctx context.Context, _ int64, input json.RawMessage,
 	for _, slug := range in.Slugs {
 		sk, ok := lib.Get(slug)
 		if !ok {
-			return "", fmt.Errorf("no skill with slug %q in the library; find_skills searches it", slug)
+			return "", fmt.Errorf("no entry with slug %q in the library; find_skills searches it", slug)
 		}
 		entries = append(entries, library.RenderSkill(sk))
 		titles = append(titles, sk.Title)
@@ -765,7 +769,7 @@ func (s *Service) readSkill(ctx context.Context, _ int64, input json.RawMessage,
 			entries[i] += r + "\n"
 		}
 	}
-	emit(Event{Type: "tool", Text: "Read skill: " + strings.Join(titles, ", ")})
+	emit(Event{Type: "tool", Text: "Read from the library: " + strings.Join(titles, ", ")})
 	return strings.Join(entries, "\n"), nil
 }
 

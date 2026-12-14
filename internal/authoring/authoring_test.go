@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,9 +56,10 @@ type fakeModel struct{ prompt string }
 
 func (f *fakeModel) Structured(_ context.Context, _ assistant.Request, prompt string, _ map[string]any) (json.RawMessage, error) {
 	f.prompt = prompt
-	return json.RawMessage(`{"drafts":[
+	return json.RawMessage(`{"skills":[
 	 {"slug":"stop","title":"Pause Before Replying","framework":"ACT","tags":["Perfectionism"],"when_to_use":"About to send a sharp reply.","location":"pp. 12-13","purpose":"p","when":"w","steps":"1. Pause.","pitfalls":"- x","example":"e"},
-	 {"slug":"broken","title":"","framework":"x","tags":[],"when_to_use":"x","location":"p. 12","purpose":"p","when":"w","steps":"s","pitfalls":"p","example":"e"}]}`), nil
+	 {"slug":"broken","title":"","framework":"x","tags":[],"when_to_use":"x","location":"p. 12","purpose":"p","when":"w","steps":"s","pitfalls":"p","example":"e"}],
+	 "ideas":[{"slug":"abandonment","title":"Abandonment","framework":"Schema Therapy","tags":["schemas"],"when_to_use":"Expecting people to leave.","location":"p. 12","purpose":"The sense that people close to you will leave.","when":"w","pitfalls":"- x","example":"e"}]}`), nil
 }
 
 func TestDraftJob(t *testing.T) {
@@ -128,9 +130,14 @@ func TestDraftJob(t *testing.T) {
 			_ = store.DeleteSkill(ctx, r.Slug)
 		}
 	})
-	// The invalid draft is skipped; the valid one avoids the seed slug "stop".
-	if len(mine) != 1 || mine[0].Slug != "stop-2" || !strings.Contains(mine[0].Markdown, `author: "A. Author"`) {
+	// The invalid draft is skipped; the skill avoids the seed slug "stop", and the idea is
+	// stored without a Steps section.
+	slices.SortFunc(mine, func(a, b database.SkillRow) int { return strings.Compare(b.Slug, a.Slug) })
+	if len(mine) != 2 || mine[0].Slug != "stop-2" || !strings.Contains(mine[0].Markdown, `author: "A. Author"`) {
 		t.Fatalf("drafts = %+v", mine)
+	}
+	if idea, err := library.Validate(mine[1].Markdown); err != nil || mine[1].Slug != "abandonment" || !idea.Idea || strings.Contains(idea.Body, "## Steps") {
+		t.Fatalf("idea draft = %+v, %v", mine[1], err)
 	}
 
 	if err := store.UpdateSkill(ctx, "stop-2", "stop-2", mine[0].Markdown, "approved"); err != nil {
@@ -160,7 +167,7 @@ func (m *batchModel) Structured(_ context.Context, _ assistant.Request, prompt s
 		m.failOn = 0
 		return nil, fmt.Errorf("overloaded")
 	}
-	return json.RawMessage(fmt.Sprintf(`{"drafts":[{"slug":"batch-skill-%d","title":"Batch Skill %d","framework":"F","tags":["t"],"when_to_use":"w","location":"p. 1","purpose":"p","when":"w","steps":"1. s","pitfalls":"- p","example":"e"}]}`, n, n)), nil
+	return json.RawMessage(fmt.Sprintf(`{"ideas":[],"skills":[{"slug":"batch-skill-%d","title":"Batch Skill %d","framework":"F","tags":["t"],"when_to_use":"w","location":"p. 1","purpose":"p","when":"w","steps":"1. s","pitfalls":"- p","example":"e"}]}`, n, n)), nil
 }
 
 func TestDraftJobBatches(t *testing.T) {

@@ -51,8 +51,13 @@ func (f *fakeModel) Structured(_ context.Context, req Request, prompt string, _ 
 
 func testLibrary(t *testing.T) *library.Store {
 	dir := t.TempDir()
-	skill := "---\nslug: stop\ntitle: STOP\nframework: DBT\ntags: [distress]\nwhen_to_use: Urges.\nsources:\n  - { author: Marsha Linehan, title: DBT Skills Training Manual }\n---\nStop, step back, observe, proceed.\n"
+	skill := "---\nslug: stop\ntitle: STOP\nframework: DBT\ntags: [distress]\nwhen_to_use: Urges.\nsources:\n  - { author: Marsha Linehan, title: DBT Skills Training Manual }\n---\n## Steps\nStop, step back, observe, proceed.\n"
 	if err := os.WriteFile(filepath.Join(dir, "stop.md"), []byte(skill), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// An idea: no steps. The book and its details are made up.
+	idea := "---\nslug: abandonment-schema\ntitle: Abandonment Schema\nframework: Schema Therapy\ntags: [schemas, relationships]\nwhen_to_use: Expecting the people you're close to to leave.\nsources:\n  - { author: Jo Marsh, title: Old Patterns, location: \"pp. 28-29\" }\n---\n## Purpose\nA lasting expectation that the people you depend on will leave or become unreliable. It usually starts with caregivers who came and went, or were unpredictable.\n\n## When to use\nIt shows up as panic at small signs of distance, such as a slow reply, and as clinging, checking or leaving first.\n\n## Pitfalls\n- Treating it as proof that people will leave, rather than an old expectation.\n\n## Example\nA late reply from a partner feels like the start of a breakup.\n"
+	if err := os.WriteFile(filepath.Join(dir, "abandonment-schema.md"), []byte(idea), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	skills, err := library.Load(dir)
@@ -438,7 +443,7 @@ func TestReadSkillTool(t *testing.T) {
 		isErr             bool
 	}{
 		{"known", `{"slugs":["stop"]}`, "Stop, step back, observe, proceed.", false},
-		{"unknown", `{"slugs":["nope"]}`, `no skill with slug \"nope\"`, true},
+		{"unknown", `{"slugs":["nope"]}`, `no entry with slug \"nope\"`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sess, _ := store.CreateSession(ctx)
@@ -460,7 +465,7 @@ func TestReadSkillTool(t *testing.T) {
 			if !strings.Contains(result, tc.want) || strings.Contains(result, "is_error") != tc.isErr {
 				t.Errorf("tool result turn = %s", result)
 			}
-			if !tc.isErr && (events[0].Type != "tool" || events[0].Text != "Read skill: STOP") {
+			if !tc.isErr && (events[0].Type != "tool" || events[0].Text != "Read from the library: STOP") {
 				t.Errorf("first event = %+v", events[0])
 			}
 		})

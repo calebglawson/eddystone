@@ -131,7 +131,9 @@ func (m *overlapModel) Structured(_ context.Context, _ assistant.Request, prompt
 }
 
 // The search tells the model which pairs were dismissed, removes a dismissed pair from a
-// group anyway, and with new skills keeps only groups that contain one.
+// group anyway, drops a group mixing a skill and an idea or joining one book's ideas, and
+// with new skills keeps only
+// groups that contain one.
 func TestOverlapsRespectsReviewedPairs(t *testing.T) {
 	dsn := os.Getenv("EDDYSTONE_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -154,6 +156,9 @@ func TestOverlapsRespectsReviewedPairs(t *testing.T) {
 	for _, slug := range []string{"check-the-facts", "defusion", "dear-man", "committed-action", "completing-the-stress-cycle"} {
 		seed = append(seed, library.Skill{Slug: slug, Title: slug})
 	}
+	book := []library.Source{{Author: "A. Writer", Title: "A Book"}}
+	seed = append(seed, library.Skill{Slug: "abandonment", Title: "Abandonment", Idea: true, Sources: book},
+		library.Skill{Slug: "clinging", Title: "Clinging", Idea: true, Sources: book})
 	lib, err := library.NewStore(ctx, seed, func(context.Context) (library.Authored, error) { return library.Authored{}, nil })
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +168,9 @@ func TestOverlapsRespectsReviewedPairs(t *testing.T) {
 	}
 	model := &overlapModel{reply: `{"groups":[
 		{"slugs":["defusion","check-the-facts","dear-man"],"reason":"x"},
-		{"slugs":["committed-action","completing-the-stress-cycle"],"reason":"y"}]}`}
+		{"slugs":["committed-action","completing-the-stress-cycle"],"reason":"y"},
+		{"slugs":["abandonment","committed-action"],"reason":"a skill and an idea never merge"},
+		{"slugs":["abandonment","clinging"],"reason":"one book's ideas stay apart"}]}`}
 	d := &Drafter{Store: store, Model: model, Library: lib}
 
 	groups, err := d.Overlaps(ctx, nil)
@@ -172,6 +179,9 @@ func TestOverlapsRespectsReviewedPairs(t *testing.T) {
 	}
 	if !strings.Contains(model.prompt, "Not duplicates (reviewed):\n- check-the-facts + defusion") {
 		t.Fatalf("prompt doesn't list the dismissed pair:\n%s", model.prompt)
+	}
+	if !strings.Contains(model.prompt, "- abandonment | Abandonment (idea) |") {
+		t.Fatalf("prompt doesn't mark the idea:\n%s", model.prompt)
 	}
 	if len(groups) != 2 || strings.Join(groups[0].Slugs, "+") != "dear-man+defusion" {
 		t.Fatalf("groups = %+v, want the dismissed check-the-facts dropped from the first", groups)

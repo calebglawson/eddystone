@@ -126,3 +126,33 @@ func TestStoreOverridesAndRetires(t *testing.T) {
 		t.Errorf("Retired(tipp) = %q, %v", into, ok)
 	}
 }
+
+// An entry without steps is an idea, derived from its body: no Steps section, or an empty one.
+func TestIdeas(t *testing.T) {
+	head := "---\nslug: abandonment\ntitle: Abandonment\nframework: Schema Therapy\ntags: [schemas]\nwhen_to_use: Expecting people close to you to leave.\nsources:\n  - { author: A. Writer, title: A Book, location: \"pp. 28-29\" }\n---\n"
+	for name, tc := range map[string]struct {
+		body string
+		idea bool
+	}{
+		"no steps section":    {"## Purpose\nThe sense that people close to you will leave.\n\n## Pitfalls\n- Mistaking it for a fact.\n", true},
+		"empty steps section": {"## Purpose\nThe sense that people close to you will leave.\n\n## Steps\n\n## Pitfalls\n- Mistaking it for a fact.\n", true},
+		"steps last":          {"## Purpose\nNotice it.\n\n## Steps\n1. Name it.\n", false},
+		"steps in the middle": {"## Steps\n1. Name it.\n\n## Example\nA late text.\n", false},
+	} {
+		sk, err := Validate(head + tc.body)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if sk.Idea != tc.idea {
+			t.Errorf("%s: idea = %v, want %v", name, sk.Idea, tc.idea)
+		}
+		lib, err := New([]Skill{sk}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		marked := strings.Contains(lib.RenderIndex(), "| Abandonment (idea) |") && strings.Contains(RenderSkill(sk), "# Abandonment (idea)\n")
+		if marked != tc.idea {
+			t.Errorf("%s: marked as idea = %v in index %q", name, marked, lib.RenderIndex())
+		}
+	}
+}

@@ -19,6 +19,7 @@ The UI's words are the API's words. Database tables keep their original names, b
 | **Settings** (You tab): appearance, voice, debrief offers | `/settings` | `database.Settings` | `preference` |
 | **Summarize** (again) | `POST /documents/:id/summarize`; the result is the `digest` field, status `digested` | `imports.Processor` | `document.digest` |
 | **Tidy tags & approaches**; a skill's **approach** (ACT, DBT…) | `/library/tidy-tags/preview`, `/apply`; the field stays `framework`, as in the skill files' front matter | `authoring.TidyTags`, `Skill.Framework`; config call key `skill_retag` (kept so existing configs work) | `skill` |
+| Library **entry**: a **skill** (has steps) or an **idea** (no `## Steps`: a schema, a style, a list a book defines); never "concept" | `/library`, `idea` on each entry | `library.Skill`, `Skill.Idea` (derived from the body), `Skill.Label()` | `skill` |
 | **Restore** an edited built-in skill | `POST /library/:slug/restore` | `restoreSkill` | deletes the `skill` row |
 | **Bring to therapy** (Trying tab): things to raise with a therapist | `/therapy-items` | `TherapyItem` | `therapy_item` |
 | **Tidy with Eddy** (About me; was Reshape) | `POST /profile/tidy` | `assistant.TidyAbout`; config call key `reshape` (kept so existing configs work) | |

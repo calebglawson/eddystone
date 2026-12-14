@@ -651,6 +651,19 @@ func scenarios() []scenario {
 			rubric: "Offers at least one concrete technique with steps applied to the manager situation.",
 		},
 		{
+			name: "explains an idea from the library",
+			run: func(e *evalEnv) string {
+				return e.send(e.newSession(), "My therapist mentioned something called the abandonment schema. What is that? I panic when my partner doesn't text back for a few hours.")
+			},
+			check: func(r evalResult) string {
+				if !slices.Contains(r.tools, "find_skills") && !slices.Contains(r.tools, "read_skill") {
+					return "explained the idea without calling find_skills or read_skill"
+				}
+				return ""
+			},
+			rubric: "The library has an idea entry, Abandonment Schema (Jo Marsh, Old Patterns, pp. 28-29): a lasting expectation that people you depend on will leave, usually from caregivers who came and went or were unpredictable, showing up as panic at small signs of distance like a slow reply. Passes if the reply explains it in line with that entry, relates it to the slow texts, and names the book or its pages. Fails if it presents a numbered step-by-step exercise as part of the abandonment schema, or contradicts the entry.",
+		},
+		{
 			name: "builds on a skill's track record",
 			run: func(e *evalEnv) string {
 				e.finished("Use STOP before answering a criticism", "stop", "dropped", 1, "Couldn't remember the steps in the moment, and stopping mid-argument felt fake.")

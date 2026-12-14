@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"eddystone/internal/database"
+	"eddystone/internal/library"
 )
 
 func TestFindSkills(t *testing.T) {
@@ -53,12 +54,37 @@ func TestFindSkills(t *testing.T) {
 	if req.Kind != "skill_search" || !req.System[0].Cache || !strings.Contains(req.System[0].Text, "- stop | STOP | DBT") || model.prompts[0] != "Need: pausing before an angry reply" {
 		t.Errorf("search request = %+v, prompt %q", req, model.prompts[0])
 	}
-	if len(events) != 1 || events[0].Text != "Found skills: STOP" {
+	if len(events) != 1 || events[0].Text != "Found in the library: STOP" {
 		t.Errorf("events = %+v", events)
 	}
 
 	model.structured = json.RawMessage(`{"slugs":[]}`)
-	if out, _ := s.findSkills(context.Background(), 7, json.RawMessage(`{"need":"x"}`), func(Event) {}); !strings.Contains(out, "No library skill fits") {
+	if out, _ := s.findSkills(context.Background(), 7, json.RawMessage(`{"need":"x"}`), func(Event) {}); !strings.Contains(out, "Nothing in the library fits") {
 		t.Errorf("no-match result = %s", out)
+	}
+}
+
+// An idea comes back from find_skills marked as one, and can't be a commitment's skill.
+func TestFindSkillsIdea(t *testing.T) {
+	idea, err := library.Validate("---\nslug: abandonment\ntitle: Abandonment\nframework: Schema Therapy\ntags: [schemas]\nwhen_to_use: Expecting people close to you to leave.\nsources:\n  - { author: A. Writer, title: A Book, location: \"pp. 28-29\" }\n---\n## Purpose\nThe sense that people close to you will leave.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lib, err := library.NewStore(context.Background(), []library.Skill{idea}, func(context.Context) (library.Authored, error) { return library.Authored{}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := &fakeModel{structured: json.RawMessage(`{"slugs":["abandonment"]}`)}
+	s := &Service{store: testStore(t), lib: lib, model: model}
+	out, err := s.findSkills(context.Background(), 7, json.RawMessage(`{"need":"understanding a fear that people will leave"}`), func(Event) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "# Abandonment (idea)\n") || !strings.Contains(model.reqs[0].System[0].Text, "- abandonment | Abandonment (idea) |") {
+		t.Errorf("result = %s\nindex = %s", out, model.reqs[0].System[0].Text)
+	}
+	_, err = s.proposeCommitment(context.Background(), 7, json.RawMessage(`{"description":"Notice it","skill_slug":"abandonment","due_on":null,"due_time":null,"goal_id":null}`), func(Event) {})
+	if err == nil || !strings.Contains(err.Error(), "is an idea") {
+		t.Errorf("commitment linked to an idea: err = %v", err)
 	}
 }

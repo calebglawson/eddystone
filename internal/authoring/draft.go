@@ -52,39 +52,56 @@ type draft struct {
 	Example   string   `json:"example"`
 }
 
+// draftSchema asks for skills and ideas in separate lists, skills first, so ideas can't
+// crowd skills out, and an idea has no steps field to invent steps in.
 var draftSchema = map[string]any{
-	"type": "object", "additionalProperties": false, "required": []string{"drafts"},
+	"type": "object", "additionalProperties": false, "required": []string{"skills", "ideas"},
 	"properties": map[string]any{
-		"drafts": map[string]any{"type": "array", "items": map[string]any{
-			"type": "object", "additionalProperties": false,
-			"required": []string{"slug", "title", "framework", "tags", "when_to_use", "location", "purpose", "when", "steps", "pitfalls", "example"},
-			"properties": map[string]any{
-				"slug":        map[string]any{"type": "string", "description": "lowercase-hyphenated, unique"},
-				"title":       map[string]any{"type": "string"},
-				"framework":   map[string]any{"type": "string", "description": "The framework or school the book belongs to."},
-				"tags":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "3-5 lowercase tags"},
-				"when_to_use": map[string]any{"type": "string", "description": "One sentence describing the situation it fits."},
-				"location":    map[string]any{"type": "string", "description": "Pages it is drawn from, e.g. \"pp. 45-52\", using the [page N] labels."},
-				"purpose":     map[string]any{"type": "string"},
-				"when":        map[string]any{"type": "string", "description": "When to use it, a few sentences."},
-				"steps":       map[string]any{"type": "string", "description": "A numbered Markdown list of concrete steps."},
-				"pitfalls":    map[string]any{"type": "string", "description": "A Markdown bullet list."},
-				"example":     map[string]any{"type": "string", "description": "A short, concrete everyday example."},
-			},
-		}},
+		"skills": entrySchema(true),
+		"ideas":  entrySchema(false),
 	},
 }
 
-const draftSystem = `You turn pages from a self-help or therapy book into entries for a personal skill library. Each entry is one practical skill or technique a person can apply to their own situation.
+func entrySchema(skill bool) map[string]any {
+	props := map[string]any{
+		"slug":        map[string]any{"type": "string", "description": "lowercase-hyphenated, unique"},
+		"title":       map[string]any{"type": "string"},
+		"framework":   map[string]any{"type": "string", "description": "The framework or school the book belongs to."},
+		"tags":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "3-5 lowercase tags"},
+		"when_to_use": map[string]any{"type": "string", "description": "One sentence describing the situation it fits."},
+		"location":    map[string]any{"type": "string", "description": "Pages it is drawn from, e.g. \"pp. 45-52\", using the [page N] labels."},
+		"purpose":     map[string]any{"type": "string"},
+		"when":        map[string]any{"type": "string", "description": "When to use it, a few sentences."},
+		"pitfalls":    map[string]any{"type": "string", "description": "A Markdown bullet list."},
+		"example":     map[string]any{"type": "string", "description": "A short, concrete everyday example."},
+	}
+	required := []string{"slug", "title", "framework", "tags", "when_to_use", "location", "purpose", "when", "pitfalls", "example"}
+	desc := "Every skill the pages teach."
+	if skill {
+		props["steps"] = map[string]any{"type": "string", "description": "A numbered Markdown list of concrete steps."}
+		required = append(required, "steps")
+	} else {
+		desc = "Every idea the pages define, one per named idea. Ideas have no steps."
+	}
+	return map[string]any{"type": "array", "description": desc, "items": map[string]any{
+		"type": "object", "additionalProperties": false, "required": required, "properties": props,
+	}}
+}
+
+const draftSystem = `You turn pages from a self-help or therapy book into entries for a personal library. An entry is either a skill (a practice or technique a person can apply to their own situation) or an idea the book defines: a named pattern, concept, style, mode or list that helps a person recognize what is going on in their own life (for example one schema, one attachment style, or an inventory of needs).
 
 Rules:
-- Only include skills the pages actually teach. If the pages are mostly narrative or theory with no usable skill, return fewer drafts or none.
+- Only include skills the pages actually teach and ideas the pages actually define. Narrative or argument with neither yields fewer entries or none.
+- Drafting ideas never replaces drafting skills: draft every skill the pages teach, as you would if you drafted skills only.
+- One entry per named idea (each schema, each mode, each style), not one entry for a family of them. When the pages define a family (eleven lifetraps, three styles), draft every member they define, briefly if the pages say little about it.
+- Keep a list the book gives as a Markdown bullet list in purpose, every item, not folded into prose.
+- List skills under skills and ideas under ideas. Keep an idea short: purpose, at most about 80 words plus any list, says what it is and where it comes from; when says in two or three sentences how it shows up so a reader would recognize it; two or three pitfalls are common misreadings; the example is two or three sentences. When the book pairs an idea with a practice for it, draft the practice as its own skill.
 - Write in your own words. Quote at most one short phrase per entry.
 - Do not invent steps, research findings or claims that are not in the text.
 - Cite the pages each entry draws on in location, using the [page N] labels.
-- Don't duplicate a skill already in the library (listed below with when each applies), or one already drafted from earlier pages of this book. A draft duplicates an existing skill when a reader would use them in the same situation with mostly the same steps, even if the book names or frames it differently, or treats it as one part or variation of that skill (a single defusion trick, one step of a four-step method). Skip those. Draft a skill only when it serves a situation the library doesn't cover or teaches a substantially different method. When these pages extend a skill drafted earlier, skip it rather than repeat it.`
+- Don't duplicate an entry already in the library (listed below with when each applies), or one already drafted from earlier pages of this book. A draft duplicates an existing entry when a reader would use them in the same situation with mostly the same content, even if the book names or frames it differently, or treats it as one part or variation of that entry (a single defusion trick, one step of a four-step method). Skip those. Draft an entry only when it serves a situation the library doesn't cover, or teaches a substantially different method or idea. When these pages extend an entry drafted earlier, skip it rather than repeat it.`
 
-// Process drafts skills for one job and stores them for review.
+// Process drafts skills and ideas for one job and stores them for review.
 func (d *Drafter) Process(ctx context.Context, id int64) error {
 	n, err := d.process(ctx, id)
 	if err != nil {
@@ -124,12 +141,12 @@ func (d *Drafter) process(ctx context.Context, id int64) (int, error) {
 
 	var existing strings.Builder
 	for _, s := range d.Library.Get().All() {
-		fmt.Fprintf(&existing, "- %s: %s (when: %s)\n", s.Slug, s.Title, s.WhenToUse)
+		fmt.Fprintf(&existing, "- %s: %s (when: %s)\n", s.Slug, s.Label(), s.WhenToUse)
 	}
 	req := assistant.Request{Kind: "skill_draft", System: []assistant.SystemBlock{{Text: draftSystem + "\n\nExisting library:\n" + existing.String(), Cache: true, Label: "instructions and library"}}}
 	focus := ""
 	if job.Focus != "" {
-		focus = "\nFocus on skills related to: " + job.Focus + "\n"
+		focus = "\nFocus on skills and ideas related to: " + job.Focus + "\n"
 	}
 	drafted, err := d.jobDrafts(ctx, id)
 	if err != nil {
@@ -169,7 +186,7 @@ func (d *Drafter) process(ctx context.Context, id int64) (int, error) {
 		return 0, fmt.Errorf("no text found on these pages, even with OCR")
 	}
 	if saved == 0 {
-		return 0, fmt.Errorf("no usable skills found on these pages")
+		return 0, fmt.Errorf("no skills or ideas found on these pages")
 	}
 	return saved, nil
 }
@@ -200,7 +217,8 @@ func (d *Drafter) draftBatch(ctx context.Context, id int64, book database.Book, 
 		return nil, err
 	}
 	var out struct {
-		Drafts []draft `json:"drafts"`
+		Skills []draft `json:"skills"`
+		Ideas  []draft `json:"ideas"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("parse drafts: %w", err)
@@ -210,7 +228,7 @@ func (d *Drafter) draftBatch(ctx context.Context, id int64, book database.Book, 
 		return nil, err
 	}
 	var saved []string
-	for _, dr := range out.Drafts {
+	for _, dr := range append(out.Skills, out.Ideas...) {
 		dr.Slug = uniqueSlug(dr.Slug, taken)
 		md := Render(dr, book)
 		if _, err := library.Validate(md); err != nil {
@@ -253,6 +271,11 @@ func uniqueSlug(slug string, taken map[string]bool) string {
 
 // Render writes a draft in the library's file format.
 func Render(d draft, book database.Book) string {
+	// An idea has no steps, so it has no Steps section.
+	steps := ""
+	if st := strings.TrimSpace(d.Steps); st != "" {
+		steps = "\n## Steps\n" + st + "\n"
+	}
 	q := func(s string) string { b, _ := json.Marshal(strings.TrimSpace(s)); return string(b) }
 	tags := make([]string, len(d.Tags))
 	for i, t := range d.Tags {
@@ -272,15 +295,12 @@ sources:
 
 ## When to use
 %s
-
-## Steps
 %s
-
 ## Pitfalls
 %s
 
 ## Example
 %s
 `, d.Slug, q(d.Title), q(d.Framework), strings.Join(tags, ", "), q(d.WhenToUse), q(book.Author), q(book.Title), q(d.Location),
-		strings.TrimSpace(d.Purpose), strings.TrimSpace(d.When), strings.TrimSpace(d.Steps), strings.TrimSpace(d.Pitfalls), strings.TrimSpace(d.Example))
+		strings.TrimSpace(d.Purpose), strings.TrimSpace(d.When), steps, strings.TrimSpace(d.Pitfalls), strings.TrimSpace(d.Example))
 }
