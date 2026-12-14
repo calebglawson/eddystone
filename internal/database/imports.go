@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
+	"unicode"
 
 	tbl "eddystone/.gen/eddystone/public/table"
 
@@ -233,8 +235,68 @@ type SearchSources struct {
 }
 
 // SearchHistory ranks full-text matches across imported chunks, session notes
-// and the user's own messages, excluding the session in progress.
-func (s *Store) SearchHistory(ctx context.Context, query string, src SearchSources, excludeSession int64, limit int) ([]SearchHit, error) {
+// and the user's own messages, excluding the session in progress. A passage
+// must hold every word; when none does, it searches again for any of them,
+// best matches first, and partial says so.
+func (s *Store) SearchHistory(ctx context.Context, query string, src SearchSources, excludeSession int64, limit int) (hits []SearchHit, partial bool, err error) {
+	hits, err = s.searchHistory(ctx, query, src, excludeSession, limit)
+	if err != nil || len(hits) > 0 {
+		return hits, false, err
+	}
+	if loose := anyWords(query); loose != query {
+		hits, err = s.searchHistory(ctx, loose, src, excludeSession, limit)
+		return hits, len(hits) > 0, err
+	}
+	return nil, false, nil
+}
+
+// anyWords rewrites a websearch query so a match needs only one of its words
+// or quoted phrases. It returns the query unchanged when there is nothing to
+// loosen, or when it has a -exclusion: websearch syntax has no parentheses, so
+// "a OR b -c" would exclude c from b alone.
+func anyWords(query string) string {
+	var terms []string
+	for _, t := range splitTerms(query) {
+		switch {
+		case strings.EqualFold(t, "or"):
+		case strings.HasPrefix(t, "-"):
+			return query
+		default:
+			terms = append(terms, t)
+		}
+	}
+	if len(terms) < 2 {
+		return query
+	}
+	return strings.Join(terms, " OR ")
+}
+
+// splitTerms splits on spaces, keeping a quoted phrase (and a - before it) whole.
+func splitTerms(query string) []string {
+	var out []string
+	var cur strings.Builder
+	quoted := false
+	for _, r := range query {
+		switch {
+		case r == '"':
+			quoted = !quoted
+			cur.WriteRune(r)
+		case unicode.IsSpace(r) && !quoted:
+			if cur.Len() > 0 {
+				out = append(out, cur.String())
+				cur.Reset()
+			}
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out
+}
+
+func (s *Store) searchHistory(ctx context.Context, query string, src SearchSources, excludeSession int64, limit int) ([]SearchHit, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		WITH q AS (SELECT websearch_to_tsquery('english', $1) AS q)
 		SELECT * FROM (

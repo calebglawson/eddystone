@@ -77,3 +77,32 @@ func TestDeleteSessionCascades(t *testing.T) {
 		t.Errorf("second delete = %v", err)
 	}
 }
+
+// A search whose words never share a passage falls back to any of them, and says so.
+func TestSearchHistoryAnyWordFallback(t *testing.T) {
+	ctx := context.Background()
+	db, store := testStore(t)
+	s, _ := store.CreateSession(ctx)
+	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM session WHERE id = $1", s.ID) })
+	if _, err := store.AddMessages(ctx, s.ID, NewMessage{Role: "user", Text: "Quillon called to say Marisabel died.", Blocks: json.RawMessage(`[]`)}); err != nil {
+		t.Fatal(err)
+	}
+	all := SearchSources{Sessions: true}
+	for _, c := range []struct {
+		query          string
+		found, partial bool
+	}{
+		{"quillon marisabel", true, false},
+		{"quillon phone call marisabel", true, true},
+		{"quillon phone -marisabel", false, false},
+		{"zzqxv", false, false},
+	} {
+		hits, partial, err := store.SearchHistory(ctx, c.query, all, 0, 6)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (len(hits) > 0) != c.found || partial != c.partial {
+			t.Errorf("%q: %d hits, partial %v; want found %v, partial %v", c.query, len(hits), partial, c.found, c.partial)
+		}
+	}
+}

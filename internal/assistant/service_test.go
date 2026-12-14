@@ -481,7 +481,7 @@ func TestFormatHitsCap(t *testing.T) {
 	for i := range hits {
 		hits[i] = database.SearchHit{Source: "transcript", RefID: int64(i), Title: "S", Text: long}
 	}
-	if out := FormatHits(hits, searchResultLimit); len(out) > searchResultLimit {
+	if out := FormatHits(hits, true, searchResultLimit); len(out) > searchResultLimit {
 		t.Errorf("formatted hits are %d chars, over the %d cap", len(out), searchResultLimit)
 	}
 }

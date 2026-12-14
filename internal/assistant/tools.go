@@ -234,8 +234,8 @@ func (s *Service) tools() []Tool {
 		{
 			Name: "search_history",
 			Description: "Full-text search of the user's imported therapy transcripts, personal therapy notes, conversations with people in their life, and past Eddystone sessions. " +
-				"Use it when they refer to the past or a pattern seems familiar. Keyword search: use the specific words likely to appear, " +
-				"and try synonyms in a second search if the first finds nothing.",
+				"Use it when they refer to the past or a pattern seems familiar. Keyword search: use two or three distinctive words likely to appear (a name and a key word), " +
+				"and try synonyms in a second search if the first finds nothing. Never tell them something wasn't discussed on the strength of one empty search.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"query": map[string]any{"type": "string", "description": "Search words; quotes for phrases, OR for alternatives, -word to exclude."},
@@ -669,20 +669,30 @@ func (s *Service) searchHistory(ctx context.Context, sessionID int64, input json
 		src = database.SearchSources{Transcripts: true, Notes: true, Sessions: true, Conversations: true}
 	}
 	emit(Event{Type: "tool", Text: fmt.Sprintf("Searched your history for %q", in.Query)})
-	hits, err := s.store.SearchHistory(ctx, in.Query, src, sessionID, 6)
+	hits, partial, err := s.store.SearchHistory(ctx, in.Query, src, sessionID, 6)
 	if err != nil {
 		return "", fmt.Errorf("search failed: %w", err)
 	}
-	return FormatHits(hits, searchResultLimit), nil
+	return FormatHits(hits, partial, searchResultLimit), nil
 }
 
-// FormatHits renders search results within limit characters, sharing the budget evenly.
-func FormatHits(hits []database.SearchHit, limit int) string {
+const (
+	noHits      = "No matches for these words. That doesn't mean it never came up: they may have put it differently. Search again with fewer words or synonyms before telling them it isn't there."
+	partialHits = "No passage had all those words; these match some of them, best first:\n\n"
+)
+
+// FormatHits renders search results within limit characters, sharing the budget
+// evenly. partial means the hits match only some of the query's words.
+func FormatHits(hits []database.SearchHit, partial bool, limit int) string {
 	if len(hits) == 0 {
-		return "No matches. Try different or broader words."
+		return noHits
+	}
+	var b strings.Builder
+	if partial {
+		b.WriteString(partialHits)
+		limit -= len(partialHits)
 	}
 	per := limit / len(hits)
-	var b strings.Builder
 	for _, h := range hits {
 		label := map[string]string{"transcript": "Therapy transcript", "personal_note": "Personal note", "conversation": "Conversation", "session": "Eddystone session"}[h.Source]
 		head := fmt.Sprintf("[%s #%d %q", label, h.RefID, h.Title)

@@ -76,14 +76,14 @@ func TestProcessAndSearch(t *testing.T) {
 	}
 
 	// Stemming: "deadlines" matches "deadline"; the user's speech is labeled You.
-	hits, err := store.SearchHistory(ctx, "deadlines", database.SearchSources{Transcripts: true}, 0, 6)
+	hits, _, err := store.SearchHistory(ctx, "deadlines", database.SearchSources{Transcripts: true}, 0, 6)
 	if err != nil || len(hits) == 0 {
 		t.Fatalf("search: %v, %d hits", err, len(hits))
 	}
 	if !strings.Contains(hits[0].Text, "You: Honestly, rough. My coworker missed another deadline.") || hits[0].Title != "Session 12" {
 		t.Errorf("hit = %+v", hits[0])
 	}
-	if hits, _ := store.SearchHistory(ctx, "deadlines", database.SearchSources{Notes: true}, 0, 6); len(hits) != 0 {
+	if hits, _, _ := store.SearchHistory(ctx, "deadlines", database.SearchSources{Notes: true}, 0, 6); len(hits) != 0 {
 		t.Error("source filter should exclude transcripts")
 	}
 }
