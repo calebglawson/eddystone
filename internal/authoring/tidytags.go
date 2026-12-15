@@ -3,6 +3,7 @@ package authoring
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -51,7 +52,7 @@ type TidyTarget struct {
 // TidyTargets lists library files and draft or approved rows, skipping rows that don't parse.
 func TidyTargets(ctx context.Context, store *database.Store, libDir string) ([]TidyTarget, error) {
 	files, err := library.Load(libDir)
-	if err != nil {
+	if err != nil && !errors.Is(err, library.ErrNoSkills) {
 		return nil, err
 	}
 	var out []TidyTarget

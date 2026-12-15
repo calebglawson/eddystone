@@ -5,3 +5,6 @@
 .idea/
 # pre-rename config name: it holds the database URL, so never commit it from an older checkout
 .eddy_config.json
+
+# The library ships empty; your own skill files may go here, never into git
+/library/skills/

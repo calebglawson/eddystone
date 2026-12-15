@@ -72,7 +72,11 @@ func main() {
 
 	ctx := context.Background()
 	store := database.NewStore(db)
+	// The library starts empty: books you add fill it, and library_dir may point at your own files.
 	seed, err := library.Load(cfg.LibraryDir)
+	if errors.Is(err, library.ErrNoSkills) {
+		seed, err = nil, nil
+	}
 	if err != nil {
 		fatal("failed to load skill library", err)
 	}

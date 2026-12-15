@@ -2,7 +2,7 @@
 
 > **Not medical care.** Eddystone is a personal self-reflection journal with an AI companion. It is not therapy, counseling, medical or mental-health care, and not for emergencies. It doesn't diagnose or treat anything. If you might be in danger, call or text 988 in the US, or your local emergency number. See [DISCLAIMER.md](DISCLAIMER.md).
 
-A self-hosted reflection app: talk through whatever you want to reflect on with Eddy, an AI companion powered by Claude, including what comes up in your own therapy. Eddy knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a small library of widely taught skills (NVC, DBT, ACT), suggests small commitments, and follows up on them later. Frontend: [`eddystone-ui`](https://github.com/calebglawson/eddystone-ui).
+A self-hosted reflection app: talk through whatever you want to reflect on with Eddy, an AI companion powered by Claude, including what comes up in your own therapy. Eddy knows the background you choose to give it (an about-me page, a life timeline, Big Five results) and your goals, draws on a library of skills and ideas drafted from books you own (it starts empty), suggests small commitments, and follows up on them later. Frontend: [`eddystone-ui`](https://github.com/calebglawson/eddystone-ui).
 
 ## Screenshots
 
@@ -107,9 +107,9 @@ $(go env GOPATH)/bin/jet -dsn="postgresql://postgres:postgres@localhost:5434/edd
 
 ## Skill library
 
-One Markdown file per skill in `library/skills/<slug>.md`, with front-matter (`slug`, `title`, `framework`, `tags`, `when_to_use`, `sources`) and a body of Purpose / When to use / Steps / Pitfalls / Example. An entry without Steps is an idea (see library/README.md). The library loads at startup; an invalid file stops startup with its name. Restart after editing. The whole library goes into every request's system prompt, behind a prompt-cache breakpoint.
+The library starts empty. Add a book you own in the app (Library → Add a book) and Eddy drafts its skills and ideas for you to review; approved entries live in the database. You can also load skill files: one Markdown file per skill in `library_dir` (default `library/skills/`, empty and gitignored) or a folder in `extra_library_dirs`, named `<slug>.md`, with front-matter (`slug`, `title`, `framework`, `tags`, `when_to_use`, `sources`) and a body of Purpose / When to use / Steps / Pitfalls / Example. An entry without Steps is an idea (see library/README.md). The library loads at startup; an invalid file stops startup with its name. Restart after editing. The whole library goes into every request's system prompt, behind a prompt-cache breakpoint.
 
-The bundled skills are short descriptions, in our own words, of techniques that are widely taught, each citing where it comes from; see [library/README.md](library/README.md). To add your own skill files without changing the repo, list their folders in `extra_library_dirs`.
+The repo ships no skill files, so it carries no one else's techniques; see [library/README.md](library/README.md). What you load or draft is for your personal use, and permission to use it is your responsibility.
 
 ## Recording sessions, notes and search
 
@@ -190,7 +190,7 @@ The browser only allows the microphone over HTTPS or on localhost. With `whisper
 
 ## Your own files: `extra_library_dirs` and `extra_instruments_dir`
 
-Both are optional and unset by default. `extra_library_dirs` is a list of folders of skill files (same format as `library/skills`); `extra_instruments_dir` is a folder of questionnaire definitions (same format as `internal/instruments/defs`). They load at startup next to the bundled ones, with the same validation, and a duplicate slug or code stops startup. In a questionnaire definition, an option's optional `points` sets what that answer scores when it differs from its `value`, for forms that give several answers the same score (AQ-10 counts both "agree" answers as 1); values must stay unique. What you put there is your responsibility, including permission to use it.
+Both are optional and unset by default. `extra_library_dirs` is a list of folders of skill files (same format as `library/skills`); `extra_instruments_dir` is a folder of questionnaire definitions (same format as `internal/instruments/defs`). They load at startup next to `library_dir` and the built-in questionnaires, with the same validation; unlike `library_dir`, a listed folder with no files stops startup, and a duplicate slug or code stops startup. In a questionnaire definition, an option's optional `points` sets what that answer scores when it differs from its `value`, for forms that give several answers the same score (AQ-10 counts both "agree" answers as 1); values must stay unique. What you put there is your responsibility, including permission to use it.
 
 ## Security
 

@@ -98,10 +98,6 @@ These were considered but aren't included, because their terms of use couldn't b
 - Valued Living Questionnaire: Wilson KG, Sandoz EK, Kitchens J, Roberts M. The Valued Living Questionnaire: Defining and measuring valued action within a behavioral framework. The Psychological Record. 2010;60:249-272. (https://scholar.google.com/scholar?q=%22The+Valued+Living+Questionnaire%3A+Defining+and+measuring+valued+action%22)
 - Perceived Stress Scale (PSS-10)
 
-## Skill library
-
-The skills in `library/skills/` are short descriptions, written for this project, of techniques from the cited books and manuals. The techniques and their names belong to their originators; see `library/README.md`.
-
 ## Voices
 
 The extra spoken-reply voices listed in `deploy/voice/kokoro-voices.txt` (af_amber, af_mica, af_quartz, am_ash, am_granite, am_slate) come from https://github.com/n33kos/kokoro-voices under CC0 1.0 (public domain dedication). They're downloaded at setup, not kept in this repository. Kokoro itself is Apache 2.0.

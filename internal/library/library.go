@@ -1,10 +1,11 @@
-// Package library loads the curated skill library: one Markdown file per skill
-// with YAML front-matter. The files ship the built-in skills; the database adds authored
-// ones and may override (edit) or retire any skill by slug.
+// Package library loads the skill library: one Markdown file per skill with YAML
+// front-matter. Files the user loads are the built-in skills (the repo ships none); the
+// database adds authored ones and may override (edit) or retire any skill by slug.
 package library
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -62,6 +63,10 @@ func (l *Library) Retired(slug string) (mergedInto string, ok bool) {
 	return mergedInto, ok
 }
 
+// ErrNoSkills means a folder holds no skill files. The main library folder may be empty (the
+// library starts empty); an extra folder listed in the config may not.
+var ErrNoSkills = errors.New("no skill files")
+
 // Load reads every *.md in dir. Any invalid file fails the whole load, naming the file.
 func Load(dir string) ([]Skill, error) {
 	paths, err := filepath.Glob(filepath.Join(dir, "*.md"))
@@ -69,7 +74,7 @@ func Load(dir string) ([]Skill, error) {
 		return nil, err
 	}
 	if len(paths) == 0 {
-		return nil, fmt.Errorf("no skill files in %s", dir)
+		return nil, fmt.Errorf("%w in %s", ErrNoSkills, dir)
 	}
 	var out []Skill
 	for _, p := range paths {

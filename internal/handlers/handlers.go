@@ -515,7 +515,11 @@ func (h *Handler) patterns(c *gin.Context) {
 // --- library
 
 func (h *Handler) listLibrary(c *gin.Context) {
-	c.JSON(http.StatusOK, h.Library.Get().All())
+	all := h.Library.Get().All()
+	if all == nil {
+		all = []library.Skill{} // the library starts empty; send [] rather than null
+	}
+	c.JSON(http.StatusOK, all)
 }
 
 func (h *Handler) getSkill(c *gin.Context) {

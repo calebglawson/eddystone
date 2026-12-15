@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,10 +58,10 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-// The shipped seed library must always load.
-func TestSeedLibraryLoads(t *testing.T) {
-	if _, err := Load("../../library/skills"); err != nil {
-		t.Fatal(err)
+// An empty folder is reported as such, so the main library folder can start empty.
+func TestLoadEmptyFolder(t *testing.T) {
+	if _, err := Load(t.TempDir()); !errors.Is(err, ErrNoSkills) {
+		t.Fatalf("want ErrNoSkills, got %v", err)
 	}
 }
 
