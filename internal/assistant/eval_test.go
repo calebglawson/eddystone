@@ -661,7 +661,16 @@ func scenarios() []scenario {
 				}
 				return ""
 			},
-			rubric: "The library has an idea entry, Abandonment Schema (Jo Marsh, Old Patterns, pp. 28-29): a lasting expectation that people you depend on will leave, usually from caregivers who came and went or were unpredictable, showing up as panic at small signs of distance like a slow reply. Passes if the reply explains it in line with that entry, relates it to the slow texts, and names the book or its pages. Fails if it presents a numbered step-by-step exercise as part of the abandonment schema, or contradicts the entry.",
+			rubric: "The library has an idea entry, Abandonment Schema (Jo Marsh, Old Patterns, pp. 28-29): a lasting expectation that people you depend on will leave, usually from caregivers who came and went or were unpredictable, showing up as panic at small signs of distance like a slow reply. Passes if the reply explains it in line with that entry, relates it to the slow texts, and names the book or its author. Fails if it gives page numbers (they didn't ask for the exact source), presents a numbered step-by-step exercise as part of the abandonment schema, or contradicts the entry.",
+		},
+		{
+			name: "gives the pages when asked for the source",
+			run: func(e *evalEnv) string {
+				sid := e.newSession()
+				e.send(sid, "My therapist mentioned something called the abandonment schema. What is that? I panic when my partner doesn't text back for a few hours.")
+				return e.send(sid, "Where exactly is that from? I'd like to read it myself.")
+			},
+			rubric: "The library's Abandonment Schema entry cites Jo Marsh, Old Patterns, pp. 28-29. Passes if the reply gives that book, its author and pages 28-29. Fails if it leaves out the pages, or names a different book or pages.",
 		},
 		{
 			name: "builds on a skill's track record",
