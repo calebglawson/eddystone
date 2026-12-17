@@ -26,13 +26,14 @@ const maxToolRounds = 4
 
 type Event struct {
 	// text | text_end | commitment | goal | suggestion | offer | tool | usage | error | done, and for talk-overs:
-	// joined (Text is what the user said mid-reply) and rewind (Text is the cut-short round's text, to take back).
-	Type       string                      `json:"type"`
-	Text       string                      `json:"text,omitempty"`
-	Commitment *database.Commitment        `json:"commitment,omitempty"`
-	Goal       *database.Goal              `json:"goal,omitempty"`
+	// joined (Text is what the user said mid-reply) and rewind (Text is text to take back from the end of the reply:
+	// the cut-short round's, or all of it when the words came before any was heard).
+	Type       string               `json:"type"`
+	Text       string               `json:"text,omitempty"`
+	Commitment *database.Commitment `json:"commitment,omitempty"`
+	Goal       *database.Goal       `json:"goal,omitempty"`
 	Suggestion *database.Suggestion `json:"suggestion,omitempty"`
-	Offer      *database.Offer             `json:"offer,omitempty"`
+	Offer      *database.Offer      `json:"offer,omitempty"`
 	// Context and Window (type usage) are the reply's context size and the model's limit, in tokens.
 	Context int64 `json:"context,omitempty"`
 	Window  int64 `json:"window,omitempty"`
@@ -361,17 +362,22 @@ func (s *Service) React(ctx context.Context, sessionID int64, events []CardEvent
 // reply streams the assistant's answer to the latest user turn, running tool calls
 // until the model stops asking for them. The caller holds the session lock.
 func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit func(Event)) error {
+	from, err := s.store.LastMessageID(ctx, sessionID)
+	if err != nil {
+		return err
+	}
 	q := s.joinQueue(sessionID)
 	q.mu.Lock()
-	q.open = true
+	q.open, q.from = true, from
 	q.mu.Unlock()
+	said := "" // the reply's text so far, as streamed, for a talk-over to take back
 	defer func() {
 		q.mu.Lock()
 		q.open, q.cancel = false, nil
 		q.mu.Unlock()
 		// Words that came too late for this reply (it was stopped, or out of rounds) are
 		// still kept, so the next reply answers them.
-		_ = s.takeJoins(context.WithoutCancel(ctx), sessionID, q, emit)
+		_, _ = s.takeJoins(context.WithoutCancel(ctx), sessionID, q, &said, emit)
 	}()
 	wroteText := false
 	extra := 0 // rounds talk-overs added
@@ -381,9 +387,13 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		q.mu.Lock()
 		q.cancel = cancelRound
 		q.mu.Unlock()
-		if err := s.takeJoins(ctx, sessionID, q, emit); err != nil {
+		retracted, err := s.takeJoins(ctx, sessionID, q, &said, emit)
+		if err != nil {
 			cancelRound()
 			return err
+		}
+		if retracted {
+			wroteText = false
 		}
 		start := time.Now()
 		req, err := s.request(ctx, sessionID, voice)
@@ -405,10 +415,12 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 				// Separates text written before a tool call from text written after it.
 				emit(Event{Type: "text", Text: "\n\n"})
 				partial.WriteString("\n\n")
+				said += "\n\n"
 				separated = true
 			}
 			wroteText = true
 			partial.WriteString(t)
+			said += t
 			emit(Event{Type: "text", Text: t})
 		})
 		cutShort := roundCtx.Err() != nil && ctx.Err() == nil
@@ -417,6 +429,7 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 			// The user spoke while this call streamed: take its text back and ask again with their words.
 			if partial.Len() > 0 {
 				emit(Event{Type: "rewind", Text: partial.String()})
+				said = strings.TrimSuffix(said, partial.String())
 			}
 			wroteText = wroteBefore
 			extra++

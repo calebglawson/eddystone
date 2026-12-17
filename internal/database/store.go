@@ -689,6 +689,75 @@ func int64OrNull(v *int64) Expression {
 	return Int64(*v)
 }
 
+// LastMessageID is the session's newest message id, 0 with none.
+func (s *Store) LastMessageID(ctx context.Context, sessionID int64) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(max(id), 0) FROM message WHERE session_id = $1`, sessionID).Scan(&id)
+	return id, err
+}
+
+// RetractReplyText takes back what Eddy wrote in the session after message afterID,
+// as if unsaid, but keeps what it did: text blocks go from those assistant turns,
+// tool calls stay (their results follow them), and a turn left empty is removed.
+func (s *Store) RetractReplyText(ctx context.Context, sessionID, afterID int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	rows, err := tx.QueryContext(ctx, `SELECT id, blocks FROM message
+		WHERE session_id = $1 AND role = 'assistant' AND id > $2 ORDER BY id FOR UPDATE`, sessionID, afterID)
+	if err != nil {
+		return err
+	}
+	type turn struct {
+		id     int64
+		blocks []json.RawMessage
+	}
+	var turns []turn
+	for rows.Next() {
+		var t turn
+		var raw []byte
+		if err := rows.Scan(&t.id, &raw); err != nil {
+			rows.Close() //nolint:errcheck
+			return err
+		}
+		if err := json.Unmarshal(raw, &t.blocks); err != nil {
+			rows.Close() //nolint:errcheck
+			return err
+		}
+		turns = append(turns, t)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for _, t := range turns {
+		var kept []json.RawMessage
+		for _, b := range t.blocks {
+			var head struct{ Type string }
+			if err := json.Unmarshal(b, &head); err != nil {
+				return err
+			}
+			if head.Type != "text" {
+				kept = append(kept, b)
+			}
+		}
+		if len(kept) == 0 {
+			_, err = tx.ExecContext(ctx, `DELETE FROM message WHERE id = $1`, t.id)
+		} else {
+			blocks, merr := json.Marshal(kept)
+			if merr != nil {
+				return merr
+			}
+			_, err = tx.ExecContext(ctx, `UPDATE message SET text = '', blocks = $2 WHERE id = $1`, t.id, string(blocks))
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // DiscardReply removes the reply to the newest user message, as if it was never
 // said: every message after it (assistant turns and their tool results together)
 // and the cards that reply proposed but the user hasn't acted on. userText must

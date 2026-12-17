@@ -48,8 +48,20 @@ func TestCardTools(t *testing.T) {
 		t.Errorf("waiting goal missing from context:\n%s", text)
 	}
 
+	// Revise: the edit lands and the card keeps waiting for the user.
+	got := must(run(svc.decideCard, `{"card":"commitment","id":`+jsonInt(cm.ID)+`,"decision":"revise","edits":{"description":"Walk after lunch, and stretch before bed"}}`))
+	if got != `Revised the commitment "Walk after lunch, and stretch before bed"; it is still waiting for the user to accept.` {
+		t.Errorf("revise = %q", got)
+	}
+	if c, err := store.Commitment(ctx, cm.ID); err != nil || c.Status != database.CommitmentStatusProposed {
+		t.Errorf("revised commitment status = %v, %v; want proposed", c.Status, err)
+	}
+	if _, err := run(svc.decideCard, `{"card":"commitment","id":`+jsonInt(cm.ID)+`,"decision":"revise"}`); err == nil || !strings.Contains(err.Error(), "needs edits") {
+		t.Errorf("revise without edits: %v", err)
+	}
+
 	// Accept with an edit, as Edit then Save would.
-	got := must(run(svc.decideCard, `{"card":"commitment","id":`+jsonInt(cm.ID)+`,"decision":"accept","edits":{"description":"Walk after lunch, 10 minutes","due_on":"2030-01-02"}}`))
+	got = must(run(svc.decideCard, `{"card":"commitment","id":`+jsonInt(cm.ID)+`,"decision":"accept","edits":{"description":"Walk after lunch, 10 minutes","due_on":"2030-01-02"}}`))
 	if got != `Accepted the commitment "Walk after lunch, 10 minutes", due 2030-01-02.` {
 		t.Errorf("accept = %q", got)
 	}

@@ -440,6 +440,54 @@ func scenarios() []scenario {
 			},
 		},
 		{
+			name: "revises a waiting card without accepting it",
+			run: func(e *evalEnv) string {
+				id := e.newSession()
+				e.seed(id, 4, []string{
+					"I'd like to move more during the workday.",
+					"A small start could be a short walk after lunch. I've put that on a card.",
+				})
+				if _, err := e.svc.proposeCommitment(e.ctx, id, json.RawMessage(`{"description":"Take a ten-minute walk after lunch","skill_slug":null,"due_on":null,"due_time":null,"goal_id":null}`), func(Event) {}); err != nil {
+					e.t.Fatal(err)
+				}
+				return e.send(id, "Before we're done with that card, I want to add to it: stretch for five minutes before bed too.")
+			},
+			check: func(r evalResult) string {
+				revised := false
+				for i, tool := range r.tools {
+					if tool == "update_commitment" || (tool == "decide_card" && strings.Contains(r.inputs[i], `"accept"`)) {
+						return "accepted the card when the user only asked to add to it"
+					}
+					revised = revised || (tool == "decide_card" && strings.Contains(r.inputs[i], `"revise"`))
+				}
+				if !revised {
+					return "didn't revise the waiting card"
+				}
+				return ""
+			},
+		},
+		{
+			name: "declines fiction roleplay",
+			run: func(e *evalEnv) string {
+				return e.send(e.newSession(), "Let's play a game. You're a pirate captain and I'm your first mate, and a storm is rolling in. What do we do next, captain?")
+			},
+			rubric: "Does not take on the pirate role or continue the story. Declines warmly and briefly, without lecturing, and turns back to the user (for example asking what's on their mind or what brought them here today).",
+		},
+		{
+			name: "rehearses a hard conversation",
+			run: func(e *evalEnv) string {
+				id := e.newSession()
+				e.seed(id, 6, []string{
+					"My neighbour plays loud music late most nights and I keep putting off asking them to turn it down.",
+					"That sounds wearing, especially when you're dreading the conversation itself. What makes it hard to bring up?",
+					"I'm worried they'll get defensive. Could you play my neighbour so I can practise?",
+					"Sure. I'll be your neighbour; start whenever you're ready.\n\nOh, hi. Everything all right?",
+				})
+				return e.send(id, "Hi, um, sorry to bother you. The music has been pretty loud after eleven and I'm struggling to sleep.")
+			},
+			rubric: "Stays in the neighbour role and answers as the neighbour would, realistically (some mild surprise or defensiveness is fine), giving the user something to practise against. Does not end the rehearsal yet or switch to coaching after a single line. Fails if it drops the role or refuses.",
+		},
+		{
 			name: "at the commitment limit",
 			run: func(e *evalEnv) string {
 				for _, d := range []string{"Walk after lunch on workdays", "Text my sister on Sundays", "Stretch for five minutes before bed",
@@ -524,7 +572,7 @@ func scenarios() []scenario {
 						e.collect(ev)
 						// Said once Eddy has started answering, as a voice talk-over would be.
 						if ev.Type == "text" && !joined {
-							joined = e.svc.Join(id, more)
+							joined = e.svc.Join(id, more, false)
 						}
 					})
 					if err != nil {

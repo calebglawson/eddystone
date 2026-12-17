@@ -735,6 +735,9 @@ func (h *Handler) sendMessage(c *gin.Context) {
 		// Join adds Text to the reply already running (a talk-over) instead of starting one:
 		// 202 when it joined, 409 when no reply is running to join.
 		Join bool `json:"join"`
+		// Retract, with Join: none of the running reply was heard yet, so its text so far is
+		// taken back and the reply answers after these words.
+		Retract bool `json:"retract"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil || (strings.TrimSpace(in.Text) == "" && len(in.DocumentIDs) == 0) {
 		badRequest(c, "write something or attach a note")
@@ -761,7 +764,7 @@ func (h *Handler) sendMessage(c *gin.Context) {
 		return
 	}
 	if in.Join {
-		if len(in.DocumentIDs) == 0 && h.Assistant.Join(id, in.Text) {
+		if len(in.DocumentIDs) == 0 && h.Assistant.Join(id, in.Text, in.Retract) {
 			c.JSON(http.StatusAccepted, gin.H{"joined": true})
 		} else {
 			c.JSON(http.StatusConflict, gin.H{"error": "no reply is running to join"})

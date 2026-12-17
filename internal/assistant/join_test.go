@@ -49,7 +49,7 @@ func TestJoinTalkOver(t *testing.T) {
 	var svc *Service
 	var id int64
 	join := func(text string) {
-		if !svc.Join(id, text) {
+		if !svc.Join(id, text, false) {
 			t.Fatalf("Join(%q) found no running reply", text)
 		}
 	}
@@ -100,6 +100,55 @@ func TestJoinTalkOver(t *testing.T) {
 		}
 	})
 
+	t.Run("words before any of the reply was heard take its text back", func(t *testing.T) {
+		var m *stepModel
+		var evs *[]Event
+		svc, m, id, evs = setup(
+			func(_ context.Context, onText func(string)) (Reply, error) {
+				onText("A short walk sounds good.")
+				r := toolCall("t1", "read_person", `{"person_id":999999999}`)
+				r.Text = "A short walk sounds good."
+				r.Blocks = json.RawMessage(`[{"type":"text","text":"A short walk sounds good."},` + strings.TrimPrefix(string(r.Blocks), "["))
+				if !svc.Join(id, "and maybe some stretching", true) {
+					t.Fatal("no running reply to join")
+				}
+				return r, nil
+			},
+			func(_ context.Context, onText func(string)) (Reply, error) {
+				onText("Walking and stretching, then.")
+				return textReply("Walking and stretching, then."), nil
+			},
+		)
+		if err := svc.Send(ctx, id, "I could take a walk after lunch.", nil, false, func(e Event) { *evs = append(*evs, e) }); err != nil {
+			t.Fatal(err)
+		}
+		msgs, _ := store.Messages(ctx, id)
+		var shape []string
+		for _, msg := range msgs {
+			shape = append(shape, string(msg.Role)+":"+msg.Text)
+		}
+		// The tool call and its result stay; the unheard sentence before it goes.
+		if want := "user:I could take a walk after lunch. assistant: user: user:and maybe some stretching assistant:Walking and stretching, then."; strings.Join(shape, " ") != want {
+			t.Errorf("messages = %q", shape)
+		}
+		if !strings.Contains(string(msgs[1].Blocks), `"tool_use"`) || strings.Contains(string(msgs[1].Blocks), `"text"`) {
+			t.Errorf("retracted turn's blocks = %s", msgs[1].Blocks)
+		}
+		var kinds []string
+		for _, e := range *evs {
+			if e.Type == "rewind" || e.Type == "joined" || (e.Type == "text" && e.Text != "") {
+				kinds = append(kinds, e.Type+":"+e.Text)
+			}
+		}
+		// The next text starts afresh: no separator from the taken-back text.
+		if want := "text:A short walk sounds good. rewind:A short walk sounds good. joined:and maybe some stretching text:Walking and stretching, then."; strings.Join(kinds, " ") != want {
+			t.Errorf("events = %q", kinds)
+		}
+		if len(m.reqs) != 2 {
+			t.Errorf("%d requests", len(m.reqs))
+		}
+	})
+
 	t.Run("words at the end get one more round", func(t *testing.T) {
 		var m *stepModel
 		svc, m, id, _ = setup(
@@ -120,7 +169,7 @@ func TestJoinTalkOver(t *testing.T) {
 		if want := "user:That helped. assistant:Glad it helped. user:oh, and thanks assistant:Anytime."; strings.Join(shape, " ") != want || len(m.reqs) != 2 {
 			t.Errorf("messages = %v (%d requests)", shape, len(m.reqs))
 		}
-		if svc.Join(id, "too late") {
+		if svc.Join(id, "too late", false) {
 			t.Error("Join succeeded with no reply running")
 		}
 	})

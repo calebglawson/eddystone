@@ -24,13 +24,15 @@ func (s *Service) cardToolDefs() []Tool {
 			Name: "decide_card",
 			Description: "Accept or dismiss a card that is waiting for the user, when they clearly ask you to in their latest message " +
 				"(\"keep the walking one\", \"no, drop that\"). With several waiting and no clear pick, ask which one first. " +
-				"Accepting with edits is the same as the card's Edit then Save: send only what they changed.",
+				"Accepting with edits is the same as the card's Edit then Save: send only what they changed. " +
+				"Adding to or changing a waiting goal or commitment is not accepting it: use revise, which keeps it waiting, " +
+				"and accept only when they say yes to the card itself.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"card":     map[string]any{"type": "string", "enum": []string{"goal", "commitment", "suggestion"}},
 					"id":       idOf("cards_waiting, commitments_this_session or pending_profile_suggestions"),
-					"decision": map[string]any{"type": "string", "enum": []string{"accept", "dismiss"}},
-					"edits": map[string]any{"type": "object", "description": "Only with accept, only what the user changed. " +
+					"decision": map[string]any{"type": "string", "enum": []string{"accept", "dismiss", "revise"}, "description": "revise: goal or commitment only; applies edits and leaves it waiting."},
+					"edits": map[string]any{"type": "object", "description": "Only with accept or revise, only what the user changed. " +
 						"Goal: title, why_md, target_on (YYYY-MM-DD), target_time (HH:MM), link_commitment_ids (which offered commitments to link). " +
 						"Commitment: description, due_on, due_time, goal_id. " +
 						"Suggestion: about_text (about); title, body_md, occurred_on, occurred_time, period_label (timeline); " +
@@ -150,12 +152,14 @@ func (s *Service) decideCard(ctx context.Context, _ int64, input json.RawMessage
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", err
 	}
-	accept := in.Decision == "accept"
-	if !accept && in.Decision != "dismiss" {
-		return "", errors.New("decision must be accept or dismiss")
+	accept, revise := in.Decision == "accept", in.Decision == "revise"
+	if !accept && !revise && in.Decision != "dismiss" {
+		return "", errors.New("decision must be accept, dismiss or revise")
 	}
-	if !accept {
+	if in.Decision == "dismiss" {
 		in.Edits = nil
+	} else if revise && (len(in.Edits) == 0 || string(in.Edits) == "null") {
+		return "", errors.New("not changed: revise needs edits")
 	}
 	switch in.Card {
 	case "goal":
@@ -166,13 +170,15 @@ func (s *Service) decideCard(ctx context.Context, _ int64, input json.RawMessage
 		if err := withEdits(in.Edits, &p); err != nil {
 			return "", err
 		}
-		status := database.GoalStatus(map[bool]string{true: "active", false: "dropped"}[accept])
-		p.Status = &status
+		if !revise {
+			status := database.GoalStatus(map[bool]string{true: "active", false: "dropped"}[accept])
+			p.Status = &status
+		}
 		g, err := cards.PatchGoal(ctx, s.store, in.ID, p)
 		if err != nil {
 			return cardError(err)
 		}
-		return fmt.Sprintf("%s the goal %q.", verb(accept), g.Title), nil
+		return fmt.Sprintf("%s the goal %q%s.", verb(in.Decision), g.Title, stillWaiting(revise)), nil
 	case "commitment":
 		if c, err := s.store.Commitment(ctx, in.ID); err != nil || c.Status != database.CommitmentStatusProposed {
 			return waitingOnly(err)
@@ -181,14 +187,19 @@ func (s *Service) decideCard(ctx context.Context, _ int64, input json.RawMessage
 		if err := withEdits(in.Edits, &p); err != nil {
 			return "", err
 		}
-		status := database.CommitmentStatus(map[bool]string{true: "active", false: "dropped"}[accept])
-		p.Status = &status
+		if !revise {
+			status := database.CommitmentStatus(map[bool]string{true: "active", false: "dropped"}[accept])
+			p.Status = &status
+		}
 		c, err := cards.PatchCommitment(ctx, s.store, in.ID, p)
 		if err != nil {
 			return cardError(err)
 		}
-		return fmt.Sprintf("%s the commitment %q%s.", verb(accept), c.Description, dueNote(c)), nil
+		return fmt.Sprintf("%s the commitment %q%s%s.", verb(in.Decision), c.Description, dueNote(c), stillWaiting(revise)), nil
 	case "suggestion":
+		if revise {
+			return "", errors.New("not changed: revise is for goals and commitments; call the tool that made the suggestion again to change it")
+		}
 		var d cards.SuggestionDecision
 		if err := withEdits(in.Edits, &d); err != nil {
 			return "", err
@@ -199,7 +210,7 @@ func (s *Service) decideCard(ctx context.Context, _ int64, input json.RawMessage
 			return cardError(err)
 		}
 		people, _ := s.store.People(ctx)
-		return fmt.Sprintf("%s: %s.", verb(accept), suggestionSummary(p, people)), nil
+		return fmt.Sprintf("%s: %s.", verb(in.Decision), suggestionSummary(p, people)), nil
 	}
 	return "", errors.New("card must be goal, commitment or suggestion")
 }
@@ -211,11 +222,15 @@ func waitingOnly(err error) (string, error) {
 	return "", errors.New("not changed: that card isn't waiting any more; use update_goal or update_commitment for accepted ones")
 }
 
-func verb(accept bool) string {
-	if accept {
-		return "Accepted"
+func verb(decision string) string {
+	return map[string]string{"accept": "Accepted", "dismiss": "Dismissed", "revise": "Revised"}[decision]
+}
+
+func stillWaiting(revise bool) string {
+	if revise {
+		return "; it is still waiting for the user to accept"
 	}
-	return "Dismissed"
+	return ""
 }
 
 func dueNote(c database.Commitment) string {
