@@ -529,6 +529,9 @@ func (s *Service) proposeCommitment(ctx context.Context, sessionID int64, input 
 			return "", fmt.Errorf("unknown goal_id %d; use an id from active_goals or null", *in.GoalID)
 		}
 	}
+	if err := s.checkCommitment(ctx, sessionID, in.Description); err != nil {
+		return "", err
+	}
 	c, err := s.store.CreateCommitment(ctx, sessionID, in.SkillSlug, in.Description, due, dueTime, in.GoalID)
 	if err != nil {
 		return "", errors.New("could not save the commitment")
@@ -573,6 +576,9 @@ func (s *Service) proposeGoal(ctx context.Context, sessionID int64, input json.R
 	in.Title = strings.TrimSpace(in.Title)
 	if in.Title == "" {
 		return "", errors.New("title is required")
+	}
+	if err := s.checkGoal(ctx, sessionID, in.Title); err != nil {
+		return "", err
 	}
 	target, err := parseDay(in.TargetOn, "target_on")
 	if err != nil {
@@ -636,6 +642,11 @@ func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, inp
 		}
 	default:
 		return "", errors.New("kind must be about or timeline")
+	}
+	if err := s.checkSuggestion(ctx, sessionID, string(p.Kind), func(o database.Suggestion) bool {
+		return o.Kind == p.Kind && similar(o.AboutText+" "+o.Title, p.AboutText+" "+p.Title)
+	}); err != nil {
+		return "", err
 	}
 	saved, err := s.store.CreateSuggestion(ctx, p)
 	if err != nil {
@@ -876,6 +887,9 @@ func (s *Service) suggestPersonUpdate(ctx context.Context, sessionID int64, inpu
 	if msg, found, err := s.showExisting(ctx, sessionID, same, emit); found || err != nil {
 		return msg, err
 	}
+	if err := s.checkSuggestion(ctx, sessionID, "person", same); err != nil {
+		return "", err
+	}
 	return s.suggest(ctx, database.Suggestion{SessionID: &sessionID, Kind: "person", PersonID: in.PersonID, Reason: in.Reason}, in.PersonFields, emit)
 }
 
@@ -1024,6 +1038,9 @@ func (s *Service) offerRating(ctx context.Context, sessionID int64, input json.R
 	feeling := strings.ToLower(strings.TrimSpace(in.Feeling))
 	if feeling == "" {
 		return "", errors.New("name the feeling to rate")
+	}
+	if err := checkRatingOffer(ctx); err != nil {
+		return "", err
 	}
 	o, err := s.store.AddOffer(ctx, sessionID, string(database.OfferKindRating), feeling, strings.TrimSpace(in.About))
 	if err != nil {

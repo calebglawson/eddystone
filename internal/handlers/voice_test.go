@@ -65,7 +65,7 @@ func TestTranscribe(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"text":"I keep fixing my coworker's problems."`) {
 		t.Fatalf("got %d %s", w.Code, w.Body)
 	}
-	if gotBytes != 1000 || gotFields["response_format"] != "json" || gotFields["temperature"] != "0.0" || !strings.Contains(gotFields["prompt"], "DEAR MAN") {
+	if gotBytes != 1000 || gotFields["response_format"] != "verbose_json" || gotFields["temperature"] != "0.0" || !strings.Contains(gotFields["prompt"], "DEAR MAN") {
 		t.Errorf("forwarded %d bytes, fields %v", gotBytes, gotFields)
 	}
 

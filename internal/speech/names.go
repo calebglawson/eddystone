@@ -137,3 +137,51 @@ func StripSpeakerLabel(text string, known []string) string {
 	}
 	return text[len(m[0]):]
 }
+
+// minLooseLetters is the shortest misheard form matched across spaces and hyphens:
+// shorter ones would catch ordinary word pairs.
+const minLooseLetters = 5
+
+// FixHeard is ReplaceWords for dictation's misheard forms, also matching a form
+// written with its words run together or split: a saved "Sea faces" fixes
+// "Seafaces" and "sea-faces" too.
+func FixHeard(text string, heard map[string]string) string {
+	keys := make([]string, 0, len(heard))
+	for k, v := range heard {
+		if strings.TrimSpace(k) != "" && strings.TrimSpace(v) != "" {
+			keys = append(keys, k)
+		}
+	}
+	sort.Slice(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
+	for _, k := range keys {
+		re := looseWord(k)
+		var b strings.Builder
+		last := 0
+		for _, m := range re.FindAllStringIndex(text, -1) {
+			if m[0] < last || !boundary(text, m[0], true) || !boundary(text, m[1], false) {
+				continue
+			}
+			b.WriteString(text[last:m[0]])
+			b.WriteString(heard[k])
+			last = m[1]
+		}
+		b.WriteString(text[last:])
+		text = b.String()
+	}
+	return text
+}
+
+// looseWord matches w case-insensitively, allowing a space or hyphen between any
+// two of its letters when it has at least minLooseLetters.
+func looseWord(w string) *regexp.Regexp {
+	var letters []string
+	for _, r := range w {
+		if r != ' ' && r != '-' {
+			letters = append(letters, regexp.QuoteMeta(string(r)))
+		}
+	}
+	if len(letters) < minLooseLetters {
+		return regexp.MustCompile(`(?i)` + regexp.QuoteMeta(strings.TrimSpace(w)))
+	}
+	return regexp.MustCompile(`(?i)` + strings.Join(letters, `[ -]?`))
+}

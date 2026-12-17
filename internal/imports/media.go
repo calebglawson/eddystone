@@ -17,6 +17,7 @@ import (
 
 	"eddystone/internal/assistant"
 	"eddystone/internal/database"
+	"eddystone/internal/speech"
 	"eddystone/internal/transcribe"
 
 	"golang.org/x/image/draw"
@@ -194,7 +195,12 @@ func (m *MediaProcessor) transcribe(ctx context.Context, id int64, path string, 
 		slog.Warn("voice message transcription failed", "document", id, "error", err)
 		return "", 0
 	}
-	return strings.TrimSpace(text), secs
+	heard, err := m.Store.HeardForms(ctx)
+	if err != nil {
+		// Only costs the misheard-name fixes.
+		slog.Warn("loading misheard forms failed", "document", id, "error", err)
+	}
+	return strings.TrimSpace(speech.FixHeard(text, heard)), secs
 }
 
 // toWAV runs ffmpeg on a temporary copy of the audio, deleted at once: video messages

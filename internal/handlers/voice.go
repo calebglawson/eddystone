@@ -104,7 +104,7 @@ func (h *Handler) transcribeUpload(c *gin.Context, prompt string) (string, bool)
 	if dictation {
 		text = speech.StripSpeakerLabel(text, n.written)
 	}
-	return speech.ReplaceWords(text, n.heard), true
+	return speech.FixHeard(text, n.heard), true
 }
 
 func (h *Handler) speak(c *gin.Context) {
@@ -221,8 +221,12 @@ func (h *Handler) spoken(ctx context.Context) (sayAs, terms map[string]string) {
 	return v.sayAs, v.terms
 }
 
-// maxPromptNames keeps the whisper prompt well under its ~224-token window.
-const maxPromptNames = 40
+// maxPromptNames and maxPromptTerms keep the whisper prompt well under its ~224-token
+// window; terms get their own share so a long people list can't crowd them out.
+const (
+	maxPromptNames = 28
+	maxPromptTerms = 12
+)
 
 type names struct {
 	sayAs   map[string]string // written name -> sounds-like respelling, for the voice
@@ -282,7 +286,7 @@ func (h *Handler) names(ctx context.Context) names {
 		return n
 	}
 	for _, t := range ts {
-		if len(n.written)+len(n.terms) < maxPromptNames {
+		if len(n.terms) < maxPromptTerms {
 			n.terms = append(n.terms, t.Term)
 		}
 		for _, w := range t.HeardAs {

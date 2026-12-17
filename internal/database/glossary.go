@@ -93,3 +93,28 @@ func applyTerm(ctx context.Context, tx *sql.Tx, f TermFields) error {
 	_, err := upsertTerm(ctx, tx, f)
 	return err
 }
+
+// HeardForms maps each saved misheard form (a person's or a glossary term's
+// heard_as) to the name or term dictation should have written.
+func (s *Store) HeardForms(ctx context.Context) (map[string]string, error) {
+	heard := map[string]string{}
+	people, err := s.People(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range people {
+		for _, w := range p.HeardAs {
+			heard[w] = p.Name
+		}
+	}
+	terms, err := s.GlossaryTerms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range terms {
+		for _, w := range t.HeardAs {
+			heard[w] = t.Term
+		}
+	}
+	return heard, nil
+}

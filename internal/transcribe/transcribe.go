@@ -42,13 +42,14 @@ func NewWhisperTimeout(url string, timeout time.Duration) *Whisper {
 	return &Whisper{URL: strings.TrimRight(url, "/"), HTTP: &http.Client{Timeout: timeout}}
 }
 
-// Transcribe streams the WAV to whisper-server's /inference without buffering it to disk.
+// Transcribe streams the WAV to whisper-server's /inference without buffering it to
+// disk, and returns its segments joined after Clean.
 func (w *Whisper) Transcribe(ctx context.Context, wav io.Reader, prompt string) (string, error) {
 	pr, pw := io.Pipe()
 	mw := multipart.NewWriter(pw)
 	go func() {
 		err := func() error {
-			for k, v := range map[string]string{"response_format": "json", "temperature": "0.0", "temperature_inc": "0.2", "prompt": prompt} {
+			for k, v := range map[string]string{"response_format": "verbose_json", "temperature": "0.0", "temperature_inc": "0.2", "prompt": prompt} {
 				if err := mw.WriteField(k, v); err != nil {
 					return err
 				}
@@ -79,10 +80,20 @@ func (w *Whisper) Transcribe(ctx context.Context, wav io.Reader, prompt string) 
 		return "", fmt.Errorf("whisper returned %s", resp.Status)
 	}
 	var out struct {
-		Text string `json:"text"`
+		Text     string `json:"text"`
+		Segments []struct {
+			Text string `json:"text"`
+		} `json:"segments"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", fmt.Errorf("decode whisper response: %w", err)
 	}
-	return strings.TrimSpace(out.Text), nil
+	if len(out.Segments) == 0 {
+		return strings.TrimSpace(out.Text), nil
+	}
+	segs := make([]string, len(out.Segments))
+	for i, s := range out.Segments {
+		segs[i] = s.Text
+	}
+	return Clean(segs, prompt), nil
 }

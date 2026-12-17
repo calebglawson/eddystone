@@ -362,6 +362,7 @@ func (s *Service) React(ctx context.Context, sessionID int64, events []CardEvent
 // reply streams the assistant's answer to the latest user turn, running tool calls
 // until the model stops asking for them. The caller holds the session lock.
 func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit func(Event)) error {
+	ctx = withTurn(ctx)
 	from, err := s.store.LastMessageID(ctx, sessionID)
 	if err != nil {
 		return err
@@ -552,6 +553,7 @@ func (s *Service) runTool(ctx context.Context, sessionID int64, tools []Tool, ca
 			if err != nil {
 				return toolResult{Type: "tool_result", ToolUseID: call.ID, Content: err.Error(), IsError: true}
 			}
+			noteCall(ctx, call.Name)
 			return toolResult{Type: "tool_result", ToolUseID: call.ID, Content: out}
 		}
 	}

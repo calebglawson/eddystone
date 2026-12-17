@@ -64,3 +64,20 @@ func TestStripSpeakerLabel(t *testing.T) {
 		t.Errorf("JoinAnd = %q", got)
 	}
 }
+
+func TestFixHeard(t *testing.T) {
+	heard := map[string]string{"Sea faces": "Cephas", "Brin": "Bryn"}
+	cases := map[string]string{
+		"I told Sea faces about it.":       "I told Cephas about it.",
+		"I told seafaces about it.":        "I told Cephas about it.",
+		"Sea-Faces's idea was good.":       "Cephas's idea was good.",
+		"Brin called. Brinley didn't.":     "Bryn called. Brinley didn't.",
+		"The sea faces east, by the way.":  "The Cephas east, by the way.",
+		"Bri n is not loosened, too short": "Bri n is not loosened, too short",
+	}
+	for in, want := range cases {
+		if got := FixHeard(in, heard); got != want {
+			t.Errorf("FixHeard(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

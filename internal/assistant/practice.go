@@ -29,6 +29,10 @@ func (s *Service) logPractice(ctx context.Context, sessionID int64, input json.R
 	if cm.Status != database.CommitmentStatusActive {
 		return "", fmt.Errorf("commitment #%d is %s, not open; practice is logged on open (accepted) commitments", cm.ID, cm.Status)
 	}
+	key := fmt.Sprintf("log_practice:%d", cm.ID)
+	if calledThisTurn(ctx, func(k string) bool { return k == key }) {
+		return "", fmt.Errorf("a time practiced on commitment #%d was already logged in this reply; log once per occasion", cm.ID)
+	}
 	today := database.NewDay(time.Now().In(s.store.Location(ctx)))
 	day := today
 	if d, err := parseDay(in.DoneOn, "done_on"); err != nil {
@@ -45,6 +49,7 @@ func (s *Service) logPractice(ctx context.Context, sessionID int64, input json.R
 	if _, err := s.store.AddPractice(ctx, cm.ID, &sessionID, day, strings.TrimSpace(in.Note)); err != nil {
 		return "", errors.New("could not save it")
 	}
+	noteCall(ctx, key)
 	target := cm.TargetTimes
 	if in.TargetTimes != nil {
 		if err := s.store.SetTargetTimes(ctx, cm.ID, in.TargetTimes); err != nil {
