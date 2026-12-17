@@ -28,6 +28,7 @@ type fakeModel struct {
 	note       NoteDraft
 	structured json.RawMessage // returned by Structured instead of note when set
 	prompts    []string
+	checks     []string // reply_check verdicts in turn: a rule id, "error", or "" to pass; passes once empty
 }
 
 func (f *fakeModel) Chat(_ context.Context, req Request, onText func(string)) (Reply, error) {
@@ -41,6 +42,16 @@ func (f *fakeModel) Chat(_ context.Context, req Request, onText func(string)) (R
 }
 
 func (f *fakeModel) Structured(_ context.Context, req Request, prompt string, _ map[string]any) (json.RawMessage, error) {
+	if req.Kind == "reply_check" {
+		rule := ""
+		if len(f.checks) > 0 {
+			rule, f.checks = f.checks[0], f.checks[1:]
+		}
+		if rule == "error" {
+			return nil, errors.New("check unavailable")
+		}
+		return json.Marshal(map[string]any{"ok": rule == "", "rule": rule})
+	}
 	f.reqs = append(f.reqs, req)
 	f.prompts = append(f.prompts, prompt)
 	if f.structured != nil {
