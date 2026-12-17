@@ -51,7 +51,6 @@ var defaultEffort = map[string]string{
 	"image_describe": "low",
 	"web_lookup":     "medium",
 	"web_screen":     "low",
-	"reply_check":    "low",
 }
 
 // defaultTurnEffort is the per-message effort for kinds that replay the chat.
@@ -72,7 +71,6 @@ var defaultModel = map[string]string{
 	"skill_search":   "claude-haiku-5-5",
 	"web_lookup":     "claude-sonnet-5-5",
 	"web_screen":     "claude-haiku-5-5",
-	"reply_check":    "claude-haiku-5-5",
 }
 
 func NewClaude(apiKey, model string, calls map[string]CallSettings) *Claude {

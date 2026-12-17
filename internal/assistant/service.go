@@ -381,8 +381,7 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		_, _ = s.takeJoins(context.WithoutCancel(ctx), sessionID, q, &said, emit)
 	}()
 	wroteText := false
-	extra := 0      // rounds talk-overs and withdrawn drafts added
-	withdrawn := "" // the rule a withdrawn draft broke, told to the model for the rest of this reply
+	extra := 0 // rounds talk-overs added
 	for round := 0; round < maxToolRounds+extra; round++ {
 		// Registered before the joined words are taken, so a join from here on cuts the call short.
 		roundCtx, cancelRound := context.WithCancel(ctx)
@@ -402,9 +401,6 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		if err != nil {
 			cancelRound()
 			return err
-		}
-		if withdrawn != "" {
-			req.System = append(req.System, SystemBlock{Text: retryNote(withdrawn), Label: "reply_check", Tail: true})
 		}
 		built := time.Since(start)
 		var firstText time.Duration
@@ -447,28 +443,6 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		slog.Info("reply round", "session", sessionID, "round", round, "voice", voice, "context_build", built.Round(time.Millisecond),
 			"first_text", firstText.Round(time.Millisecond), "total", time.Since(start).Round(time.Millisecond),
 			"deltas", deltas, "tools", len(reply.ToolCalls), "tool_names", callNames(reply.ToolCalls))
-		if reply.Text != "" {
-			if rule := s.checkReply(ctx, sessionID, lastUserText(req.Turns), reply.Text); rule != "" {
-				// Taken back like a talk-over; its tool calls don't run, so it leaves no card behind.
-				slog.Info("reply withdrawn", "session", sessionID, "rule", rule)
-				emit(Event{Type: "rewind", Text: partial.String()})
-				said = strings.TrimSuffix(said, partial.String())
-				wroteText = wroteBefore
-				if withdrawn == "" {
-					withdrawn = rule
-					extra++
-					continue
-				}
-				fallback := s.fallbackReply(rule)
-				if wroteText {
-					fallback = "\n\n" + fallback
-				}
-				emit(Event{Type: "text", Text: fallback})
-				emit(Event{Type: "text_end"})
-				_, err := s.store.AddMessages(ctx, sessionID, database.NewMessage{Role: "assistant", Text: strings.TrimSpace(fallback), Blocks: assistantText(strings.TrimSpace(fallback)).Blocks})
-				return err
-			}
-		}
 		if deltas > 0 || reply.StopReason != "tool_use" {
 			// The text so far is complete: read-aloud speaks its last sentence now, before
 			// any tools run or the reply is stored, instead of waiting for more text.
