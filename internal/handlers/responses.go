@@ -34,13 +34,13 @@ type AppInfo struct {
 
 // SessionDetail is a session with everything shown on its page.
 type SessionDetail struct {
-	Session     database.Session             `json:"session"`
-	Messages    []database.Message           `json:"messages"`
-	Note        *database.Note               `json:"note"`
-	Commitments []database.Commitment        `json:"commitments"`
-	Goals       []database.Goal              `json:"goals"`
+	Session     database.Session      `json:"session"`
+	Messages    []database.Message    `json:"messages"`
+	Note        *database.Note        `json:"note"`
+	Commitments []database.Commitment `json:"commitments"`
+	Goals       []database.Goal       `json:"goals"`
 	Suggestions []database.Suggestion `json:"suggestions"`
-	Offers      []database.Offer             `json:"offers"`
+	Offers      []database.Offer      `json:"offers"`
 	// Debrief is the transcript or conversation the session talks through, if any.
 	Debrief *DebriefRef `json:"debrief"`
 	// Context is the latest context size; null until a reply since the API started.

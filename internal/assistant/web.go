@@ -378,7 +378,10 @@ func webResult(blocks json.RawMessage, today string) string {
 		if a := pageDate(ages[u], today); a != "" {
 			line += " (page updated " + a + ")"
 		}
-		out.WriteString(line + ": " + u + "\n")
+		out.WriteString(line)
+		out.WriteString(": ")
+		out.WriteString(u)
+		out.WriteString("\n")
 	}
 	out.WriteString("</web_result>")
 	return out.String()

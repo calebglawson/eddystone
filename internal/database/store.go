@@ -728,6 +728,10 @@ func (s *Store) RetractReplyText(ctx context.Context, sessionID, afterID int64) 
 		}
 		turns = append(turns, t)
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close() //nolint:errcheck
+		return err
+	}
 	if err := rows.Close(); err != nil {
 		return err
 	}

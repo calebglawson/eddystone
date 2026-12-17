@@ -28,7 +28,10 @@ func Render(turns []Turn) string {
 				lastDay = day
 			}
 		}
-		b.WriteString(t.Speaker + ": " + t.Text + "\n")
+		b.WriteString(t.Speaker)
+		b.WriteString(": ")
+		b.WriteString(t.Text)
+		b.WriteString("\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

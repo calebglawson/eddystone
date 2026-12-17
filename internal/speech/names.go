@@ -58,7 +58,8 @@ func replaceWords(text string, words map[string]string, fold bool) string {
 			continue
 		}
 		b.WriteString(text[last:m[0]])
-		b.WriteString(spoken[norm(text[m[0]:m[1]])] + plural)
+		b.WriteString(spoken[norm(text[m[0]:m[1]])])
+		b.WriteString(plural)
 		last = end
 	}
 	b.WriteString(text[last:])

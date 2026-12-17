@@ -126,7 +126,9 @@ func feelingsBlock(c Context) string {
 		b.WriteString("If one connects to what they bring, you may point it out once, plainly, while there's still room to say something about it. Say whether the numbers are their own ratings or your estimates, which can be off by a point or two. Don't diagnose or predict.\n</building_up>")
 	}
 	if c.FeelingBalance != "" {
-		b.WriteString("\n\n<feeling_balance>\n" + c.FeelingBalance + " Don't present this as a finding. Only if it fits what they're describing (say, being treated unfairly while naming only guilt), you may gently wonder aloud about the quieter feeling.\n</feeling_balance>")
+		b.WriteString("\n\n<feeling_balance>\n")
+		b.WriteString(c.FeelingBalance)
+		b.WriteString(" Don't present this as a finding. Only if it fits what they're describing (say, being treated unfairly while naming only guilt), you may gently wonder aloud about the quieter feeling.\n</feeling_balance>")
 	}
 	return b.String()
 }

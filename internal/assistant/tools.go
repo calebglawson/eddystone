@@ -726,7 +726,9 @@ func FormatHits(hits []database.SearchHit, partial bool, limit int) string {
 			// Cut on a byte budget, then drop any rune split by the cut; "…" is 3 bytes.
 			text = strings.ToValidUTF8(text[:max(room-3, 0)], "") + "…"
 		}
-		b.WriteString(head + text + "\n\n")
+		b.WriteString(head)
+		b.WriteString(text)
+		b.WriteString("\n\n")
 	}
 	return strings.TrimSpace(b.String())
 }
@@ -810,7 +812,9 @@ func (s *Service) readTimelineEvents(ctx context.Context, _ int64, input json.Ra
 		if e.Category != "" {
 			fmt.Fprintf(&b, " (%s)", e.Category)
 		}
-		b.WriteString("\n" + cmp.Or(strings.TrimSpace(e.BodyMd), "(No details.)") + "\n\n")
+		b.WriteString("\n")
+		b.WriteString(cmp.Or(strings.TrimSpace(e.BodyMd), "(No details.)"))
+		b.WriteString("\n\n")
 	}
 	return strings.TrimSpace(b.String()), nil
 }
@@ -838,7 +842,9 @@ func (s *Service) readPerson(ctx context.Context, _ int64, input json.RawMessage
 		}
 	}
 	if p.NotesMd != "" {
-		b.WriteString("Notes:\n" + p.NotesMd + "\n")
+		b.WriteString("Notes:\n")
+		b.WriteString(p.NotesMd)
+		b.WriteString("\n")
 	} else {
 		b.WriteString("No notes yet.\n")
 	}

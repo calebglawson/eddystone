@@ -255,10 +255,12 @@ func profileChanges(shown, current string) string {
 	var b strings.Builder
 	b.WriteString("<profile_updates>\nThe profile or open_commitments above changed during this session. These lines replace what they say.\n")
 	if added.Len() > 0 {
-		b.WriteString("Added or now reads:\n" + added.String())
+		b.WriteString("Added or now reads:\n")
+		b.WriteString(added.String())
 	}
 	if removed.Len() > 0 {
-		b.WriteString("No longer holds:\n" + removed.String())
+		b.WriteString("No longer holds:\n")
+		b.WriteString(removed.String())
 	}
 	b.WriteString("</profile_updates>")
 	return b.String()
@@ -361,11 +363,14 @@ func clipWords(s string, n int) string {
 
 func profileBlock(c Context) string {
 	var b strings.Builder
-	b.WriteString("<identity>\n" + identityText(c.Profile) + "</identity>\n\n<about_the_user>\n")
+	b.WriteString("<identity>\n")
+	b.WriteString(identityText(c.Profile))
+	b.WriteString("</identity>\n\n<about_the_user>\n")
 	if strings.TrimSpace(c.Profile.AboutMd) == "" {
 		b.WriteString("(They have not written an about-me yet.)\n")
 	} else {
-		b.WriteString(c.Profile.AboutMd + "\n")
+		b.WriteString(c.Profile.AboutMd)
+		b.WriteString("\n")
 	}
 	b.WriteString("</about_the_user>\n\n<life_timeline>\n")
 	if len(c.Timeline) == 0 {
@@ -455,7 +460,8 @@ func sessionNotesBlock(c Context) string {
 	if strings.TrimSpace(c.Memory) == "" {
 		b.WriteString("(Empty so far.)\n")
 	} else {
-		b.WriteString(strings.TrimSpace(c.Memory) + "\n")
+		b.WriteString(strings.TrimSpace(c.Memory))
+		b.WriteString("\n")
 	}
 	b.WriteString("</client_memory>\n\n<recent_session_notes>\n")
 	if len(c.RecentNotes) == 0 {

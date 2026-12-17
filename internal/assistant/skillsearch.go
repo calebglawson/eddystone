@@ -90,7 +90,8 @@ func (s *Service) findSkills(ctx context.Context, sessionID int64, input json.Ra
 		if i < findSkillsInFull {
 			b.WriteString(library.RenderSkill(sk))
 			if r := records[sk.Slug]; r != "" {
-				b.WriteString(r + "\n")
+				b.WriteString(r)
+				b.WriteString("\n")
 			}
 			if i > 0 {
 				titles.WriteString(", ")

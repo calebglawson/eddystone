@@ -139,7 +139,9 @@ func debriefNotes(c Context) string {
 	if len(c.Undiscussed) > 0 {
 		b.WriteString("\n\n<not_yet_discussed>\n")
 		for _, d := range c.Undiscussed {
-			b.WriteString("- " + docLabel(d.ID, d.Kind, d.Title, d.OccurredOn) + "\n")
+			b.WriteString("- ")
+			b.WriteString(docLabel(d.ID, d.Kind, d.Title, d.OccurredOn))
+			b.WriteString("\n")
 		}
 		b.WriteString("</not_yet_discussed>")
 	}

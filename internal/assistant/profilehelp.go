@@ -37,7 +37,9 @@ func (s *Service) background(ctx context.Context) (string, []database.Person, er
 	for _, n := range notes {
 		fmt.Fprintf(&b, "## %s\n%s\n\n", n.StartedAt.In(s.store.Location(ctx)).Format("2006-01-02"), n.SummaryMd)
 	}
-	b.WriteString("</recent_session_notes>\n\n<people>\n" + peopleText(people, nil) + "</people>\n")
+	b.WriteString("</recent_session_notes>\n\n<people>\n")
+	b.WriteString(peopleText(people, nil))
+	b.WriteString("</people>\n")
 	return b.String(), people, nil
 }
 
@@ -140,7 +142,9 @@ func (s *Service) TidyAbout(ctx context.Context, text, instruction string, fillG
 		if err != nil {
 			return TidiedAbout{}, err
 		}
-		prompt.WriteString("\n<background>\n" + bg + "</background>\n")
+		prompt.WriteString("\n<background>\n")
+		prompt.WriteString(bg)
+		prompt.WriteString("</background>\n")
 	}
 	raw, err := s.model.Structured(ctx, Request{Kind: "reshape", System: []SystemBlock{{Text: tidyAboutSystem, Label: "instructions"}}}, prompt.String(), tidyAboutSchema)
 	if err != nil {

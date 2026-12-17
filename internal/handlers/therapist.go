@@ -143,7 +143,9 @@ func therapistSummary(d summaryData, include map[string]bool) string {
 	if include["memory"] && strings.TrimSpace(d.Memory) != "" {
 		// Its own ## headings move down a level to sit under this one.
 		mem := strings.TrimSpace(strings.ReplaceAll("\n"+d.Memory, "\n## ", "\n### "))
-		b.WriteString("## What the reflection work is tracking\n\n" + mem + "\n")
+		b.WriteString("## What the reflection work is tracking\n\n")
+		b.WriteString(mem)
+		b.WriteString("\n")
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }

@@ -44,7 +44,9 @@ func ChunkTurns(turns []Turn) []database.Chunk {
 			if i > 0 {
 				b.WriteString("\n")
 			}
-			b.WriteString(t.Speaker + ": " + t.Text)
+			b.WriteString(t.Speaker)
+			b.WriteString(": ")
+			b.WriteString(t.Text)
 			if t.Speaker != speaker {
 				speaker = ""
 			}
