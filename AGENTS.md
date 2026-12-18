@@ -4,7 +4,7 @@ Eddystone is a self-hosted reflection journal: a Go API (this repo) and a React 
 
 ## Set it up
 
-Prerequisites: Docker with compose v2, Go 1.27+, Node 20+ (23.6+ to run the UI tests), git, curl, and an Anthropic API key.
+Prerequisites: Docker with compose v2, Go 1.27+, Node 20+, git, curl, and an Anthropic API key.
 
 1. `scripts/setup.sh`. It writes `.eddystone_config.json` (random `api_token`), writes `.env`, starts Postgres on 127.0.0.1:5434, clones eddystone-ui next to this repo, writes `../eddystone-ui/.env.local` with the same token, and runs `npm ci`. It's idempotent.
 2. Put the key in `.eddystone_config.json` as `anthropic_api_key`, or export `ANTHROPIC_API_KEY`. Ask the user for it; never invent or commit one.
@@ -25,7 +25,6 @@ Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice (be
 
 ## Working on the code
 
-- UI tests: `npm test` in `../eddystone-ui` (Node's built-in runner, no browser). Put logic that can be decided without a browser (parsing, routing, state machines) in an import-free module there and test it, rather than testing it by hand.
 - Tests: `make test` with `EDDYSTONE_TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5434/eddystone_test?sslmode=disable"` (create the DB once: `docker exec eddystone-db psql -U postgres -c 'CREATE DATABASE eddystone_test'`). Packages share the DB, so tests run with `-p 1`.
 - After changing a JSON type the API sends, run `make types` to regenerate the UI's types (`../eddystone-ui/src/api/generated`, config in `tygo.yaml`) and commit them in the UI repo; `make types-check` fails when they're stale (it also covers `internal/handlers/contract.go`, the digest the UI compares at startup). Names follow the glossary in CONTRIBUTING.md.
 - Evals (`make eval`) call the real model and cost money. When a change touches what the model sees (prompts, tools, model settings), ask the user whether to run them, and run only the affected scenarios with `EVAL_RUN` (see README "Releasing"). Never run them unasked.
