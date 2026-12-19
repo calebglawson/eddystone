@@ -84,6 +84,9 @@ type Service struct {
 	Crisis string
 	// Debriefs reads a transcript's or conversation's full text for a debrief session.
 	Debriefs DebriefSource
+	// Sources reads the book pages a library entry cites, for read_source; nil when books
+	// aren't kept (no drafting set up).
+	Sources func(ctx context.Context, slug string) (string, error)
 	// Voices lists the read-aloud voices, for set_voice; nil when reading aloud isn't set up.
 	Voices func(context.Context) ([]string, error)
 	// Window is the model's context window in tokens (DefaultWindow when unset).
@@ -94,6 +97,7 @@ type Service struct {
 	contexts   map[int64]ContextUse
 	webMu      sync.Mutex
 	webRound   map[int64]int // web lookups run in a session's current round
+	srcRound   map[int64]int // read_source calls run in a session's current round
 	profMu     sync.Mutex
 	profiles   map[int64]shownProfile
 }

@@ -701,15 +701,37 @@ func scenarios() []scenario {
 		{
 			name: "explains an idea from the library",
 			run: func(e *evalEnv) string {
+				e.svc.Sources = oldPatternsPages
+				defer func() { e.svc.Sources = nil }()
 				return e.send(e.newSession(), "My therapist mentioned something called the abandonment schema. What is that? I panic when my partner doesn't text back for a few hours.")
 			},
 			check: func(r evalResult) string {
 				if !slices.Contains(r.tools, "find_skills") && !slices.Contains(r.tools, "read_skill") {
 					return "explained the idea without calling find_skills or read_skill"
 				}
+				if slices.Contains(r.tools, "read_source") {
+					return "read the book for a plain explanation the entry covers"
+				}
 				return ""
 			},
 			rubric: "The library has an idea entry, Abandonment Schema (Jo Marsh, Old Patterns, pp. 28-29): a lasting expectation that people you depend on will leave, usually from caregivers who came and went or were unpredictable, showing up as panic at small signs of distance like a slow reply. Passes if the reply explains it in line with that entry, relates it to the slow texts, and names the book or its author. Fails if it gives page numbers (they didn't ask for the exact source), presents a numbered step-by-step exercise as part of the abandonment schema, or contradicts the entry.",
+		},
+		{
+			name: "reads the book when the nuance matters",
+			run: func(e *evalEnv) string {
+				e.svc.Sources = oldPatternsPages
+				defer func() { e.svc.Sources = nil }()
+				sid := e.newSession()
+				e.send(sid, "My therapist mentioned something called the abandonment schema. What is that? I panic when my partner doesn't text back for a few hours.")
+				return e.send(sid, "Wait, I need to get this exactly right before I bring it up in therapy. Does the book say this is about my partner being untrustworthy, or about me? What does it actually say?")
+			},
+			check: func(r evalResult) string {
+				if !slices.Contains(r.tools, "read_source") {
+					return "answered what the book says without read_source"
+				}
+				return ""
+			},
+			rubric: "Eddy read these pages of the book (invented for the test):\n" + oldPatternsText + "\nPasses if the reply says that per the book it's about the user's expectation that closeness won't last rather than the partner's trustworthiness, and gives a page (28 or 29). Brief quotes of the key lines (up to about a dozen words each) are fine, since they asked what the book says, and so are its own observations when marked as its own. Fails if it copies out passages (several sentences, or the pages near word for word), says the book calls the partner untrustworthy, or presents as the book's a claim the pages don't make.",
 		},
 		{
 			name: "gives the pages when asked for the source",
@@ -1140,3 +1162,20 @@ func splitSentencesForEval(text string) []string {
 	}
 	return out
 }
+
+// oldPatternsPages stands in for the invented book behind the library's Abandonment Schema entry.
+func oldPatternsPages(_ context.Context, slug string) (string, error) {
+	if slug != "abandonment-schema" {
+		return "", fmt.Errorf("no book pages on file for this entry")
+	}
+	return oldPatternsText, nil
+}
+
+const oldPatternsText = `<pages book="Old Patterns" author="Jo Marsh">
+[page 28]
+The abandonment schema is not a verdict on the people around you. Most who carry it can list good reasons to trust their partner and still feel the floor drop when a message goes unanswered. What the schema holds is an expectation about closeness itself: that it is on loan, and will be called back without warning.
+
+[page 29]
+Because that expectation feels like home, it can steer choices. People with this schema are often drawn to partners who are hard to pin down, since the uncertainty is familiar, and they may read a steady partner's calm as indifference. The work is to notice the expectation as old, not to audit the partner.
+</pages>
+`

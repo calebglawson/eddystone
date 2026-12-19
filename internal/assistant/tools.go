@@ -27,6 +27,9 @@ const shownCard = "Shown to the user as a card. They can accept, edit or dismiss
 // toolsFor is the tool list for a session: web tools only while webAllowed holds.
 func (s *Service) toolsFor(ctx context.Context, sessionID int64) ([]Tool, error) {
 	tools := s.tools()
+	if s.Sources != nil {
+		tools = append(tools, s.readSourceTool())
+	}
 	ok, err := s.webAllowed(ctx, sessionID)
 	if err != nil || !ok {
 		return tools, err

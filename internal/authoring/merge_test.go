@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -75,6 +76,23 @@ func TestMergeUsesSourcePages(t *testing.T) {
 	if err := lib.Reload(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Eddy's read_source: one entry's cited pages, and a clear error once the book is gone.
+	if text, err := d.SourcePages(ctx, "merge-a"); err != nil || !strings.Contains(text, "[page 12]\nZanzibar") || strings.Contains(text, "Quokka") {
+		t.Fatalf("SourcePages = %q, %v", text, err)
+	}
+	row, _ := store.Skill(ctx, "merge-b")
+	job, _ := store.DraftJob(ctx, *row.JobID)
+	bookPath := d.BookPath(job.BookID)
+	if err := os.Rename(bookPath, bookPath+".gone"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SourcePages(ctx, "merge-b"); !errors.Is(err, ErrNoSourcePages) {
+		t.Errorf("SourcePages without the book = %v", err)
+	}
+	if err := os.Rename(bookPath+".gone", bookPath); err != nil {
+		t.Fatal(err)
+	}
+
 	sess, _ := store.CreateSession(ctx)
 	t.Cleanup(func() { _, _ = db.Exec("DELETE FROM session WHERE id = $1", sess.ID) })
 	a := "merge-a"
@@ -96,7 +114,7 @@ func TestMergeUsesSourcePages(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 
-	row, err := store.Skill(ctx, res.Slug)
+	row, err = store.Skill(ctx, res.Slug)
 	if err != nil || len(row.Replaces) != 2 {
 		t.Fatalf("draft = %+v, %v", row, err)
 	}

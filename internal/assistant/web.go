@@ -311,6 +311,7 @@ func (s *Service) markWebCall(sessionID int64) {
 func (s *Service) newRound(sessionID int64) {
 	s.webMu.Lock()
 	delete(s.webRound, sessionID)
+	delete(s.srcRound, sessionID)
 	s.webMu.Unlock()
 }
 

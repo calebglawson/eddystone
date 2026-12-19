@@ -3,6 +3,7 @@ package authoring
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -393,4 +394,24 @@ func renderMerged(slug, title, framework string, tags []string, when string, sou
 	}
 	return fmt.Sprintf("---\nslug: %s\ntitle: %s\nframework: %s\ntags: [%s]\nwhen_to_use: %s\nsources:\n%s---\n%s\n",
 		slug, q(title), q(framework), strings.Join(qt, ", "), q(when), src.String(), body)
+}
+
+// ErrNoSourcePages means an entry has no book pages to read: it was written in the app,
+// cites no page numbers, its book was removed, or poppler isn't installed.
+var ErrNoSourcePages = errors.New("no book pages on file for this entry")
+
+// SourcePages is the text of the pages one library entry cites, tagged with printed page numbers.
+func (d *Drafter) SourcePages(ctx context.Context, slug string) (string, error) {
+	sk, ok := d.Library.Get().Get(slug)
+	if !ok {
+		return "", fmt.Errorf("no entry with slug %q in the library", slug)
+	}
+	text, without, err := d.sourcePages(ctx, []library.Skill{sk})
+	if err != nil {
+		return "", err
+	}
+	if len(without) > 0 || text == "" {
+		return "", ErrNoSourcePages
+	}
+	return text, nil
 }

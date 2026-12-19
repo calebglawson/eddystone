@@ -161,6 +161,9 @@ func main() {
 	go draftWorker.Run(ctx)
 
 	booksEnabled := authoring.Available()
+	if booksEnabled {
+		sessions.Sources = drafter.SourcePages
+	}
 	if !booksEnabled {
 		slog.Warn("book uploads disabled", "hint", authoring.InstallHint)
 	}
