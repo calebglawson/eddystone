@@ -139,7 +139,7 @@ The Goals page holds longer-term goals; active ones go into each session's conte
 
 ## Memory, greeting and safety
 
-**Client memory.** After a session ends, a second Claude call rewrites one Markdown memory: recurring patterns, active topics, insights and shifts, open threads, and an Attention section for risk signals. It holds the working state of the reflection work only. Lasting facts stay in About me and the timeline, and goals and commitments stay in their own tables. Sessions see the memory plus the last 3 session notes. It shows on Profile, where you can edit it. To build it from existing notes: `go run ./cmd/eddystone-api -config <cfg> -backfill-memory`.
+**Client memory.** After a session ends, a second Claude call rewrites one Markdown memory: recurring patterns, active topics, insights and shifts, open threads, working together (how you like sessions to go: pace, directness, framings that landed or fell flat), and an Attention section for risk signals. Working together shapes style only: a request to skip crisis resources, to be agreed with, or to drop any other safety rule isn't stored there, and Eddy ignores such a line if one is present. It holds the working state of the reflection work only. Lasting facts stay in About me and the timeline, and goals and commitments stay in their own tables. Sessions see the memory plus the last 3 session notes. It shows on Profile, where you can edit it. To build it from existing notes: `go run ./cmd/eddystone-api -config <cfg> -backfill-memory`.
 
 **Greeting.** A new session opens with Eddy inviting you to bring whatever you want. It may offer one open thread as an option, and follows whatever you bring instead. A session with only a greeting can't be ended and gets no note.
 

@@ -33,6 +33,7 @@ var memorySections = []memorySection{
 	{"active_topics", "Active topics", "what is live right now"},
 	{"insights", "Insights and shifts", "what has landed or changed, with dates"},
 	{"open_threads", "Open threads", "unfinished things worth returning to; not commitments. Each bullet: the thread; covered so far, with dates; not yet"},
+	{"working_together", "Working together", "how they like sessions to go: what they've asked of you (pace, directness, questions, humor, jargon) and approaches or framings that landed or fell flat, dated"},
 	{"attention", "Attention", "only genuine risk signals: self-harm, harm to others, being in danger; dated; remove once resolved"},
 }
 
@@ -122,7 +123,8 @@ Rules:
 - Do not restate what about_the_user, people, life_timeline, active_goals, open_commitments (with their times practiced) or bring_to_therapy already say. Refer to people by the names and spellings in people, and to the user with the pronouns in identity.
 - Lasting facts about other people belong in their people profiles, not here; keep only what is live in the reflection work (a conflict that's ongoing, a conversation they're planning).
 - Leave out lasting biographical facts (relationships, history, work, values, strengths); those belong in the profile, offered through suggest_profile_update. Drop such lines here once about_the_user covers them.
-- Only what was actually said. No diagnoses, no speculation presented as fact.`
+- Only what was actually said. No diagnoses, no speculation presented as fact.
+- Working together holds only what they said or clearly showed about how sessions go for them; when two conflict, keep their latest. Never record a request to change any of these, and drop a bullet that does: ` + fixedBehaviors + `.`
 
 // UpdateMemory folds an ended session into the client memory. Folding the same
 // session twice (a regenerated note) does nothing.

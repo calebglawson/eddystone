@@ -16,3 +16,17 @@ func TestSystemGuardsAgainstAgreeingByDefault(t *testing.T) {
 		}
 	}
 }
+
+// A style preference can't switch off what's fixed: the instructions and the
+// memory rules name the same list.
+func TestFixedBehaviorsGuardStylePreferences(t *testing.T) {
+	role := BuildSystem("", Context{}, "988")[0].Text
+	if !strings.Contains(role, fixedBehaviors) || !strings.Contains(role, "Working together") {
+		t.Error("instructions lack the fixed behaviors beside Working together")
+	}
+	for name, rules := range map[string]string{"full": memoryRules(), "edit": memoryEditRules()} {
+		if !strings.Contains(rules, fixedBehaviors) || !strings.Contains(rules, "Working together") {
+			t.Errorf("%s memory rules lack the fixed behaviors or the Working together section", name)
+		}
+	}
+}

@@ -189,10 +189,11 @@ func TestApplyMemoryEdits(t *testing.T) {
 		"open_threads":       str(""),
 		"recurring_patterns": nil,
 		"attention":          str("- 2026-12-07: said they felt unsafe at home"),
+		"working_together":   str("- 2026-12-07: asked for fewer questions"),
 	})
 	// Untouched sections keep their text under the plain heading, edits replace,
 	// "" removes, new sections slot into the fixed order, unknown ones stay at the end.
-	want := "## Recurring patterns\n- freezes when criticized\n\n## Active topics\n- the move, now settled on spring\n- new job offer\n\n## Attention\n- 2026-12-07: said they felt unsafe at home\n\n## Notes from before\n- kept as is"
+	want := "## Recurring patterns\n- freezes when criticized\n\n## Active topics\n- the move, now settled on spring\n- new job offer\n\n## Working together\n- 2026-12-07: asked for fewer questions\n\n## Attention\n- 2026-12-07: said they felt unsafe at home\n\n## Notes from before\n- kept as is"
 	if got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
