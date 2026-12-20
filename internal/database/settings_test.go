@@ -12,7 +12,7 @@ func TestUpdateSettings(t *testing.T) {
 	ctx := context.Background()
 	_, store := testStore(t)
 	talk, dark, on := "talk", "dark", true
-	s, err := store.UpdateSettings(ctx, SettingsUpdate{VoiceMode: &talk, Theme: &dark, Headphones: &on})
+	s, err := store.UpdateSettings(ctx, SettingsUpdate{VoiceMode: &talk, Theme: &dark})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestUpdateSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Theme != s.Theme || got.VoiceMode == nil || *got.VoiceMode != "talk" || got.Theme != "dark" || !got.Headphones || got.ReadAloud {
+	if got.Theme != s.Theme || got.VoiceMode == nil || *got.VoiceMode != "talk" || got.Theme != "dark" || got.ReadAloud {
 		t.Errorf("settings = %+v", got)
 	}
 	bad := "purple"

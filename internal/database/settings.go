@@ -14,7 +14,6 @@ type Settings struct {
 	VoiceMode     *string `json:"voice_mode"`
 	ReadAloud     bool    `json:"read_aloud"`
 	Voice         string  `json:"voice"` // empty: the server's default voice
-	Headphones    bool    `json:"headphones"`
 	DebriefOffers bool    `json:"debrief_offers"`
 	TimeZone      string  `json:"time_zone"` // IANA name the user picked; empty until they do (the server's zone is used)
 	WebLookups    bool    `json:"web_lookups"`
@@ -38,7 +37,6 @@ type SettingsUpdate struct {
 	VoiceMode         *string `json:"voice_mode"`
 	ReadAloud         *bool   `json:"read_aloud"`
 	Voice             *string `json:"voice"`
-	Headphones        *bool   `json:"headphones"`
 	DebriefOffers     *bool   `json:"debrief_offers"`
 	TimeZone          *string `json:"time_zone"`
 	WebLookups        *bool   `json:"web_lookups"`
@@ -49,13 +47,13 @@ type SettingsUpdate struct {
 	NightReminderAt   *string `json:"night_reminder_at"`
 }
 
-const settingsCols = `theme, voice_mode, read_aloud, voice, headphones, debrief_offers, time_zone, web_lookups, support_region,
+const settingsCols = `theme, voice_mode, read_aloud, voice, debrief_offers, time_zone, web_lookups, support_region,
 	morning_reminder, morning_reminder_at, night_reminder, night_reminder_at`
 
 func (s *Store) Settings(ctx context.Context) (Settings, error) {
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `SELECT `+settingsCols+` FROM preference WHERE id = 1`).
-		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion,
+		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion,
 			&out.MorningReminder, &out.MorningReminderAt, &out.NightReminder, &out.NightReminderAt)
 	out.MaxActiveCommitments, out.MaxThisWeek = MaxActiveCommitments, MaxThisWeek
 	return out, err
@@ -81,9 +79,6 @@ func (s *Store) UpdateSettings(ctx context.Context, u SettingsUpdate) (Settings,
 	}
 	if u.Voice != nil {
 		add("voice", *u.Voice)
-	}
-	if u.Headphones != nil {
-		add("headphones", *u.Headphones)
 	}
 	if u.DebriefOffers != nil {
 		add("debrief_offers", *u.DebriefOffers)
@@ -115,7 +110,7 @@ func (s *Store) UpdateSettings(ctx context.Context, u SettingsUpdate) (Settings,
 	}
 	var out Settings
 	err := s.db.QueryRowContext(ctx, `UPDATE preference SET `+strings.Join(sets, ", ")+` WHERE id = 1 RETURNING `+settingsCols, args...).
-		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.Headphones, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion,
+		Scan(&out.Theme, &out.VoiceMode, &out.ReadAloud, &out.Voice, &out.DebriefOffers, &out.TimeZone, &out.WebLookups, &out.SupportRegion,
 			&out.MorningReminder, &out.MorningReminderAt, &out.NightReminder, &out.NightReminderAt)
 	out.MaxActiveCommitments, out.MaxThisWeek = MaxActiveCommitments, MaxThisWeek
 	return out, err

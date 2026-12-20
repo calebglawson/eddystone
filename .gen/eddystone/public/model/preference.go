@@ -19,7 +19,6 @@ type Preference struct {
 	VoiceMode            *string
 	ReadAloud            bool
 	Voice                string
-	Headphones           bool
 	TimeZone             string
 	TimeNotedAt          *time.Time
 	TimeNotedSession     *int64
