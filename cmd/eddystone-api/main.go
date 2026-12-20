@@ -223,6 +223,10 @@ func main() {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
+	// Only Caddy on loopback may say who the client is (X-Forwarded-For), for the sign-in lockout.
+	if err := r.SetTrustedProxies([]string{"127.0.0.1", "::1"}); err != nil {
+		fatal("failed to set trusted proxies", err)
+	}
 	auth := handlers.NewAuth(store, cfg.APIToken, cfg.CrisisResources)
 	auth.RegisterPublic(r.Group("/api"))
 	api := r.Group("/api", auth.Require())

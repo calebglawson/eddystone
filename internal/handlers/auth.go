@@ -158,7 +158,7 @@ func (a *Auth) signIn(c *gin.Context) {
 		badRequest(c, "send a username and password")
 		return
 	}
-	ok, wait, err := a.check(c, in.Username, in.Password)
+	ok, wait, err := a.check(c, c.ClientIP(), in.Username, in.Password)
 	if err != nil {
 		fail(c, err)
 		return
@@ -205,7 +205,7 @@ func (a *Auth) changeLogin(c *gin.Context) {
 		badRequest(c, "there is no login to change yet")
 		return
 	}
-	ok, wait, err := a.check(c, login.Username, in.CurrentPassword)
+	ok, wait, err := a.check(c, c.ClientIP(), login.Username, in.CurrentPassword)
 	if err != nil {
 		fail(c, err)
 		return
@@ -236,9 +236,9 @@ func (a *Auth) changeLogin(c *gin.Context) {
 }
 
 // check compares the credentials with the login. Checks run one at a time, and a run of
-// wrong ones locks checking for a while: wait is how long, when it's locked.
-func (a *Auth) check(ctx context.Context, username, password string) (ok bool, wait time.Duration, err error) {
-	wait = a.guard.try(func() bool {
+// wrong ones from ip locks checking for it a while: wait is how long, when it's locked.
+func (a *Auth) check(ctx context.Context, ip, username, password string) (ok bool, wait time.Duration, err error) {
+	wait = a.guard.try(ip, func() bool {
 		var login *database.Login
 		if login, err = a.Store.Login(ctx); err != nil || login == nil {
 			return false
@@ -323,27 +323,47 @@ func secure(c *gin.Context) bool {
 	return c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
 }
 
-// guard serializes password checks and locks them for a minute after five wrong in a row.
-// One user, so one guard for every caller.
+// guard serializes password checks and locks them for a minute after five wrong in a row
+// from one IP, so a stranger's guesses can't lock the owner out.
 type guard struct {
-	mu     sync.Mutex
-	wrong  int
-	locked time.Time
+	mu sync.Mutex
+	by map[string]*tries
 }
 
-func (g *guard) try(check func() bool) (wait time.Duration) {
+type tries struct {
+	wrong        int
+	last, locked time.Time
+}
+
+func (g *guard) try(ip string, check func() bool) (wait time.Duration) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if wait := time.Until(g.locked); wait > 0 {
+	now := time.Now()
+	if g.by == nil {
+		g.by = map[string]*tries{}
+	}
+	// Forget IPs idle a minute and not locked, so the map stays small.
+	for k, t := range g.by {
+		if now.Sub(t.last) > time.Minute && now.After(t.locked) {
+			delete(g.by, k)
+		}
+	}
+	t := g.by[ip]
+	if t == nil {
+		t = &tries{}
+		g.by[ip] = t
+	}
+	if wait := t.locked.Sub(now); wait > 0 {
 		return wait
 	}
+	t.last = now
 	if check() {
-		g.wrong = 0
+		delete(g.by, ip)
 		return 0
 	}
-	if g.wrong++; g.wrong >= 5 {
-		g.wrong = 0
-		g.locked = time.Now().Add(time.Minute)
+	if t.wrong++; t.wrong >= 5 {
+		t.wrong = 0
+		t.locked = now.Add(time.Minute)
 	}
 	return 0
 }

@@ -126,6 +126,8 @@ func TestSignInLockout(t *testing.T) {
 	if w.Header().Get("Retry-After") == "" {
 		t.Error("no Retry-After")
 	}
+	// The lock is per IP: guesses from elsewhere don't lock the owner out.
+	g.want(g.do("POST", "/api/auth/sign-in", creds, "", "X-Forwarded-For: 203.0.113.7"), 204, "right password from another IP")
 }
 
 // Changing the login checks the current password, keeps this browser and signs out the others.

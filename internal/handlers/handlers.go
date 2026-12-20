@@ -844,12 +844,12 @@ func (h *Handler) stream(c *gin.Context, id int64, failMsg string, fn func(conte
 		fail(c, err)
 		return
 	}
-	// Starting over a live run would leave it running where stop can't reach it.
+	// busy waits briefly for a reply that is just finishing; start refuses a live one.
 	if h.runs.busy(id, runWait) {
 		c.JSON(http.StatusConflict, gin.H{"error": "Eddy is still replying; try again when it's done"})
 		return
 	}
-	r := h.runs.start(id, func(ctx context.Context, emit func(assistant.Event)) {
+	r, ok := h.runs.start(id, func(ctx context.Context, emit func(assistant.Event)) {
 		if err := fn(ctx, emit); err != nil {
 			if ctx.Err() == context.Canceled {
 				return // stopped on purpose
@@ -865,6 +865,10 @@ func (h *Handler) stream(c *gin.Context, id int64, failMsg string, fn func(conte
 		}
 		emit(assistant.Event{Type: "done"})
 	})
+	if !ok {
+		c.JSON(http.StatusConflict, gin.H{"error": "Eddy is still replying; try again when it's done"})
+		return
+	}
 	h.follow(c, r)
 }
 

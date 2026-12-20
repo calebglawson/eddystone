@@ -69,3 +69,21 @@ func TestRunStop(t *testing.T) {
 		t.Error("unknown session has a run")
 	}
 }
+
+// A second reply can't start while one runs, or stop couldn't reach the first.
+func TestRunStartRefusedWhileLive(t *testing.T) {
+	var rs runs
+	release := make(chan struct{})
+	first, ok := rs.start(4, func(ctx context.Context, emit func(assistant.Event)) { <-release })
+	if !ok {
+		t.Fatal("first start refused")
+	}
+	if _, ok := rs.start(4, func(context.Context, func(assistant.Event)) {}); ok {
+		t.Fatal("second start allowed while the first runs")
+	}
+	close(release)
+	texts(first) // wait for it to finish
+	if _, ok := rs.start(4, func(context.Context, func(assistant.Event)) {}); !ok {
+		t.Error("start refused after the first finished")
+	}
+}

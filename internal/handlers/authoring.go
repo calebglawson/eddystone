@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"eddystone/internal/authoring"
@@ -67,12 +66,26 @@ func (h *Handler) createBook(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	tmp := filepath.Join(h.Drafter.BookDir, "upload-"+filepath.Base(fh.Filename)+".tmp")
-	if err := c.SaveUploadedFile(fh, tmp); err != nil {
+	// A unique name, so two uploads of the same file name can't overwrite each other.
+	f, err := os.CreateTemp(h.Drafter.BookDir, "upload-*.tmp")
+	if err != nil {
 		fail(c, err)
 		return
 	}
+	tmp := f.Name()
 	defer os.Remove(tmp) //nolint:errcheck
+	src, err := fh.Open()
+	if err == nil {
+		_, err = io.Copy(f, src)
+		_ = src.Close()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		fail(c, err)
+		return
+	}
 	pages, err := authoring.PageCount(c, tmp)
 	if err != nil {
 		badRequest(c, err.Error())

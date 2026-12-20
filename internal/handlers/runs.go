@@ -77,14 +77,27 @@ type runs struct {
 	m  map[int64]*run
 }
 
-// start runs fn on its own context and makes it the session's current run.
-func (rs *runs) start(id int64, fn func(context.Context, func(assistant.Event))) *run {
-	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
-	r := &run{cancel: cancel, changed: make(chan struct{})}
+// start runs fn on its own context and makes it the session's current run. It refuses
+// (false) while the session's last run is still going, so stop always reaches the live one.
+func (rs *runs) start(id int64, fn func(context.Context, func(assistant.Event))) (*run, bool) {
 	rs.mu.Lock()
 	if rs.m == nil {
 		rs.m = map[int64]*run{}
 	}
+	for k, old := range rs.m {
+		old.mu.Lock()
+		live, stale := !old.done, old.done && time.Since(old.ended) > runReplayFor
+		old.mu.Unlock()
+		if k == id && live {
+			rs.mu.Unlock()
+			return nil, false
+		}
+		if stale {
+			delete(rs.m, k) // past replay; drop its events
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
+	r := &run{cancel: cancel, changed: make(chan struct{})}
 	rs.m[id] = r
 	rs.mu.Unlock()
 	go func() {
@@ -92,7 +105,7 @@ func (rs *runs) start(id int64, fn func(context.Context, func(assistant.Event)))
 		defer r.finish()
 		fn(ctx, r.emit)
 	}()
-	return r
+	return r, true
 }
 
 // busy reports whether the session's run is still going after waiting up to wait for it
