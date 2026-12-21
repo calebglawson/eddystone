@@ -163,7 +163,7 @@ type CommitmentPatch struct {
 
 // ErrWeekFull refuses making a commitment active and due this week when this week is at its
 // limit; the card then offers a later date or Later.
-var ErrWeekFull = Invalid("This week is full. Give it a later date, or move it to Later.")
+var ErrWeekFull = Invalid("Your week ahead is full. Give it a later date, or move it to Later.")
 
 // PatchCommitment changes a commitment, following its lifecycle.
 func PatchCommitment(ctx context.Context, s *database.Store, id int64, in CommitmentPatch) (database.Commitment, error) {
