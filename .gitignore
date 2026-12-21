@@ -8,3 +8,4 @@
 
 # The library ships empty; your own skill files may go here, never into git
 /library/skills/
+.claude/
