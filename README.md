@@ -135,7 +135,7 @@ On the Library page, upload a PDF you own, choose a page range (the whole book b
 
 ## Goals and profile suggestions
 
-The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal. In a session Eddy can call `propose_goal` when you state a goal, and `suggest_profile_update` when you share a lasting fact your About me or timeline lacks. Both appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me or adds a timeline event.
+The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal. In a session Eddy can call `propose_goal` when you state a goal, `suggest_profile_update` when you share a lasting fact your About me or timeline lacks, and `suggest_timeline_edit` when you say a timeline event is wrong. All appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me, adds a timeline event or changes the one it names.
 
 ## Memory, greeting and safety
 
@@ -147,9 +147,9 @@ The Goals page holds longer-term goals; active ones go into each session's conte
 
 **Time with Eddy.** Insights shows sessions and active time this week and last (gaps over 10 minutes between messages don't count). When two weeks in a row pass 10 active hours, 4 hours in one day, or 25 sessions, the next session asks Eddy to reflect that back once, gently; it asks about taking something to a person only when the same heavy thread keeps coming back. At most every two weeks. Change the limits with `time_limits` (`week_hours`, `day_hours`, `week_sessions`) in the config. Within one session, Eddy doesn't steer toward ending on its own until the session's schedule says so: at 45, 60 and 75 active minutes it asks once, at a natural pause, whether you want to keep going; at 85 it starts wrapping up gently; at 90 the session is over (Eddy still responds fully to a crisis). A session past 90 minutes that sits idle for 10 minutes ends, and its note is written, the next time it's opened.
 
-**For your therapist.** Trying → Bring to therapy holds things to bring to therapy and makes a summary to download or print: session notes (never transcripts), things tried with how often they practiced them, the list, and the feelings you rated yourself, for a date range you pick. Memory, people and questionnaire scores go in only if you tick them.
+**For your therapist.** Trying → Bring to therapy holds things to bring to therapy (Eddy can add, reword or tick them off when you ask) and makes a summary to download or print: session notes (never transcripts), things tried with how often they practiced them, the list, and the feelings you rated yourself, for a date range you pick. Memory, people and questionnaire scores go in only if you tick them.
 
-**Feeling ratings.** In a session, Eddy can ask you to rate a feeling 0-10 on a card in the chat (or you can ask to rate one); Eddy sees the number and the session note keeps it as your own. Eddy is told when a feeling has climbed steadily for two weeks (and whose numbers those are) and when a basic kind of feeling hardly comes up.
+**Feeling ratings.** In a session, Eddy can ask you to rate a feeling 0-10 on a card in the chat (or you can ask to rate one); Eddy sees the number and the session note keeps it as your own. Ask Eddy to take one back if it was a mistake. Eddy is told when a feeling has climbed steadily for two weeks (and whose numbers those are) and when a basic kind of feeling hardly comes up.
 
 ## Questionnaires and insights
 
