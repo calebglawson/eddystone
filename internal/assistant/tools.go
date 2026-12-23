@@ -214,7 +214,7 @@ func (s *Service) tools() []Tool {
 		{
 			Name:   "suggest_commitment_update",
 			Strict: true,
-			Description: "Suggest closing out or changing one of the user's open commitments: marking it done or dropped with how it went, rewording it, moving its due date, or linking it to an active goal it serves. " +
+			Description: "Suggest closing out or changing one of the user's open commitments: marking it done or dropped with how it went, rewording it, moving its due date, or linking it to an active goal it serves or a library skill it applies. " +
 				"Use it only when the user has told you how it went or asked to change it; never guess an outcome or a rating. " +
 				"When marking it done without a rating from the user, make the card, then ask in your reply how helpful it was from 1 to 5; when they answer, call again with helpfulness to update the card. Don't ask for a rating when dropping it. " +
 				"The user sees a card they can accept, edit or dismiss; nothing changes until they accept. Calling it again for the same commitment updates that card.",
@@ -228,9 +228,10 @@ func (s *Service) tools() []Tool {
 					"due_on":        map[string]any{"type": []string{"string", "null"}, "description": "New due date YYYY-MM-DD, only if they asked to move it; else null."},
 					"due_time":      map[string]any{"type": []string{"string", "null"}, "description": "With due_on: the new time HH:MM (24-hour, their local time) if they named one, else null for none."},
 					"goal_id":       map[string]any{"type": []string{"integer", "null"}, "description": "Link it to this goal, an id from active_goals: when it has no [goal #id] and clearly serves that goal, or they asked. Else null."},
+					"skill_slug":    map[string]any{"type": []string{"string", "null"}, "description": "Link it to this library skill (not an idea): when it has no [skill] and clearly applies one, or they asked. Else null."},
 					"reason":        map[string]any{"type": "string", "description": "One short sentence for the user."},
 				},
-				"required": []string{"commitment_id", "status", "outcome_md", "helpfulness", "description", "due_on", "due_time", "goal_id", "reason"},
+				"required": []string{"commitment_id", "status", "outcome_md", "helpfulness", "description", "due_on", "due_time", "goal_id", "skill_slug", "reason"},
 			},
 			Run: s.suggestCommitmentUpdate,
 		},
@@ -969,6 +970,7 @@ func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, 
 		DueOn        *string `json:"due_on"`
 		DueTime      *string `json:"due_time"`
 		GoalID       *int64  `json:"goal_id"`
+		SkillSlug    *string `json:"skill_slug"`
 		Reason       string  `json:"reason"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
@@ -1009,7 +1011,19 @@ func (s *Service) suggestCommitmentUpdate(ctx context.Context, sessionID int64, 
 			in.GoalID = nil // already linked
 		}
 	}
-	ch := database.CommitmentChange{Status: status, OutcomeMd: blank(in.OutcomeMd), Helpfulness: in.Helpfulness, Description: blank(in.Description), DueOn: due, DueTime: dueTime, GoalID: in.GoalID}
+	if in.SkillSlug = blank(in.SkillSlug); in.SkillSlug != nil {
+		sk, ok := s.lib.Get().Get(*in.SkillSlug)
+		if !ok {
+			return "", fmt.Errorf("unknown skill_slug %q; use a library slug or null", *in.SkillSlug)
+		}
+		if sk.Idea {
+			return "", fmt.Errorf("%q is an idea, with no steps to practice; link a skill or null", *in.SkillSlug)
+		}
+		if cm.SkillSlug != nil && *cm.SkillSlug == *in.SkillSlug {
+			in.SkillSlug = nil // already linked
+		}
+	}
+	ch := database.CommitmentChange{Status: status, OutcomeMd: blank(in.OutcomeMd), Helpfulness: in.Helpfulness, Description: blank(in.Description), DueOn: due, DueTime: dueTime, GoalID: in.GoalID, SkillSlug: in.SkillSlug}
 	if err := ch.Validate(); err != nil {
 		return "", err
 	}

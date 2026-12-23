@@ -46,20 +46,31 @@ func TestSlotsDue(t *testing.T) {
 }
 
 func TestDigestAndSend(t *testing.T) {
-	body, path := Digest{CheckIns: []string{"PHQ-9", "GAD-7"}, Commitments: []string{"Walk after lunch"}}.Text()
+	body, path := Digest{CheckIns: []string{"PHQ-9", "GAD-7"}, Commitments: due("Walk after lunch")}.Text()
 	if body != "2 check-ins due (PHQ-9, GAD-7)\n1 commitment due:\n• Walk after lunch" || path != "/insights/check-ins" {
 		t.Errorf("text = %q %q", body, path)
 	}
 	long := "Write down three things that went well today before bed, even the small ones"
-	body, path = Digest{Commitments: []string{"a", "b", "c", long, "e", "f"}}.Text()
+	body, path = Digest{Commitments: due("a", "b", "c", long, "e", "f")}.Text()
 	if body != "6 commitments due:\n• a\n• b\n• c\n• Write down three things that went well today before bed…\n+2 more" || path != "/trying" {
 		t.Errorf("commitments only = %q %q", body, path)
 	}
 	if body, _ := (Digest{Review: []string{"Learn to juggle"}}).Text(); body != "From Later, to look at again:\n• Learn to juggle" {
 		t.Errorf("review only = %q", body)
 	}
-	if body, _ := (Digest{Commitments: []string{"a", "b", "c", "d", "e"}}).Text(); strings.Contains(body, "more") {
+	if body, _ := (Digest{Commitments: due("a", "b", "c", "d", "e")}).Text(); strings.Contains(body, "more") {
 		t.Errorf("five listed in full, got %q", body)
+	}
+	grouped := Digest{Commitments: []DueCommitment{{"Stretch", "Sleep better"}, {"Walk after lunch", ""}, {"Lights out by 11", "Sleep better"}}}
+	if body, _ := grouped.Text(); body != "3 commitments due:\n• Walk after lunch\nToward Sleep better:\n• Stretch\n• Lights out by 11" {
+		t.Errorf("grouped = %q", body)
+	}
+	goal := int64(3)
+	if got := TimedText(database.Commitment{Description: "Stretch", GoalID: &goal}, map[int64]string{3: "Sleep better"}); got != "Stretch\nToward: Sleep better" {
+		t.Errorf("timed = %q", got)
+	}
+	if got := TimedText(database.Commitment{Description: "Stretch"}, nil); got != "Stretch" {
+		t.Errorf("timed, no goal = %q", got)
 	}
 	var got *http.Request
 	var gotBody string
@@ -100,4 +111,12 @@ func TestDueNow(t *testing.T) {
 	if got := DueNow(cs, time.Date(2026, 12, 3, 15, 20, 0, 0, denver)); len(got) != 0 {
 		t.Errorf("sent a reminder for a time already past: %+v", got)
 	}
+}
+
+func due(descs ...string) []DueCommitment {
+	out := make([]DueCommitment, len(descs))
+	for i, d := range descs {
+		out[i].Description = d
+	}
+	return out
 }

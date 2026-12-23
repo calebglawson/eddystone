@@ -45,7 +45,7 @@ func (s *Service) cardToolDefs() []Tool {
 		{
 			Name: "update_commitment",
 			Description: "Change an accepted commitment when the user asks: mark it done (with how it went), drop it, bring a dropped one back, " +
-				"or change what it says, when it's due or its goal. For times practiced use log_practice.",
+				"or change what it says, when it's due, its goal or its skill. For times practiced use log_practice.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"id":          idOf("open_commitments or commitments_this_session"),
@@ -56,6 +56,7 @@ func (s *Service) cardToolDefs() []Tool {
 					"due_on":      map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD, or null to clear."},
 					"due_time":    map[string]any{"type": []string{"string", "null"}, "description": "HH:MM, or null to clear."},
 					"goal_id":     map[string]any{"type": []string{"integer", "null"}, "description": "An active goal's #id, or null to unlink."},
+					"skill_slug":  map[string]any{"type": []string{"string", "null"}, "description": "A library skill's slug (not an idea), or null to unlink."},
 				},
 				"required": []string{"id"},
 			},
@@ -282,6 +283,9 @@ func (s *Service) updateCommitment(ctx context.Context, _ int64, input json.RawM
 		return cardError(err)
 	} else if cur.Status == database.CommitmentStatusProposed {
 		return "", errors.New("not changed: that commitment is still waiting; use decide_card")
+	}
+	if err := cards.CheckSkill(s.lib.Get(), in.CommitmentPatch); err != nil {
+		return cardError(err)
 	}
 	c, err := cards.PatchCommitment(ctx, s.store, in.ID, in.CommitmentPatch)
 	if err != nil {

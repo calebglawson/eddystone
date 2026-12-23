@@ -118,8 +118,8 @@ func suggestionRow(p Suggestion) (kindRow, error) {
 			return kindRow{}, errors.New("malformed commitment suggestion")
 		}
 		return kindRow{table: "commitment_suggestion",
-			cols: []string{"commitment_id", "new_status", "outcome_md", "helpfulness", "description", "due_on", "due_time", "goal_id"},
-			vals: []any{*p.CommitmentID, ch.Status, ch.OutcomeMd, ch.Helpfulness, ch.Description, ch.DueOn, ch.DueTime, ch.GoalID},
+			cols: []string{"commitment_id", "new_status", "outcome_md", "helpfulness", "description", "due_on", "due_time", "goal_id", "skill_slug"},
+			vals: []any{*p.CommitmentID, ch.Status, ch.OutcomeMd, ch.Helpfulness, ch.Description, ch.DueOn, ch.DueTime, ch.GoalID, ch.SkillSlug},
 			apply: func(ctx context.Context, tx *sql.Tx) error {
 				return applyCommitmentChange(ctx, tx, *p.CommitmentID, ch)
 			}}, nil

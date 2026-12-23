@@ -26,4 +26,5 @@ type CommitmentSuggestion struct {
 	Reason       string
 	Status       string
 	CreatedAt    time.Time
+	SkillSlug    *string
 }

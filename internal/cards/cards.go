@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"eddystone/internal/database"
+	"eddystone/internal/library"
 )
 
 // Invalid is a request the user (or Eddy) can fix: a bad field, a status change that isn't allowed.
@@ -157,8 +158,25 @@ type CommitmentPatch struct {
 	OutcomeMd   Optional[string]           `json:"outcome_md"`
 	Helpfulness Optional[int16]            `json:"helpfulness"`
 	GoalID      Optional[int64]            `json:"goal_id"`
+	// SkillSlug links a library skill, or unlinks with null; callers check it with CheckSkill.
+	SkillSlug Optional[string] `json:"skill_slug"`
 	// LaterReviewOn sets when to look at a Later one again; it's cleared when it leaves Later.
 	LaterReviewOn Optional[database.Day] `json:"later_review_on"`
+}
+
+// CheckSkill refuses a patch's skill_slug that isn't a library skill: unknown, or an idea, which has no steps to practice.
+func CheckSkill(lib *library.Library, p CommitmentPatch) error {
+	if p.SkillSlug.Value == nil {
+		return nil
+	}
+	sk, ok := lib.Get(*p.SkillSlug.Value)
+	if !ok {
+		return invalid("unknown skill")
+	}
+	if sk.Idea {
+		return invalid("that's an idea, with no steps to practice")
+	}
+	return nil
 }
 
 // ErrWeekFull refuses making a commitment active and due this week when this week is at its
@@ -187,6 +205,7 @@ func PatchCommitment(ctx context.Context, s *database.Store, id int64, in Commit
 		}
 	}
 	in.GoalID.Apply(&cur.GoalID)
+	in.SkillSlug.Apply(&cur.SkillSlug)
 	if in.Status != nil {
 		if !slices.Contains(commitmentTransitions[cur.Status], *in.Status) {
 			return database.Commitment{}, invalid("cannot change status from %s to %s", cur.Status, *in.Status)

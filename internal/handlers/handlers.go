@@ -1112,6 +1112,9 @@ func (h *Handler) patchCommitment(c *gin.Context) {
 		badRequest(c, err.Error())
 		return
 	}
+	if !cardResult(c, cards.CheckSkill(h.Library.Get(), in)) {
+		return
+	}
 	out, err := cards.PatchCommitment(c, h.Store, id, in)
 	if !cardResult(c, err) {
 		return

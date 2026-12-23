@@ -31,6 +31,7 @@ type commitmentSuggestionTable struct {
 	Reason       postgres.ColumnString
 	Status       postgres.ColumnString
 	CreatedAt    postgres.ColumnTimestampz
+	SkillSlug    postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -86,8 +87,9 @@ func newCommitmentSuggestionTableImpl(schemaName, tableName, alias string) commi
 		ReasonColumn       = postgres.StringColumn("reason")
 		StatusColumn       = postgres.StringColumn("status")
 		CreatedAtColumn    = postgres.TimestampzColumn("created_at")
-		allColumns         = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, CommitmentIDColumn, NewStatusColumn, OutcomeMdColumn, HelpfulnessColumn, DescriptionColumn, DueOnColumn, DueTimeColumn, GoalIDColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
-		mutableColumns     = postgres.ColumnList{SessionIDColumn, DocumentIDColumn, CommitmentIDColumn, NewStatusColumn, OutcomeMdColumn, HelpfulnessColumn, DescriptionColumn, DueOnColumn, DueTimeColumn, GoalIDColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
+		SkillSlugColumn    = postgres.StringColumn("skill_slug")
+		allColumns         = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, CommitmentIDColumn, NewStatusColumn, OutcomeMdColumn, HelpfulnessColumn, DescriptionColumn, DueOnColumn, DueTimeColumn, GoalIDColumn, ReasonColumn, StatusColumn, CreatedAtColumn, SkillSlugColumn}
+		mutableColumns     = postgres.ColumnList{SessionIDColumn, DocumentIDColumn, CommitmentIDColumn, NewStatusColumn, OutcomeMdColumn, HelpfulnessColumn, DescriptionColumn, DueOnColumn, DueTimeColumn, GoalIDColumn, ReasonColumn, StatusColumn, CreatedAtColumn, SkillSlugColumn}
 		defaultColumns     = postgres.ColumnList{IDColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
 	)
 
@@ -109,6 +111,7 @@ func newCommitmentSuggestionTableImpl(schemaName, tableName, alias string) commi
 		Reason:       ReasonColumn,
 		Status:       StatusColumn,
 		CreatedAt:    CreatedAtColumn,
+		SkillSlug:    SkillSlugColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

@@ -110,3 +110,43 @@ func TestSuggestCommitmentUpdate(t *testing.T) {
 		t.Fatalf("stale accept changed it: %+v", got)
 	}
 }
+
+// Eddy can link an open commitment to a library skill afterwards; ideas and unknown slugs are refused.
+func TestSuggestCommitmentSkill(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	svc := NewService(store, testLibrary(t), testInstruments(t), &fakeModel{})
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cm, err := store.AddCommitment(ctx, nil, "Pause before answering a tense text", nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(slug string) error {
+		in := `{"commitment_id":` + jsonInt(cm.ID) + `,"status":"open","outcome_md":null,"helpfulness":null,"description":null,"due_on":null,"due_time":null,"goal_id":null,"skill_slug":"` + slug + `","reason":""}`
+		_, err := svc.suggestCommitmentUpdate(ctx, sess.ID, json.RawMessage(in), func(Event) {})
+		return err
+	}
+	if run("abandonment-schema") == nil || run("no-such-skill") == nil {
+		t.Fatal("accepted an idea or unknown slug")
+	}
+	if err := run("stop"); err != nil {
+		t.Fatal(err)
+	}
+	pending, _ := store.Suggestions(ctx, database.SuggestionFilter{Status: "proposed", SessionID: sess.ID})
+	if len(pending) != 1 {
+		t.Fatalf("pending = %d cards", len(pending))
+	}
+	pending[0].Status = "accepted"
+	if _, err := store.ResolveSuggestion(ctx, pending[0]); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.Commitment(ctx, cm.ID); got.SkillSlug == nil || *got.SkillSlug != "stop" || got.Status != "active" {
+		t.Fatalf("after accept = %+v", got)
+	}
+	if run("stop") == nil {
+		t.Error("re-linking the same skill made a card")
+	}
+}

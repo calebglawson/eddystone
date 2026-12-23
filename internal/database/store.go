@@ -539,6 +539,7 @@ func updateCommitment(ctx context.Context, db qrm.Queryable, c Commitment) (Comm
 		tbl.Commitment.OutcomeMd.SET(stringOrNull(c.OutcomeMd)),
 		tbl.Commitment.Helpfulness.SET(IntExp(int16OrNull(c.Helpfulness))),
 		tbl.Commitment.GoalID.SET(IntExp(int64OrNull(c.GoalID))),
+		tbl.Commitment.SkillSlug.SET(stringOrNull(c.SkillSlug)),
 		tbl.Commitment.SomedayReviewOn.SET(dateOrNull(laterOnly(c))),
 		followed,
 	).WHERE(tbl.Commitment.ID.EQ(Int64(c.ID))).RETURNING(commitmentCols).QueryContext(ctx, db, &out)
@@ -555,6 +556,7 @@ type CommitmentChange struct {
 	DueOn       *Day              `json:"due_on"`
 	DueTime     *Clock            `json:"due_time"` // with DueOn: the new time, or none when nil
 	GoalID      *int64            `json:"goal_id"`  // link it to this active goal
+	SkillSlug   *string           `json:"skill_slug"` // link it to this library skill
 }
 
 // ErrCommitmentChanged means a suggested change no longer applies: the commitment
@@ -566,7 +568,7 @@ var ErrGoalNotActive = errors.New("that goal is no longer active, so the commitm
 
 // Validate reports what's wrong with a change, or nil.
 func (ch CommitmentChange) Validate() error {
-	if ch.Status == nil && ch.OutcomeMd == nil && ch.Helpfulness == nil && ch.Description == nil && ch.DueOn == nil && ch.GoalID == nil {
+	if ch.Status == nil && ch.OutcomeMd == nil && ch.Helpfulness == nil && ch.Description == nil && ch.DueOn == nil && ch.GoalID == nil && ch.SkillSlug == nil {
 		return errors.New("nothing to change")
 	}
 	if ch.Status != nil && *ch.Status != CommitmentStatusDone && *ch.Status != CommitmentStatusDropped && *ch.Status != CommitmentStatusLater {
@@ -625,6 +627,9 @@ func applyCommitmentChange(ctx context.Context, tx *sql.Tx, id int64, ch Commitm
 			return ErrGoalNotActive
 		}
 		cur.GoalID = ch.GoalID
+	}
+	if ch.SkillSlug != nil {
+		cur.SkillSlug = ch.SkillSlug
 	}
 	_, err = updateCommitment(ctx, tx, cur)
 	return err

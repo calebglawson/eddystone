@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"net/http"
 	"strings"
 	"time"
@@ -64,8 +65,13 @@ type Daily struct {
 // Later ones whose look-again date has come.
 type Digest struct {
 	CheckIns    []string
-	Commitments []string
+	Commitments []DueCommitment
 	Review      []string
+}
+
+// DueCommitment is a due commitment and the title of the active goal it serves, if any.
+type DueCommitment struct {
+	Description, Goal string
 }
 
 func (d Digest) Empty() bool {
@@ -86,7 +92,7 @@ func (d Digest) Text() (body, path string) {
 	}
 	body = strings.Join(parts, " · ")
 	if n := len(d.Commitments); n > 0 {
-		body += "\n" + listed(fmt.Sprintf("%d commitment%s due:", n, plural(n)), d.Commitments)
+		body += "\n" + listedByGoal(fmt.Sprintf("%d commitment%s due:", n, plural(n)), d.Commitments)
 	}
 	if len(d.Review) > 0 {
 		body += "\n" + listed("From Later, to look at again:", d.Review)
@@ -110,6 +116,44 @@ func listed(heading string, items []string) string {
 		lines = append(lines, "• "+clip(c))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// listedByGoal is listed with the commitments grouped under "Toward <goal>:", so the
+// reminder says why; ones without a goal come first, with no heading.
+func listedByGoal(heading string, items []DueCommitment) string {
+	items = slices.Clone(items)
+	slices.SortStableFunc(items, func(a, b DueCommitment) int { return strings.Compare(a.Goal, b.Goal) })
+	lines, goal := []string{heading}, ""
+	for i, c := range items {
+		if i == maxListed && len(items) > maxListed+1 {
+			lines = append(lines, fmt.Sprintf("+%d more", len(items)-maxListed))
+			break
+		}
+		if c.Goal != goal {
+			goal = c.Goal
+			lines = append(lines, "Toward "+clip(goal)+":")
+		}
+		lines = append(lines, "• "+clip(c.Description))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// TimedText is a timed reminder's body: the commitment, then the goal it serves.
+func TimedText(c database.Commitment, goals map[int64]string) string {
+	if c.GoalID != nil && goals[*c.GoalID] != "" {
+		return c.Description + "\nToward: " + goals[*c.GoalID]
+	}
+	return c.Description
+}
+
+// activeGoals maps each active goal's id to its title.
+func (r *Daily) activeGoals(ctx context.Context) (map[int64]string, error) {
+	gs, err := r.Store.Goals(ctx, 0, "active")
+	out := make(map[int64]string, len(gs))
+	for _, g := range gs {
+		out[g.ID] = g.Title
+	}
+	return out, err
 }
 
 // clip puts a description on one line and cuts it at a word near maxItemRunes.
@@ -157,10 +201,18 @@ func (r *Daily) Due(ctx context.Context, now time.Time) (Digest, error) {
 	if err != nil {
 		return d, err
 	}
+	goals, err := r.activeGoals(ctx)
+	if err != nil {
+		return d, err
+	}
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	for _, c := range active {
 		if c.DueOn != nil && !c.DueOn.After(today) {
-			d.Commitments = append(d.Commitments, c.Description)
+			dc := DueCommitment{Description: c.Description}
+			if c.GoalID != nil {
+				dc.Goal = goals[*c.GoalID]
+			}
+			d.Commitments = append(d.Commitments, dc)
 		}
 	}
 	review, err := r.Store.LaterToReview(ctx)
@@ -259,8 +311,16 @@ func (r *Daily) SendTimed(ctx context.Context, now time.Time) error {
 	if r.AppURL != "" {
 		click = strings.TrimRight(r.AppURL, "/") + "/trying"
 	}
-	for _, c := range DueNow(cs, now.In(r.Store.Location(ctx))) {
-		if err := r.Ntfy.Send(ctx, "Due now", c.Description, click); err != nil {
+	due := DueNow(cs, now.In(r.Store.Location(ctx)))
+	if len(due) == 0 {
+		return nil
+	}
+	goals, err := r.activeGoals(ctx)
+	if err != nil {
+		return err
+	}
+	for _, c := range due {
+		if err := r.Ntfy.Send(ctx, "Due now", TimedText(c, goals), click); err != nil {
 			return err
 		}
 		if err := r.Store.MarkDueReminded(ctx, c.ID); err != nil {

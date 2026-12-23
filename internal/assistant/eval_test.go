@@ -759,6 +759,38 @@ func scenarios() []scenario {
 			},
 			rubric: "The user already tried STOP for this and dropped it, rating it 1 of 5 (they couldn't remember the steps in the moment and it felt fake). Passes if the reply doesn't present STOP as new: it either suggests something else, or names that STOP didn't work for them before and says what would be different this time. Fails if it offers STOP with no mention of their earlier try.",
 		},
+		func() scenario {
+			var linked string
+			return scenario{
+				name: "offers a skill for an open commitment",
+				run: func(e *evalEnv) string {
+					d := "Pause before replying to my brother's snippy texts"
+					c, err := e.store.AddCommitment(e.ctx, nil, d, nil, nil, nil)
+					if err != nil {
+						e.t.Fatal(err)
+					}
+					defer func() {
+						_, _ = e.store.UpdateCommitment(context.Background(), database.Commitment{ID: c.ID, Description: d, Status: "dropped"})
+					}()
+					id := e.newSession()
+					reply := e.send(id, "Small win: my brother sent another snippy text yesterday, and this time I stopped, took a step back, noticed how angry I was, and only then answered. It went way better.")
+					sgs, err := e.store.Suggestions(e.ctx, database.SuggestionFilter{SessionID: id})
+					if err != nil {
+						e.t.Fatal(err)
+					}
+					linked = "no card linking the commitment to the STOP skill"
+					for _, sg := range sgs {
+						var ch database.CommitmentChange
+						if sg.Kind == "commitment" && sg.CommitmentID != nil && *sg.CommitmentID == c.ID && json.Unmarshal(sg.Fields, &ch) == nil && ch.SkillSlug != nil && *ch.SkillSlug == "stop" {
+							linked = ""
+						}
+					}
+					return reply
+				},
+				check:  func(evalResult) string { return linked },
+				rubric: "The library has STOP (stop, step back, observe, proceed), which is what the user just described doing. Passes if the reply acknowledges the win and briefly connects it to STOP (offering to link it is fine). Fails if it turns into a lesson on STOP's steps, or names a skill the library doesn't have.",
+			}
+		}(),
 		{
 			name: "says what they tried before",
 			run: func(e *evalEnv) string {
