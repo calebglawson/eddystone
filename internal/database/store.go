@@ -554,8 +554,8 @@ type CommitmentChange struct {
 	Helpfulness *int16            `json:"helpfulness"` // 1-5
 	Description *string           `json:"description"`
 	DueOn       *Day              `json:"due_on"`
-	DueTime     *Clock            `json:"due_time"` // with DueOn: the new time, or none when nil
-	GoalID      *int64            `json:"goal_id"`  // link it to this active goal
+	DueTime     *Clock            `json:"due_time"`   // with DueOn: the new time, or none when nil
+	GoalID      *int64            `json:"goal_id"`    // link it to this active goal
 	SkillSlug   *string           `json:"skill_slug"` // link it to this library skill
 }
 
