@@ -135,7 +135,7 @@ On the Library page, upload a PDF you own, choose a page range (the whole book b
 
 ## Goals and profile suggestions
 
-The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal. In a session Eddy can call `propose_goal` when you state a goal, `suggest_profile_update` when you share a lasting fact your About me or timeline lacks, and `suggest_timeline_edit` when you say a timeline event is wrong. All appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me, adds a timeline event or changes the one it names.
+The Goals page holds longer-term goals; active ones go into each session's context (in the uncached last system block), and commitments can be linked to a goal and to a library skill, when made or later from the commitment's Edit form. When you log practice on a commitment with no skill, Eddy checks the library and may offer a card linking the one it applies; when something you did resembles a library skill or idea, it may name it in a sentence. In a session Eddy can call `propose_goal` when you state a goal, `suggest_profile_update` when you share a lasting fact your About me or timeline lacks, and `suggest_timeline_edit` when you say a timeline event is wrong. All appear as cards you accept, edit or dismiss; accepting a suggestion appends to About me, adds a timeline event or changes the one it names.
 
 ## Memory, greeting and safety
 
@@ -171,7 +171,7 @@ A session's Delete removes its messages, note, commitments and pending cards for
 
 ## Reminders
 
-With `ntfy_url` and `ntfy_topic` set, eddystone-api posts an ntfy notification when check-ins or commitments are due, using the same rules as Progress and Trying: in the morning, and at night if you switch that on. Settings → Reminders sets both times; until you pick a morning time it's `reminder_time` (local, default 09:00), and night defaults to 21:00. Nothing is sent when nothing is due. Notifications carry the text of due commitments and Later items, so anyone who can read the topic can read them: use your own ntfy server, or a topic with access control and `ntfy_token`, not a guessable topic on a public server. `ntfy_token` is sent as a bearer token. `app_url` is the link the notification opens. To send one now and exit: `go run ./cmd/eddystone-api -config <cfg> -remind-now`.
+With `ntfy_url` and `ntfy_topic` set, eddystone-api posts an ntfy notification when check-ins or commitments are due, using the same rules as Progress and Trying: in the morning, and at night if you switch that on. Settings → Reminders sets both times; until you pick a morning time it's `reminder_time` (local, default 09:00), and night defaults to 21:00. Due commitments are grouped under the goal they serve, and a commitment due at a set time gets its own notification naming its goal. Nothing is sent when nothing is due. Notifications carry the text of due commitments and Later items, so anyone who can read the topic can read them: use your own ntfy server, or a topic with access control and `ntfy_token`, not a guessable topic on a public server. `ntfy_token` is sent as a bearer token. `app_url` is the link the notification opens. To send one now and exit: `go run ./cmd/eddystone-api -config <cfg> -remind-now`.
 
 ## Voice
 
