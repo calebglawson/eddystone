@@ -115,6 +115,20 @@ func TestCardTools(t *testing.T) {
 	if got := must(run(svc.recordRating, `{"feeling":"anxious","about":"the exam","intensity":6}`)); got != `Saved "anxious" at 6/10 about the exam.` {
 		t.Errorf("rating = %q", got)
 	}
+	if _, err := run(svc.suggestTimelineEdit, `{"timeline_event_id":-1,"title":"Moved house"}`); err == nil {
+		t.Error("timeline edit of an event that isn't there was accepted")
+	}
+	must(run(svc.recordRating, `{"feeling":"calm","intensity":3}`))
+	if got := must(run(svc.deleteRating, `{"feeling":"Anxious"}`)); got != `Deleted the rating "anxious" at 6/10 about the exam.` {
+		t.Errorf("delete rating = %q", got)
+	}
+	if _, err := run(svc.deleteRating, `{"feeling":"anxious"}`); err == nil {
+		t.Error("deleted a rating that isn't there")
+	}
+	must(run(svc.deleteRating, `{}`))
+	if _, err := run(svc.deleteRating, `{}`); err == nil {
+		t.Error("deleted from a session with no ratings")
+	}
 
 	// Voices: by name or id, only ones the server has.
 	if _, err := run(svc.setVoice, `{"voice":"heart"}`); err == nil {

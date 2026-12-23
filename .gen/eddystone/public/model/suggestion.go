@@ -12,21 +12,22 @@ import (
 )
 
 type Suggestion struct {
-	ID           *int64
-	SessionID    *int64
-	DocumentID   *int64
-	Kind         *string
-	AboutText    *string
-	OccurredOn   *time.Time
-	OccurredTime *string
-	PeriodLabel  *string
-	Title        *string
-	BodyMd       *string
-	Category     *string
-	Fields       *string
-	PersonID     *int64
-	CommitmentID *int64
-	Reason       *string
-	Status       *string
-	CreatedAt    *time.Time
+	ID              *int64
+	SessionID       *int64
+	DocumentID      *int64
+	Kind            *string
+	AboutText       *string
+	OccurredOn      *time.Time
+	OccurredTime    *string
+	PeriodLabel     *string
+	Title           *string
+	BodyMd          *string
+	Category        *string
+	Fields          *string
+	PersonID        *int64
+	CommitmentID    *int64
+	Reason          *string
+	Status          *string
+	CreatedAt       *time.Time
+	TimelineEventID *int64
 }

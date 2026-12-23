@@ -100,16 +100,24 @@ func (s *Service) addTherapyItem(ctx context.Context, sessionID int64, input jso
 	return "Added to their bring-to-therapy list. They can see, edit or tick it off under Bring to therapy on their Trying page.", nil
 }
 
-func (s *Service) resolveTherapyItem(ctx context.Context, _ int64, input json.RawMessage, emit func(Event)) (string, error) {
+func (s *Service) updateTherapyItem(ctx context.Context, _ int64, input json.RawMessage, emit func(Event)) (string, error) {
 	var in struct {
 		ID     int64                      `json:"id"`
 		Status database.TherapyItemStatus `json:"status"`
+		Item   string                     `json:"item"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
 		return "", fmt.Errorf("input is not valid JSON: %w", err)
 	}
-	if in.Status != database.TherapyItemStatusBrought && in.Status != database.TherapyItemStatusDropped {
-		return "", errors.New("status must be brought or dropped")
+	item := strings.TrimSpace(in.Item)
+	switch in.Status {
+	case database.TherapyItemStatusBrought, database.TherapyItemStatusDropped:
+	case database.TherapyItemStatusOpen:
+		if item == "" {
+			return "", errors.New("not changed: with status open, give the new wording in item")
+		}
+	default:
+		return "", errors.New("status must be open, brought or dropped")
 	}
 	open, err := s.store.TherapyItems(ctx, false)
 	if err != nil {
@@ -119,15 +127,22 @@ func (s *Service) resolveTherapyItem(ctx context.Context, _ int64, input json.Ra
 	if i < 0 {
 		return "", fmt.Errorf("no open bring-to-therapy item #%d", in.ID)
 	}
-	if _, err := s.store.UpdateTherapyItem(ctx, in.ID, open[i].BodyMd, in.Status); err != nil {
+	if item == "" {
+		item = open[i].BodyMd
+	}
+	if _, err := s.store.UpdateTherapyItem(ctx, in.ID, item, in.Status); err != nil {
 		return "", errors.New("could not save it")
 	}
-	if in.Status == database.TherapyItemStatusBrought {
-		emit(Event{Type: "tool", Text: "Ticked off: " + oneLine(open[i].BodyMd)})
+	switch in.Status {
+	case database.TherapyItemStatusBrought:
+		emit(Event{Type: "tool", Text: "Ticked off: " + oneLine(item)})
 		return "Ticked off as brought to therapy.", nil
+	case database.TherapyItemStatusDropped:
+		emit(Event{Type: "tool", Text: "Dropped from bring to therapy: " + oneLine(open[i].BodyMd)})
+		return "Dropped from their bring-to-therapy list.", nil
 	}
-	emit(Event{Type: "tool", Text: "Dropped from bring to therapy: " + oneLine(open[i].BodyMd)})
-	return "Dropped from their bring-to-therapy list.", nil
+	emit(Event{Type: "tool", Text: "Reworded in bring to therapy: " + oneLine(item)})
+	return "Reworded on their bring-to-therapy list.", nil
 }
 
 func plural(n int, one, many string) string {

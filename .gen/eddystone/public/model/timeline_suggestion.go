@@ -12,16 +12,17 @@ import (
 )
 
 type TimelineSuggestion struct {
-	ID           int64 `sql:"primary_key"`
-	SessionID    *int64
-	DocumentID   *int64
-	OccurredOn   *time.Time
-	OccurredTime *string
-	PeriodLabel  string
-	Title        string
-	BodyMd       string
-	Category     string
-	Reason       string
-	Status       string
-	CreatedAt    time.Time
+	ID              int64 `sql:"primary_key"`
+	SessionID       *int64
+	DocumentID      *int64
+	OccurredOn      *time.Time
+	OccurredTime    *string
+	PeriodLabel     string
+	Title           string
+	BodyMd          string
+	Category        string
+	Reason          string
+	Status          string
+	CreatedAt       time.Time
+	TimelineEventID *int64
 }

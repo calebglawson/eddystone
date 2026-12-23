@@ -17,23 +17,24 @@ type suggestionTable struct {
 	postgres.Table
 
 	// Columns
-	ID           postgres.ColumnInteger
-	SessionID    postgres.ColumnInteger
-	DocumentID   postgres.ColumnInteger
-	Kind         postgres.ColumnString
-	AboutText    postgres.ColumnString
-	OccurredOn   postgres.ColumnDate
-	OccurredTime postgres.ColumnString
-	PeriodLabel  postgres.ColumnString
-	Title        postgres.ColumnString
-	BodyMd       postgres.ColumnString
-	Category     postgres.ColumnString
-	Fields       postgres.ColumnString
-	PersonID     postgres.ColumnInteger
-	CommitmentID postgres.ColumnInteger
-	Reason       postgres.ColumnString
-	Status       postgres.ColumnString
-	CreatedAt    postgres.ColumnTimestampz
+	ID              postgres.ColumnInteger
+	SessionID       postgres.ColumnInteger
+	DocumentID      postgres.ColumnInteger
+	Kind            postgres.ColumnString
+	AboutText       postgres.ColumnString
+	OccurredOn      postgres.ColumnDate
+	OccurredTime    postgres.ColumnString
+	PeriodLabel     postgres.ColumnString
+	Title           postgres.ColumnString
+	BodyMd          postgres.ColumnString
+	Category        postgres.ColumnString
+	Fields          postgres.ColumnString
+	PersonID        postgres.ColumnInteger
+	CommitmentID    postgres.ColumnInteger
+	Reason          postgres.ColumnString
+	Status          postgres.ColumnString
+	CreatedAt       postgres.ColumnTimestampz
+	TimelineEventID postgres.ColumnInteger
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -75,49 +76,51 @@ func newSuggestionTable(schemaName, tableName, alias string) *SuggestionTable {
 
 func newSuggestionTableImpl(schemaName, tableName, alias string) suggestionTable {
 	var (
-		IDColumn           = postgres.IntegerColumn("id")
-		SessionIDColumn    = postgres.IntegerColumn("session_id")
-		DocumentIDColumn   = postgres.IntegerColumn("document_id")
-		KindColumn         = postgres.StringColumn("kind")
-		AboutTextColumn    = postgres.StringColumn("about_text")
-		OccurredOnColumn   = postgres.DateColumn("occurred_on")
-		OccurredTimeColumn = postgres.StringColumn("occurred_time")
-		PeriodLabelColumn  = postgres.StringColumn("period_label")
-		TitleColumn        = postgres.StringColumn("title")
-		BodyMdColumn       = postgres.StringColumn("body_md")
-		CategoryColumn     = postgres.StringColumn("category")
-		FieldsColumn       = postgres.StringColumn("fields")
-		PersonIDColumn     = postgres.IntegerColumn("person_id")
-		CommitmentIDColumn = postgres.IntegerColumn("commitment_id")
-		ReasonColumn       = postgres.StringColumn("reason")
-		StatusColumn       = postgres.StringColumn("status")
-		CreatedAtColumn    = postgres.TimestampzColumn("created_at")
-		allColumns         = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, OccurredTimeColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, FieldsColumn, PersonIDColumn, CommitmentIDColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
-		mutableColumns     = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, OccurredTimeColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, FieldsColumn, PersonIDColumn, CommitmentIDColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
-		defaultColumns     = postgres.ColumnList{}
+		IDColumn              = postgres.IntegerColumn("id")
+		SessionIDColumn       = postgres.IntegerColumn("session_id")
+		DocumentIDColumn      = postgres.IntegerColumn("document_id")
+		KindColumn            = postgres.StringColumn("kind")
+		AboutTextColumn       = postgres.StringColumn("about_text")
+		OccurredOnColumn      = postgres.DateColumn("occurred_on")
+		OccurredTimeColumn    = postgres.StringColumn("occurred_time")
+		PeriodLabelColumn     = postgres.StringColumn("period_label")
+		TitleColumn           = postgres.StringColumn("title")
+		BodyMdColumn          = postgres.StringColumn("body_md")
+		CategoryColumn        = postgres.StringColumn("category")
+		FieldsColumn          = postgres.StringColumn("fields")
+		PersonIDColumn        = postgres.IntegerColumn("person_id")
+		CommitmentIDColumn    = postgres.IntegerColumn("commitment_id")
+		ReasonColumn          = postgres.StringColumn("reason")
+		StatusColumn          = postgres.StringColumn("status")
+		CreatedAtColumn       = postgres.TimestampzColumn("created_at")
+		TimelineEventIDColumn = postgres.IntegerColumn("timeline_event_id")
+		allColumns            = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, OccurredTimeColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, FieldsColumn, PersonIDColumn, CommitmentIDColumn, ReasonColumn, StatusColumn, CreatedAtColumn, TimelineEventIDColumn}
+		mutableColumns        = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, KindColumn, AboutTextColumn, OccurredOnColumn, OccurredTimeColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, FieldsColumn, PersonIDColumn, CommitmentIDColumn, ReasonColumn, StatusColumn, CreatedAtColumn, TimelineEventIDColumn}
+		defaultColumns        = postgres.ColumnList{}
 	)
 
 	return suggestionTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:           IDColumn,
-		SessionID:    SessionIDColumn,
-		DocumentID:   DocumentIDColumn,
-		Kind:         KindColumn,
-		AboutText:    AboutTextColumn,
-		OccurredOn:   OccurredOnColumn,
-		OccurredTime: OccurredTimeColumn,
-		PeriodLabel:  PeriodLabelColumn,
-		Title:        TitleColumn,
-		BodyMd:       BodyMdColumn,
-		Category:     CategoryColumn,
-		Fields:       FieldsColumn,
-		PersonID:     PersonIDColumn,
-		CommitmentID: CommitmentIDColumn,
-		Reason:       ReasonColumn,
-		Status:       StatusColumn,
-		CreatedAt:    CreatedAtColumn,
+		ID:              IDColumn,
+		SessionID:       SessionIDColumn,
+		DocumentID:      DocumentIDColumn,
+		Kind:            KindColumn,
+		AboutText:       AboutTextColumn,
+		OccurredOn:      OccurredOnColumn,
+		OccurredTime:    OccurredTimeColumn,
+		PeriodLabel:     PeriodLabelColumn,
+		Title:           TitleColumn,
+		BodyMd:          BodyMdColumn,
+		Category:        CategoryColumn,
+		Fields:          FieldsColumn,
+		PersonID:        PersonIDColumn,
+		CommitmentID:    CommitmentIDColumn,
+		Reason:          ReasonColumn,
+		Status:          StatusColumn,
+		CreatedAt:       CreatedAtColumn,
+		TimelineEventID: TimelineEventIDColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

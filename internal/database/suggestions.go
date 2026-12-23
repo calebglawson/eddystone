@@ -40,10 +40,12 @@ type Suggestion struct {
 	Fields   json.RawMessage `alias:"suggestion.fields" json:"fields"`
 	PersonID *int64          `alias:"suggestion.person_id" json:"person_id"` // nil: a new person
 	// CommitmentID is the commitment a commitment suggestion changes.
-	CommitmentID *int64           `alias:"suggestion.commitment_id" json:"commitment_id"`
-	Reason       string           `alias:"suggestion.reason" json:"reason"`
-	Status       SuggestionStatus `alias:"suggestion.status" json:"status"`
-	CreatedAt    time.Time        `alias:"suggestion.created_at" json:"created_at"`
+	CommitmentID *int64 `alias:"suggestion.commitment_id" json:"commitment_id"`
+	// TimelineEventID is the event a timeline suggestion changes; nil adds a new one.
+	TimelineEventID *int64           `alias:"suggestion.timeline_event_id" json:"timeline_event_id"`
+	Reason          string           `alias:"suggestion.reason" json:"reason"`
+	Status          SuggestionStatus `alias:"suggestion.status" json:"status"`
+	CreatedAt       time.Time        `alias:"suggestion.created_at" json:"created_at"`
 }
 
 // suggestionTables are the tables behind the suggestion view, one per kind.
@@ -70,13 +72,16 @@ func suggestionRow(p Suggestion) (kindRow, error) {
 	case SuggestionKindTimeline:
 		at := clockOn(p.OccurredOn, p.OccurredTime)
 		return kindRow{table: "timeline_suggestion",
-			cols: []string{"occurred_on", "occurred_time", "period_label", "title", "body_md", "category"},
-			vals: []any{p.OccurredOn, at, p.PeriodLabel, p.Title, p.BodyMd, p.Category},
+			cols: []string{"occurred_on", "occurred_time", "period_label", "title", "body_md", "category", "timeline_event_id"},
+			vals: []any{p.OccurredOn, at, p.PeriodLabel, p.Title, p.BodyMd, p.Category, p.TimelineEventID},
 			apply: func(ctx context.Context, tx *sql.Tx) error {
-				_, err := tbl.TimelineEvent.INSERT(tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.OccurredTime, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category).
-					MODEL(model.TimelineEvent{OccurredOn: timePtr(p.OccurredOn), OccurredTime: clockPtr(at), PeriodLabel: p.PeriodLabel, Title: p.Title, BodyMd: p.BodyMd, Category: p.Category}).
-					ExecContext(ctx, tx)
-				return err
+				e := model.TimelineEvent{OccurredOn: timePtr(p.OccurredOn), OccurredTime: clockPtr(at), PeriodLabel: p.PeriodLabel, Title: p.Title, BodyMd: p.BodyMd, Category: p.Category}
+				cols := ColumnList{tbl.TimelineEvent.OccurredOn, tbl.TimelineEvent.OccurredTime, tbl.TimelineEvent.PeriodLabel, tbl.TimelineEvent.Title, tbl.TimelineEvent.BodyMd, tbl.TimelineEvent.Category}
+				if p.TimelineEventID == nil {
+					_, err := tbl.TimelineEvent.INSERT(cols).MODEL(e).ExecContext(ctx, tx)
+					return err
+				}
+				return affected(tbl.TimelineEvent.UPDATE(cols).MODEL(e).WHERE(tbl.TimelineEvent.ID.EQ(Int64(*p.TimelineEventID))).ExecContext(ctx, tx))
 			}}, nil
 	case SuggestionKindIdentity:
 		var f Identity
@@ -197,7 +202,7 @@ func (s *Store) ResolveSuggestion(ctx context.Context, p Suggestion) (Suggestion
 		return Suggestion{}, err
 	}
 	// The kind and what it points at are the card's own; only its values can be edited.
-	p.Kind, p.PersonID, p.CommitmentID = cur.Kind, cur.PersonID, cur.CommitmentID
+	p.Kind, p.PersonID, p.CommitmentID, p.TimelineEventID = cur.Kind, cur.PersonID, cur.CommitmentID, cur.TimelineEventID
 	row, err := suggestionRow(p)
 	if err != nil {
 		return Suggestion{}, err

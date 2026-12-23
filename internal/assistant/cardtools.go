@@ -114,6 +114,36 @@ func (s *Service) cardToolDefs() []Tool {
 			},
 			Run: s.recordRating,
 		},
+		{
+			Name: "suggest_timeline_edit",
+			Description: "Suggest correcting an event already in life_timeline when the user says it's wrong or wants it changed (the date, the title, the details). " +
+				"Call read_timeline_events first and give every field as it should end up, so nothing is lost. The user sees a card they can accept, edit or dismiss.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"timeline_event_id": idOf("life_timeline"),
+					"occurred_on":       map[string]any{"type": []string{"string", "null"}, "description": "YYYY-MM-DD if known, else null."},
+					"occurred_time":     map[string]any{"type": []string{"string", "null"}, "description": "HH:MM (24-hour) only if they said what time; else null."},
+					"period_label":      map[string]any{"type": "string", "description": "A label like 'Summer 2014' when there is no exact date; else empty."},
+					"title":             map[string]any{"type": "string"},
+					"body_md":           map[string]any{"type": "string"},
+					"category":          map[string]any{"type": "string"},
+					"reason":            map[string]any{"type": "string", "description": "One short sentence for the user."},
+				},
+				"required": []string{"timeline_event_id", "title", "reason"},
+			},
+			Run: s.suggestTimelineEdit,
+		},
+		{
+			Name:        "delete_rating",
+			Description: "Take back a feeling rating from this session when the user says it was wrong or logged by mistake (\"scratch that rating\"). Deletes the latest one, or the latest for feeling.",
+			Schema: map[string]any{
+				"properties": map[string]any{
+					"feeling": map[string]any{"type": "string", "description": "The feeling word of the one to take back, or empty for the latest."},
+				},
+				"required": []string{},
+			},
+			Run: s.deleteRating,
+		},
 	}
 }
 
@@ -321,6 +351,49 @@ func (s *Service) recordRating(ctx context.Context, sessionID int64, input json.
 		return cardError(err)
 	}
 	return fmt.Sprintf("Saved %q at %d/10%s.", r.Name, r.Intensity, aboutNote(r.About)), nil
+}
+
+// suggestTimelineEdit is suggest_profile_update's timeline card pointed at an existing event; it's
+// its own non-strict tool because the strict grammar has no room for another field (see Tool.Strict).
+func (s *Service) suggestTimelineEdit(ctx context.Context, sessionID int64, input json.RawMessage, emit func(Event)) (string, error) {
+	var in map[string]any
+	if err := json.Unmarshal(input, &in); err != nil {
+		return "", fmt.Errorf("input is not valid JSON: %w", err)
+	}
+	if in["timeline_event_id"] == nil {
+		return "", errors.New("timeline_event_id is required")
+	}
+	in["kind"] = "timeline"
+	input, _ = json.Marshal(in)
+	return s.suggestProfileUpdate(ctx, sessionID, input, emit)
+}
+
+func (s *Service) deleteRating(ctx context.Context, sessionID int64, input json.RawMessage, _ func(Event)) (string, error) {
+	var in struct {
+		Feeling string `json:"feeling"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return "", err
+	}
+	feeling := strings.TrimSpace(in.Feeling)
+	ratings, err := s.store.FeelingRatings(ctx, sessionID) // oldest first
+	if err != nil {
+		return "", err
+	}
+	for i := len(ratings) - 1; i >= 0; i-- {
+		r := ratings[i]
+		if feeling != "" && !strings.EqualFold(r.Name, feeling) {
+			continue
+		}
+		if err := s.store.DeleteFeelingRating(ctx, r.ID); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Deleted the rating %q at %d/10%s.", r.Name, r.Intensity, aboutNote(r.About)), nil
+	}
+	if feeling != "" {
+		return "", fmt.Errorf("not changed: no rating of %q in this session", feeling)
+	}
+	return "", errors.New("not changed: no ratings in this session")
 }
 
 func (s *Service) deletePractice(ctx context.Context, _ int64, input json.RawMessage, _ func(Event)) (string, error) {

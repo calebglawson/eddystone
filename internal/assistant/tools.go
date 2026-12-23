@@ -375,17 +375,19 @@ func (s *Service) tools() []Tool {
 			Run: s.addTherapyItem,
 		},
 		{
-			Name: "resolve_therapy_item",
-			Description: "Tick off an item on the user's bring-to-therapy list: brought (they raised it with their therapist) or dropped (no longer needed). " +
+			Name: "update_therapy_item",
+			Description: "Change an item on the user's bring-to-therapy list: tick it off as brought (they raised it with their therapist) or dropped (no longer needed), " +
+				"or reword it (status open, with item). To merge two, reword one to cover both and drop the other. " +
 				"Only after they've said yes to it; never on your own reading of a transcript.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"id":     map[string]any{"type": "integer", "description": "The item's #id from bring_to_therapy."},
-					"status": map[string]any{"type": "string", "enum": []string{"brought", "dropped"}},
+					"status": map[string]any{"type": "string", "enum": []string{"open", "brought", "dropped"}, "description": "open keeps it on the list (with item, to reword it)."},
+					"item":   map[string]any{"type": "string", "description": "New wording, only if they asked to change it; else leave out."},
 				},
 				"required": []string{"id", "status"},
 			},
-			Run: s.resolveTherapyItem,
+			Run: s.updateTherapyItem,
 		},
 		{
 			Name: "note_safety_concern",
@@ -619,6 +621,7 @@ func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, inp
 		Title        string  `json:"title"`
 		BodyMd       string  `json:"body_md"`
 		Category     string  `json:"category"`
+		EventID      *int64  `json:"timeline_event_id"`
 		Reason       string  `json:"reason"`
 	}
 	if err := json.Unmarshal(input, &in); err != nil {
@@ -642,6 +645,16 @@ func (s *Service) suggestProfileUpdate(ctx context.Context, sessionID int64, inp
 		p.OccurredOn, p.PeriodLabel, p.Title, p.BodyMd, p.Category = occurred, strings.TrimSpace(in.PeriodLabel), strings.TrimSpace(in.Title), strings.TrimSpace(in.BodyMd), strings.TrimSpace(in.Category)
 		if p.Title == "" {
 			return "", errors.New("title is required for kind timeline")
+		}
+		if in.EventID != nil {
+			events, err := s.store.Timeline(ctx)
+			if err != nil {
+				return "", err
+			}
+			if !slices.ContainsFunc(events, func(e database.TimelineEvent) bool { return e.ID == *in.EventID }) {
+				return "", fmt.Errorf("no timeline event #%d", *in.EventID)
+			}
+			p.TimelineEventID = in.EventID
 		}
 	default:
 		return "", errors.New("kind must be about or timeline")

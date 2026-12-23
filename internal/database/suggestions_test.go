@@ -93,6 +93,20 @@ func TestSuggestionKinds(t *testing.T) {
 	}) {
 		t.Fatal("timeline event not added")
 	}
+	// A timeline card with an event id changes that event instead of adding one.
+	ev := events[slices.IndexFunc(events, func(e TimelineEvent) bool { return e.Title == "Started at the bakery" })]
+	edit, err := store.CreateSuggestion(ctx, Suggestion{SessionID: &sess.ID, Kind: SuggestionKindTimeline, Title: "Started at the bike shop", OccurredOn: &day, TimelineEventID: &ev.ID})
+	if err != nil || edit.TimelineEventID == nil || *edit.TimelineEventID != ev.ID {
+		t.Fatalf("edit card: %+v %v", edit, err)
+	}
+	edit.Status = SuggestionStatusAccepted
+	if _, err := store.ResolveSuggestion(ctx, edit); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := store.Timeline(ctx)
+	if len(after) != len(events) || !slices.ContainsFunc(after, func(e TimelineEvent) bool { return e.ID == ev.ID && e.Title == "Started at the bike shop" }) {
+		t.Fatalf("timeline after accepting the edit: %+v", after)
+	}
 	terms, _ := store.GlossaryTerms(ctx)
 	if !slices.ContainsFunc(terms, func(g GlossaryTerm) bool { return g.Term == "Wise mind" }) {
 		t.Fatal("term not added")

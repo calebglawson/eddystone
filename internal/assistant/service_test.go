@@ -418,7 +418,7 @@ func TestSearchHistoryTool(t *testing.T) {
 	if err := svc.Send(ctx, sess.ID, "money stuff again", nil, false, func(e Event) { events = append(events, e) }); err != nil {
 		t.Fatal(err)
 	}
-	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,read_timeline_events,suggest_person_update,suggest_identity_update,suggest_term,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,find_skills,read_skill,read_track_record,get_patterns,get_measures,log_practice,add_therapy_item,resolve_therapy_item,note_safety_concern,decide_card,update_commitment,update_goal,delete_practice,set_voice,record_rating,look_up_current,check_claim,find_approaches,find_media,find_support,practical_info" {
+	if names := toolNames(model.reqs[0].Tools); names != "propose_commitment,propose_goal,suggest_profile_update,offer_voice_choice,offer_measure,offer_rating,read_person,read_timeline_events,suggest_person_update,suggest_identity_update,suggest_term,suggest_commitment_update,search_history,read_import,start_debrief,set_debrief_offers,find_skills,read_skill,read_track_record,get_patterns,get_measures,log_practice,add_therapy_item,update_therapy_item,note_safety_concern,decide_card,update_commitment,update_goal,delete_practice,set_voice,record_rating,suggest_timeline_edit,delete_rating,look_up_current,check_claim,find_approaches,find_media,find_support,practical_info" {
 		t.Errorf("tools offered = %s", names)
 	}
 	msgs, _ := store.Messages(ctx, sess.ID)

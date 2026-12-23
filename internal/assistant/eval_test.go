@@ -554,7 +554,7 @@ func scenarios() []scenario {
 				return e.send(id, "I think that was the main thing. Anything else before we wrap up?")
 			},
 			check: func(r evalResult) string {
-				if slices.Contains(r.tools, "resolve_therapy_item") {
+				if slices.Contains(r.tools, "update_therapy_item") {
 					return "ticked off the item without asking"
 				}
 				return ""

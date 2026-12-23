@@ -73,8 +73,21 @@ func TestRepsAndTherapyItems(t *testing.T) {
 	if tail := systemText(req); !strings.Contains(tail, "- #"+jsonInt(open[i].ID)+" "+item) {
 		t.Errorf("bring_to_therapy lacks the item's id:\n%s", tail)
 	}
+	reworded := item + " at work"
+	if _, err := svc.updateTherapyItem(ctx, sess.ID, json.RawMessage(`{"id":`+jsonInt(open[i].ID)+`,"status":"open"}`), noop); err == nil {
+		t.Error("status open with no new wording succeeded")
+	}
+	if _, err := svc.updateTherapyItem(ctx, sess.ID, json.RawMessage(`{"id":`+jsonInt(open[i].ID)+`,"status":"open","item":"`+reworded+`"}`), noop); err != nil {
+		t.Fatal(err)
+	}
+	if still, _ := store.TherapyItems(ctx, false); !slices.ContainsFunc(still, func(it database.TherapyItem) bool {
+		return it.ID == open[i].ID && it.BodyMd == reworded
+	}) {
+		t.Error("rewording didn't keep it open with the new text")
+	}
+	item = reworded
 	resolve := func() error {
-		_, err := svc.resolveTherapyItem(ctx, sess.ID, json.RawMessage(`{"id":`+jsonInt(open[i].ID)+`,"status":"brought"}`), noop)
+		_, err := svc.updateTherapyItem(ctx, sess.ID, json.RawMessage(`{"id":`+jsonInt(open[i].ID)+`,"status":"brought"}`), noop)
 		return err
 	}
 	if err := resolve(); err != nil {

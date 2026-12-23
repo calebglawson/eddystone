@@ -17,18 +17,19 @@ type timelineSuggestionTable struct {
 	postgres.Table
 
 	// Columns
-	ID           postgres.ColumnInteger
-	SessionID    postgres.ColumnInteger
-	DocumentID   postgres.ColumnInteger
-	OccurredOn   postgres.ColumnDate
-	OccurredTime postgres.ColumnString
-	PeriodLabel  postgres.ColumnString
-	Title        postgres.ColumnString
-	BodyMd       postgres.ColumnString
-	Category     postgres.ColumnString
-	Reason       postgres.ColumnString
-	Status       postgres.ColumnString
-	CreatedAt    postgres.ColumnTimestampz
+	ID              postgres.ColumnInteger
+	SessionID       postgres.ColumnInteger
+	DocumentID      postgres.ColumnInteger
+	OccurredOn      postgres.ColumnDate
+	OccurredTime    postgres.ColumnString
+	PeriodLabel     postgres.ColumnString
+	Title           postgres.ColumnString
+	BodyMd          postgres.ColumnString
+	Category        postgres.ColumnString
+	Reason          postgres.ColumnString
+	Status          postgres.ColumnString
+	CreatedAt       postgres.ColumnTimestampz
+	TimelineEventID postgres.ColumnInteger
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -70,39 +71,41 @@ func newTimelineSuggestionTable(schemaName, tableName, alias string) *TimelineSu
 
 func newTimelineSuggestionTableImpl(schemaName, tableName, alias string) timelineSuggestionTable {
 	var (
-		IDColumn           = postgres.IntegerColumn("id")
-		SessionIDColumn    = postgres.IntegerColumn("session_id")
-		DocumentIDColumn   = postgres.IntegerColumn("document_id")
-		OccurredOnColumn   = postgres.DateColumn("occurred_on")
-		OccurredTimeColumn = postgres.StringColumn("occurred_time")
-		PeriodLabelColumn  = postgres.StringColumn("period_label")
-		TitleColumn        = postgres.StringColumn("title")
-		BodyMdColumn       = postgres.StringColumn("body_md")
-		CategoryColumn     = postgres.StringColumn("category")
-		ReasonColumn       = postgres.StringColumn("reason")
-		StatusColumn       = postgres.StringColumn("status")
-		CreatedAtColumn    = postgres.TimestampzColumn("created_at")
-		allColumns         = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, OccurredOnColumn, OccurredTimeColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
-		mutableColumns     = postgres.ColumnList{SessionIDColumn, DocumentIDColumn, OccurredOnColumn, OccurredTimeColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
-		defaultColumns     = postgres.ColumnList{IDColumn, PeriodLabelColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
+		IDColumn              = postgres.IntegerColumn("id")
+		SessionIDColumn       = postgres.IntegerColumn("session_id")
+		DocumentIDColumn      = postgres.IntegerColumn("document_id")
+		OccurredOnColumn      = postgres.DateColumn("occurred_on")
+		OccurredTimeColumn    = postgres.StringColumn("occurred_time")
+		PeriodLabelColumn     = postgres.StringColumn("period_label")
+		TitleColumn           = postgres.StringColumn("title")
+		BodyMdColumn          = postgres.StringColumn("body_md")
+		CategoryColumn        = postgres.StringColumn("category")
+		ReasonColumn          = postgres.StringColumn("reason")
+		StatusColumn          = postgres.StringColumn("status")
+		CreatedAtColumn       = postgres.TimestampzColumn("created_at")
+		TimelineEventIDColumn = postgres.IntegerColumn("timeline_event_id")
+		allColumns            = postgres.ColumnList{IDColumn, SessionIDColumn, DocumentIDColumn, OccurredOnColumn, OccurredTimeColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, TimelineEventIDColumn}
+		mutableColumns        = postgres.ColumnList{SessionIDColumn, DocumentIDColumn, OccurredOnColumn, OccurredTimeColumn, PeriodLabelColumn, TitleColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn, TimelineEventIDColumn}
+		defaultColumns        = postgres.ColumnList{IDColumn, PeriodLabelColumn, BodyMdColumn, CategoryColumn, ReasonColumn, StatusColumn, CreatedAtColumn}
 	)
 
 	return timelineSuggestionTable{
 		Table: postgres.NewTable(schemaName, tableName, alias, allColumns...),
 
 		//Columns
-		ID:           IDColumn,
-		SessionID:    SessionIDColumn,
-		DocumentID:   DocumentIDColumn,
-		OccurredOn:   OccurredOnColumn,
-		OccurredTime: OccurredTimeColumn,
-		PeriodLabel:  PeriodLabelColumn,
-		Title:        TitleColumn,
-		BodyMd:       BodyMdColumn,
-		Category:     CategoryColumn,
-		Reason:       ReasonColumn,
-		Status:       StatusColumn,
-		CreatedAt:    CreatedAtColumn,
+		ID:              IDColumn,
+		SessionID:       SessionIDColumn,
+		DocumentID:      DocumentIDColumn,
+		OccurredOn:      OccurredOnColumn,
+		OccurredTime:    OccurredTimeColumn,
+		PeriodLabel:     PeriodLabelColumn,
+		Title:           TitleColumn,
+		BodyMd:          BodyMdColumn,
+		Category:        CategoryColumn,
+		Reason:          ReasonColumn,
+		Status:          StatusColumn,
+		CreatedAt:       CreatedAtColumn,
+		TimelineEventID: TimelineEventIDColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,
