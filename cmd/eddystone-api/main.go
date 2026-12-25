@@ -161,6 +161,11 @@ func main() {
 	drafter := &authoring.Drafter{Store: store, Model: claude, Library: lib, BookDir: filepath.Join(cfg.DataDir, "books")}
 	importWorker := worker.New("imports", store.PendingDocumentIDs, importer.Process)
 	draftWorker := worker.New("skill-drafts", store.PendingDraftJobIDs, drafter.Process)
+	go func() {
+		if err := sessions.FinishMemory(ctx); err != nil {
+			slog.Error("pending memory update failed", "error", err)
+		}
+	}()
 	go importWorker.Run(ctx)
 	go draftWorker.Run(ctx)
 	if store.Embedder != nil {

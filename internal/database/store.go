@@ -216,6 +216,25 @@ func (s *Store) QuestionnaireResponses(ctx context.Context) ([]QuestionnaireResp
 	return out, err
 }
 
+// QuestionnaireAnswers are the raw answers of every response, by response id.
+func (s *Store) QuestionnaireAnswers(ctx context.Context) (map[int64]json.RawMessage, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, answers FROM instrument_response`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+	out := map[int64]json.RawMessage{}
+	for rows.Next() {
+		var id int64
+		var answers []byte
+		if err := rows.Scan(&id, &answers); err != nil {
+			return nil, err
+		}
+		out[id] = answers
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) LatestQuestionnaireResponse(ctx context.Context, code string) (*QuestionnaireResponse, error) {
 	var out QuestionnaireResponse
 	err := SELECT(responseCols).FROM(tbl.InstrumentResponse).WHERE(tbl.InstrumentResponse.InstrumentCode.EQ(String(code))).
@@ -333,7 +352,7 @@ func (s *Store) Messages(ctx context.Context, sessionID int64) ([]Message, error
 
 // DeleteSession removes a session; messages, note, commitments, offers and
 // suggestions cascade. hadNote reports whether a note existed, since only then
-// can the client memory have drawn on it.
+// can the client memory have drawn on it; the memory is then marked for a rebuild.
 func (s *Store) DeleteSession(ctx context.Context, id int64) (hadNote bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -350,11 +369,17 @@ func (s *Store) DeleteSession(ctx context.Context, id int64) (hadNote bool, err 
 	if n, _ := res.RowsAffected(); n == 0 {
 		return false, ErrNotFound
 	}
+	if hadNote {
+		// updated_at too, so a memory being written from this session right now isn't saved.
+		if _, err := tx.ExecContext(ctx, `UPDATE client_memory SET rebuild_pending = true, updated_at = now() WHERE id = 1`); err != nil {
+			return false, err
+		}
+	}
 	return hadNote, tx.Commit()
 }
 
-// EndSession stores the note and closes the session in one transaction, so a
-// retry after a failed note leaves no half-ended session.
+// EndSession stores the note, closes the session and marks it to be folded into the
+// client memory in one transaction, so a retry after a failed note leaves no half-ended session.
 func (s *Store) EndSession(ctx context.Context, id int64, title string, n Note) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -368,7 +393,7 @@ func (s *Store) EndSession(ctx context.Context, id int64, title string, n Note) 
 	if err != nil {
 		return err
 	}
-	if _, err := tbl.Session.UPDATE(tbl.Session.Title, tbl.Session.EndedAt).SET(String(title), NOW()).
+	if _, err := tbl.Session.UPDATE(tbl.Session.Title, tbl.Session.EndedAt, tbl.Session.MemoryPending).SET(String(title), NOW(), Bool(true)).
 		WHERE(tbl.Session.ID.EQ(Int64(id))).ExecContext(ctx, tx); err != nil {
 		return err
 	}

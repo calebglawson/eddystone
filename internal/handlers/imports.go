@@ -294,7 +294,10 @@ func (h *Handler) resummarizeDocument(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	if err := h.Store.RequeueDocument(c, id); err != nil {
+	if err := h.Store.RequeueDocument(c, id); errors.Is(err, database.ErrStillRecording) {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	} else if err != nil {
 		fail(c, err)
 		return
 	}

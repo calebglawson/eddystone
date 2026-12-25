@@ -24,6 +24,7 @@ type sessionTable struct {
 	Kind          postgres.ColumnString
 	DocumentID    postgres.ColumnInteger
 	SafetyNotedAt postgres.ColumnTimestampz
+	MemoryPending postgres.ColumnBool
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -72,9 +73,10 @@ func newSessionTableImpl(schemaName, tableName, alias string) sessionTable {
 		KindColumn          = postgres.StringColumn("kind")
 		DocumentIDColumn    = postgres.IntegerColumn("document_id")
 		SafetyNotedAtColumn = postgres.TimestampzColumn("safety_noted_at")
-		allColumns          = postgres.ColumnList{IDColumn, TitleColumn, StartedAtColumn, EndedAtColumn, KindColumn, DocumentIDColumn, SafetyNotedAtColumn}
-		mutableColumns      = postgres.ColumnList{TitleColumn, StartedAtColumn, EndedAtColumn, KindColumn, DocumentIDColumn, SafetyNotedAtColumn}
-		defaultColumns      = postgres.ColumnList{IDColumn, TitleColumn, StartedAtColumn, KindColumn}
+		MemoryPendingColumn = postgres.BoolColumn("memory_pending")
+		allColumns          = postgres.ColumnList{IDColumn, TitleColumn, StartedAtColumn, EndedAtColumn, KindColumn, DocumentIDColumn, SafetyNotedAtColumn, MemoryPendingColumn}
+		mutableColumns      = postgres.ColumnList{TitleColumn, StartedAtColumn, EndedAtColumn, KindColumn, DocumentIDColumn, SafetyNotedAtColumn, MemoryPendingColumn}
+		defaultColumns      = postgres.ColumnList{IDColumn, TitleColumn, StartedAtColumn, KindColumn, MemoryPendingColumn}
 	)
 
 	return sessionTable{
@@ -88,6 +90,7 @@ func newSessionTableImpl(schemaName, tableName, alias string) sessionTable {
 		Kind:          KindColumn,
 		DocumentID:    DocumentIDColumn,
 		SafetyNotedAt: SafetyNotedAtColumn,
+		MemoryPending: MemoryPendingColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

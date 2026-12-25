@@ -23,13 +23,26 @@ type exportMessage struct {
 
 type exportSession struct {
 	database.Session
-	Messages []exportMessage `json:"messages"`
-	Note     *database.Note  `json:"note"`
+	Messages []exportMessage          `json:"messages"`
+	Note     *database.Note           `json:"note"`
+	Ratings  []database.FeelingRating `json:"feeling_ratings"`
 }
 
 type exportDocument struct {
 	database.Document
 	Content string `json:"content"`
+	// Media is what a chat's pictures and voice messages were turned into, by path.
+	Media map[string]database.MediaText `json:"media,omitempty"`
+	// Segments are an unfinished recording's words, not in Content yet.
+	Segments []database.Segment `json:"segments,omitempty"`
+	// ImageFile names a picture note's file in the zip.
+	ImageFile string `json:"image_file,omitempty"`
+	image     []byte
+}
+
+type exportResponse struct {
+	database.QuestionnaireResponse
+	Answers json.RawMessage `json:"answers"`
 }
 
 type exportBook struct {
@@ -40,27 +53,29 @@ type exportBook struct {
 // export is everything the user has put into Eddystone or Eddy wrote about them.
 // Left out: config and keys, book PDFs (titles only), usage logs, model thinking.
 type export struct {
-	ExportedAt             time.Time                        `json:"exported_at"`
-	Profile                database.Profile                 `json:"profile"`
-	Memory                 database.Memory                  `json:"memory"`
-	People                 []database.Person                `json:"people"`
-	Timeline               []database.TimelineEvent         `json:"timeline"`
-	Goals                  []database.Goal                  `json:"goals"`
-	Commitments            []database.Commitment            `json:"commitments"`
-	Practices              []database.Practice              `json:"practices"`
-	TherapyItems           []database.TherapyItem           `json:"therapy_items"`
-	Sessions               []exportSession                  `json:"sessions"`
-	QuestionnaireResponses []database.QuestionnaireResponse `json:"questionnaire_responses"`
-	QuestionnaireChoices   map[string]bool                  `json:"questionnaire_choices"`
-	Documents              []exportDocument                 `json:"documents"`
-	Skills                 []database.SkillRow              `json:"skills"`
-	Books                  []exportBook                     `json:"books"`
+	ExportedAt             time.Time                `json:"exported_at"`
+	Profile                database.Profile         `json:"profile"`
+	Memory                 database.Memory          `json:"memory"`
+	People                 []database.Person        `json:"people"`
+	Timeline               []database.TimelineEvent `json:"timeline"`
+	Goals                  []database.Goal          `json:"goals"`
+	Commitments            []database.Commitment    `json:"commitments"`
+	Practices              []database.Practice      `json:"practices"`
+	TherapyItems           []database.TherapyItem   `json:"therapy_items"`
+	Sessions               []exportSession          `json:"sessions"`
+	QuestionnaireResponses []exportResponse         `json:"questionnaire_responses"`
+	QuestionnaireChoices   map[string]bool          `json:"questionnaire_choices"`
+	Documents              []exportDocument         `json:"documents"`
+	Skills                 []database.SkillRow      `json:"skills"`
+	Books                  []exportBook             `json:"books"`
+	Glossary               []database.GlossaryTerm  `json:"glossary"`
+	Settings               database.Settings        `json:"settings"`
 }
 
 func (h *Handler) gatherExport(ctx context.Context) (export, error) {
 	s := h.Store
 	loc := s.Location(ctx) // file names and headings use the user's dates
-	e := export{ExportedAt: time.Now().In(loc)}
+	e := export{ExportedAt: time.Now().In(loc), QuestionnaireResponses: []exportResponse{}}
 	var err error
 	if e.Profile, err = s.Profile(ctx); err != nil {
 		return e, err
@@ -86,7 +101,21 @@ func (h *Handler) gatherExport(ctx context.Context) (export, error) {
 	if e.TherapyItems, err = s.TherapyItems(ctx, true); err != nil {
 		return e, err
 	}
-	if e.QuestionnaireResponses, err = s.QuestionnaireResponses(ctx); err != nil {
+	responses, err := s.QuestionnaireResponses(ctx)
+	if err != nil {
+		return e, err
+	}
+	answers, err := s.QuestionnaireAnswers(ctx)
+	if err != nil {
+		return e, err
+	}
+	for _, r := range responses {
+		e.QuestionnaireResponses = append(e.QuestionnaireResponses, exportResponse{QuestionnaireResponse: r, Answers: answers[r.ID]})
+	}
+	if e.Glossary, err = s.GlossaryTerms(ctx); err != nil {
+		return e, err
+	}
+	if e.Settings, err = s.Settings(ctx); err != nil {
 		return e, err
 	}
 	if e.QuestionnaireChoices, err = s.MeasureChoices(ctx); err != nil {
@@ -119,8 +148,12 @@ func (h *Handler) gatherExport(ctx context.Context) (export, error) {
 		if err != nil {
 			return e, err
 		}
+		ratings, err := s.FeelingRatings(ctx, item.ID)
+		if err != nil {
+			return e, err
+		}
 		sess.StartedAt = sess.StartedAt.In(loc)
-		es := exportSession{Session: sess, Note: note, Messages: []exportMessage{}}
+		es := exportSession{Session: sess, Note: note, Ratings: ratings, Messages: []exportMessage{}}
 		// Text only: stored blocks also hold thinking and tool calls.
 		for _, m := range msgs {
 			if strings.TrimSpace(m.Text) != "" {
@@ -138,7 +171,22 @@ func (h *Handler) gatherExport(ctx context.Context) (export, error) {
 		if err != nil {
 			return e, err
 		}
-		e.Documents = append(e.Documents, exportDocument{Document: d, Content: content})
+		ed := exportDocument{Document: d, Content: content}
+		if ed.Media, err = s.DocumentMedia(ctx, d.ID); err != nil {
+			return e, err
+		}
+		if d.Status == database.DocumentStatusRecording {
+			if ed.Segments, err = s.Segments(ctx, d.ID); err != nil {
+				return e, err
+			}
+		}
+		if d.HasImage {
+			if ed.image, err = s.NoteImage(ctx, d.ID); err != nil {
+				return e, err
+			}
+			ed.ImageFile = fmt.Sprintf("images/note-%d.jpg", d.ID)
+		}
+		e.Documents = append(e.Documents, ed)
 	}
 	return e, nil
 }
@@ -199,6 +247,11 @@ func (h *Handler) exportData(c *gin.Context) {
 	files := []struct{ name, body string }{{"export.json", string(data)}, {"memory.md", e.Memory.BodyMd}}
 	for _, s := range e.Sessions {
 		files = append(files, struct{ name, body string }{sessionFileName(s), sessionMarkdown(s)})
+	}
+	for _, d := range e.Documents {
+		if d.image != nil {
+			files = append(files, struct{ name, body string }{d.ImageFile, string(d.image)})
+		}
 	}
 	for _, f := range files {
 		w, err := z.Create(f.name)

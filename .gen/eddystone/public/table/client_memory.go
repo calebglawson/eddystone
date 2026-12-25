@@ -21,6 +21,7 @@ type clientMemoryTable struct {
 	BodyMd          postgres.ColumnString
 	SourceSessionID postgres.ColumnInteger
 	UpdatedAt       postgres.ColumnTimestampz
+	RebuildPending  postgres.ColumnBool
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -66,9 +67,10 @@ func newClientMemoryTableImpl(schemaName, tableName, alias string) clientMemoryT
 		BodyMdColumn          = postgres.StringColumn("body_md")
 		SourceSessionIDColumn = postgres.IntegerColumn("source_session_id")
 		UpdatedAtColumn       = postgres.TimestampzColumn("updated_at")
-		allColumns            = postgres.ColumnList{IDColumn, BodyMdColumn, SourceSessionIDColumn, UpdatedAtColumn}
-		mutableColumns        = postgres.ColumnList{BodyMdColumn, SourceSessionIDColumn, UpdatedAtColumn}
-		defaultColumns        = postgres.ColumnList{IDColumn, BodyMdColumn, UpdatedAtColumn}
+		RebuildPendingColumn  = postgres.BoolColumn("rebuild_pending")
+		allColumns            = postgres.ColumnList{IDColumn, BodyMdColumn, SourceSessionIDColumn, UpdatedAtColumn, RebuildPendingColumn}
+		mutableColumns        = postgres.ColumnList{BodyMdColumn, SourceSessionIDColumn, UpdatedAtColumn, RebuildPendingColumn}
+		defaultColumns        = postgres.ColumnList{IDColumn, BodyMdColumn, UpdatedAtColumn, RebuildPendingColumn}
 	)
 
 	return clientMemoryTable{
@@ -79,6 +81,7 @@ func newClientMemoryTableImpl(schemaName, tableName, alias string) clientMemoryT
 		BodyMd:          BodyMdColumn,
 		SourceSessionID: SourceSessionIDColumn,
 		UpdatedAt:       UpdatedAtColumn,
+		RebuildPending:  RebuildPendingColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

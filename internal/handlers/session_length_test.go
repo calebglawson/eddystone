@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,6 +30,19 @@ func (noteModel) Chat(context.Context, assistant.Request, func(string)) (assista
 
 func (noteModel) Structured(context.Context, assistant.Request, string, map[string]any) (json.RawMessage, error) {
 	return json.RawMessage(`{"title":"A long evening","summary_md":"Talked it through.","themes":[],"feelings":[],"skills_discussed":[]}`), nil
+}
+
+// failingNotes counts the notes it was asked for and writes none.
+type failingNotes struct {
+	noteModel
+	notes atomic.Int32
+}
+
+func (m *failingNotes) Structured(_ context.Context, req assistant.Request, _ string, _ map[string]any) (json.RawMessage, error) {
+	if req.Kind == "note" {
+		m.notes.Add(1)
+	}
+	return nil, errors.New("model down")
 }
 
 // A session past 90 active minutes that has sat idle for 10 ends when it's opened again;
@@ -51,6 +66,9 @@ func TestSessionExpiresWhenOverAndIdle(t *testing.T) {
 		t.Fatal(err)
 	}
 	(&Handler{Store: store, Assistant: assistant.NewService(store, lib, instr, noteModel{})}).Register(r)
+	down := &failingNotes{}
+	rDown := gin.New()
+	(&Handler{Store: store, Assistant: assistant.NewService(store, lib, instr, down)}).Register(rDown)
 
 	// 10 messages 10 minutes apart: 90 active minutes, the last one lastAgo ago.
 	session := func(lastAgo string) string {
@@ -87,6 +105,35 @@ func TestSessionExpiresWhenOverAndIdle(t *testing.T) {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/sessions/"+id+"/messages", strings.NewReader(`{"text":"one more thing"}`)))
 		return w.Code
+	}
+
+	// A note that fails shows its error and isn't tried again by opening the page, only by ending the session.
+	failed := session("15 min")
+	do := func(method, path string) SessionDetail {
+		w := httptest.NewRecorder()
+		rDown.ServeHTTP(w, httptest.NewRequest(method, "/sessions/"+failed+path, nil))
+		var d SessionDetail
+		_ = json.Unmarshal(w.Body.Bytes(), &d)
+		return d
+	}
+	settle := func() SessionDetail {
+		for range 100 {
+			if d := do(http.MethodGet, ""); !d.NotePending {
+				return d
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatal("note still pending")
+		return SessionDetail{}
+	}
+	do(http.MethodGet, "")
+	settle()
+	if d := settle(); d.NoteError == "" || down.notes.Load() != 1 {
+		t.Errorf("after a failed note: error %q, %d attempts; want an error and 1", d.NoteError, down.notes.Load())
+	}
+	do(http.MethodPost, "/end")
+	if settle(); down.notes.Load() != 2 {
+		t.Errorf("%d attempts after ending by hand, want 2", down.notes.Load())
 	}
 
 	recent := session("2 min")

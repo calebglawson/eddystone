@@ -19,4 +19,5 @@ type Session struct {
 	Kind          string
 	DocumentID    *int64
 	SafetyNotedAt *time.Time
+	MemoryPending bool
 }

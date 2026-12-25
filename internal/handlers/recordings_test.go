@@ -104,6 +104,9 @@ func TestRecordingAPI(t *testing.T) {
 	if len(prompts) != 1 || prompts[0] != transcribe.ConversationPrompt {
 		t.Errorf("whisper prompt = %q", prompts)
 	}
+	if w := do(jsonReq(http.MethodPost, "/documents/"+jsonInt(doc.ID)+"/summarize", ``)); w.Code != http.StatusConflict {
+		t.Errorf("summarize an unfinished recording: %d, want 409", w.Code)
+	}
 	if w := do(jsonReq(http.MethodPost, path+"/finish", ``)); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"status":"pending"`) {
 		t.Fatalf("finish: %d %s", w.Code, w.Body)
 	}

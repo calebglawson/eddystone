@@ -4,10 +4,13 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,6 +31,29 @@ func TestExportZip(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := store.AddFeelingRating(ctx, s.ID, "calm", "", 7)
+	must(err)
+	response, err := store.SaveQuestionnaireResponse(ctx, "zz-export", map[string]int{"1": 3}, map[string]any{})
+	must(err)
+	t.Cleanup(func() {
+		db, _ := sql.Open("postgres", os.Getenv("EDDYSTONE_TEST_DATABASE_URL"))
+		defer db.Close() //nolint:errcheck
+		_, _ = db.Exec(`DELETE FROM instrument_response WHERE id = $1`, response.ID)
+	})
+	rec, err := store.CreateRecording(ctx, "Half a recording", nil, nil, "Dana")
+	must(err)
+	t.Cleanup(func() { _ = store.DeleteDocument(ctx, rec.ID) })
+	must(store.AddSegment(ctx, rec.ID, database.Segment{Speaker: "you", StartMs: 10, Text: "unfinished words"}))
+	pic, err := store.CreateDocumentWithMedia(ctx, database.NewDocument{Kind: "personal_note", Title: "Pic", Filename: "p.jpg"},
+		[]database.StagedMedia{{Path: database.NoteImagePath, Kind: "image", SHA256: "x", Data: []byte("JPEGBYTES")}})
+	must(err)
+	t.Cleanup(func() { _ = store.DeleteDocument(ctx, pic.ID) })
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	(&Handler{Store: store}).Register(r)
@@ -56,6 +82,22 @@ func TestExportZip(t *testing.T) {
 	}
 	if !found {
 		t.Error("session missing from export.json")
+	}
+	for name, ok := range map[string]bool{
+		"feeling rating": slices.ContainsFunc(e.Sessions, func(x exportSession) bool { return x.ID == s.ID && len(x.Ratings) == 1 && x.Ratings[0].Intensity == 7 }),
+		"questionnaire answers": slices.ContainsFunc(e.QuestionnaireResponses, func(x exportResponse) bool {
+			return x.ID == response.ID && strings.Contains(string(x.Answers), "3")
+		}),
+		"recording segment": slices.ContainsFunc(e.Documents, func(x exportDocument) bool {
+			return x.ID == rec.ID && len(x.Segments) == 1 && x.Segments[0].Text == "unfinished words"
+		}),
+		"note picture": slices.ContainsFunc(e.Documents, func(x exportDocument) bool { return x.ID == pic.ID && files[x.ImageFile] == "JPEGBYTES" }),
+		"glossary":     strings.Contains(files["export.json"], `"glossary": [`),
+		"settings":     e.Settings.Theme != "",
+	} {
+		if !ok {
+			t.Errorf("export lacks the %s", name)
+		}
 	}
 	if _, ok := files["memory.md"]; !ok {
 		t.Error("no memory.md")

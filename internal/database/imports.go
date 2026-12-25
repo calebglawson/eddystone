@@ -109,10 +109,18 @@ func (s *Store) PendingDocumentIDs(ctx context.Context) ([]int64, error) {
 	return ids, err
 }
 
+// RequeueDocument queues a document to be summarized again. A recording is refused: its text
+// is still in segments, which only FinishRecording moves into the document.
 func (s *Store) RequeueDocument(ctx context.Context, id int64) error {
-	_, err := tbl.Document.UPDATE(tbl.Document.Status, tbl.Document.Error).SET(String("pending"), StringExp(NULL)).
-		WHERE(tbl.Document.ID.EQ(Int64(id))).ExecContext(ctx, s.db)
-	return err
+	res, err := tbl.Document.UPDATE(tbl.Document.Status, tbl.Document.Error).SET(String("pending"), StringExp(NULL)).
+		WHERE(tbl.Document.ID.EQ(Int64(id)).AND(tbl.Document.Status.NOT_EQ(String("recording")))).ExecContext(ctx, s.db)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrStillRecording
+	}
+	return nil
 }
 
 func (s *Store) FailDocument(ctx context.Context, id int64, msg string) error {

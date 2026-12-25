@@ -16,4 +16,5 @@ type ClientMemory struct {
 	BodyMd          string
 	SourceSessionID *int64
 	UpdatedAt       time.Time
+	RebuildPending  bool
 }

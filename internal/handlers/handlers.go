@@ -968,8 +968,8 @@ func (h *Handler) beginEnd(id int64) {
 			}
 			h.notes.finish(id, "")
 			// Memory is a second model call; the note shouldn't wait for it.
-			if err := h.Assistant.UpdateMemory(ctx, id); err != nil {
-				slog.Error("memory update failed", "session", id, "error", err)
+			if err := h.Assistant.FinishMemory(ctx); err != nil {
+				slog.Error("memory update failed; it runs again after the next session or restart", "session", id, "error", err)
 			}
 		}()
 	}
@@ -992,7 +992,11 @@ func (h *Handler) expireIfOver(ctx context.Context, s database.Session) (bool, e
 	if err != nil || m < assistant.OverAt {
 		return false, err
 	}
-	h.beginEnd(s.ID)
+	// Pages poll while a note is pending, so starting again by itself after a failure would
+	// repeat a paid call forever. The user retries by ending the session.
+	if _, failed := h.notes.status(s.ID); failed == "" {
+		h.beginEnd(s.ID)
+	}
 	return true, nil
 }
 
@@ -1018,8 +1022,8 @@ func (h *Handler) deleteSession(c *gin.Context) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 			defer cancel()
-			if err := h.Assistant.BackfillMemory(ctx); err != nil {
-				slog.Error("memory rebuild after delete failed", "session", id, "error", err)
+			if err := h.Assistant.FinishMemory(ctx); err != nil {
+				slog.Error("memory rebuild after delete failed; it runs again after the next session or restart", "session", id, "error", err)
 			}
 		}()
 	}

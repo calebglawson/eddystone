@@ -13,6 +13,8 @@ import (
 var (
 	// ErrNotRecording means the document is not a recording in progress.
 	ErrNotRecording = errors.New("this recording has already been finished")
+	// ErrStillRecording means a recording has to be finished before it can be summarized.
+	ErrStillRecording = errors.New("finish this recording before summarizing it")
 	// ErrNoSegments means a recording has nothing transcribed to save.
 	ErrNoSegments = errors.New("nothing was transcribed in this recording")
 )

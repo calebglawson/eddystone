@@ -3,9 +3,12 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
+
+	"eddystone/internal/database"
 )
 
 // The client memory's size budget in characters. It's in every request, so past
@@ -131,12 +134,57 @@ Rules:
 func (s *Service) UpdateMemory(ctx context.Context, sessionID int64) error {
 	s.memMu.Lock()
 	defer s.memMu.Unlock()
+	return s.updateMemory(ctx, sessionID)
+}
+
+// FinishMemory does the memory work still pending: a rebuild after a deleted session, then
+// each ended session not folded in yet. What fails stays pending for the next call.
+func (s *Service) FinishMemory(ctx context.Context) error {
+	s.memMu.Lock()
+	defer s.memMu.Unlock()
+	mem, err := s.store.Memory(ctx)
+	if err != nil {
+		return err
+	}
+	if mem.RebuildPending {
+		if err := s.rebuildMemory(ctx); err != nil {
+			return fmt.Errorf("rebuild memory: %w", err)
+		}
+	}
+	ids, err := s.store.UnfoldedSessions(ctx)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, id := range ids {
+		if err := s.updateMemory(ctx, id); err != nil {
+			errs = append(errs, fmt.Errorf("fold in session %d: %w", id, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// startOver runs fn, and once more if the memory changed under it: a hand edit made
+// during the model call must not be written over.
+func startOver(fn func() error) error {
+	err := fn()
+	if errors.Is(err, database.ErrMemoryChanged) {
+		err = fn()
+	}
+	return err
+}
+
+func (s *Service) updateMemory(ctx context.Context, sessionID int64) error {
+	return startOver(func() error { return s.foldSession(ctx, sessionID) })
+}
+
+func (s *Service) foldSession(ctx context.Context, sessionID int64) error {
 	mem, err := s.store.Memory(ctx)
 	if err != nil {
 		return err
 	}
 	if mem.SourceSessionID != nil && *mem.SourceSessionID == sessionID {
-		return nil
+		return s.store.SessionFolded(ctx, sessionID)
 	}
 	note, err := s.store.Note(ctx, sessionID)
 	if err != nil {
@@ -171,25 +219,28 @@ func (s *Service) UpdateMemory(ctx context.Context, sessionID int64) error {
 	}
 	updated := applyMemoryEdits(mem.BodyMd, edits)
 	if len(updated) > memoryBudget {
-		return s.condenseMemory(ctx, req, updated, sessionID)
+		return s.condenseMemory(ctx, req, mem, updated, sessionID)
 	}
 	// Saved even when nothing changed, so the session counts as folded in.
-	_, err = s.store.SaveMemory(ctx, updated, &sessionID)
-	return err
+	return s.store.SaveModelMemory(ctx, mem, updated, &sessionID, []int64{sessionID}, false)
 }
 
 // condenseMemory rewrites a memory that grew past its budget, once, and saves it
-// as folded in from source. Still over after that, it's saved as it came back.
-func (s *Service) condenseMemory(ctx context.Context, req Request, memory string, source int64) error {
+// over read, as folded in from source. Still over after that, it's saved as it came back.
+func (s *Service) condenseMemory(ctx context.Context, req Request, read database.Memory, memory string, source int64) error {
 	prompt := fmt.Sprintf("[Condensing client memory] After this session's update, the client memory below is %d characters, over its budget of %d. "+
 		"Rewrite it in full in under %d characters: merge overlapping bullets, shorten long ones, and drop items that are resolved or stale. "+
 		"Keep every Attention item that is still open and every open thread's not-yet part. Nothing new.\n<updated_client_memory>\n%s\n</updated_client_memory>\n\n",
 		len(memory), memoryBudget, memoryCondenseTo, memory) + memoryRules()
-	if err := s.writeMemory(ctx, req, prompt, source); err != nil {
+	body, err := s.writeMemory(ctx, req, prompt, source)
+	if err != nil {
 		return err
 	}
-	if m, err := s.store.Memory(ctx); err == nil && len(m.BodyMd) > memoryBudget {
-		slog.Warn("client memory still over budget after condensing", "chars", len(m.BodyMd), "budget", memoryBudget)
+	if err := s.store.SaveModelMemory(ctx, read, body, &source, []int64{source}, false); err != nil {
+		return err
+	}
+	if len(body) > memoryBudget {
+		slog.Warn("client memory still over budget after condensing", "chars", len(body), "budget", memoryBudget)
 	}
 	return nil
 }
@@ -198,16 +249,28 @@ func (s *Service) condenseMemory(ctx context.Context, req Request, memory string
 func (s *Service) BackfillMemory(ctx context.Context) error {
 	s.memMu.Lock()
 	defer s.memMu.Unlock()
+	return s.rebuildMemory(ctx)
+}
+
+func (s *Service) rebuildMemory(ctx context.Context) error {
+	return startOver(func() error { return s.buildMemory(ctx) })
+}
+
+func (s *Service) buildMemory(ctx context.Context) error {
+	// Read before the notes, so a session deleted after this makes the save start over.
+	mem, err := s.store.Memory(ctx)
+	if err != nil {
+		return err
+	}
 	notes, err := s.store.AllNotes(ctx)
 	if err != nil {
 		return err
 	}
 	if len(notes) == 0 {
 		// Nothing left to build from (the last noted session was deleted).
-		_, err := s.store.SaveMemory(ctx, "", nil)
-		return err
+		return s.store.SaveModelMemory(ctx, mem, "", nil, nil, true)
 	}
-	req, err := s.request(ctx, 0, false)
+	req, err := s.rebuildRequest(ctx)
 	if err != nil {
 		return err
 	}
@@ -216,26 +279,58 @@ func (s *Service) BackfillMemory(ctx context.Context) error {
 	for _, n := range notes {
 		fmt.Fprintf(&b, "## %s: %s\n%s\n\n", n.StartedAt.In(s.store.Location(ctx)).Format("2006-01-02"), n.Title, n.SummaryMd)
 	}
-	b.WriteString("</all_session_notes>\n\nBuild client_memory from scratch from these notes, replacing whatever it holds now, weighting recent sessions when things have changed. ")
+	b.WriteString("</all_session_notes>\n\nBuild client_memory from scratch from these notes, weighting recent sessions when things have changed. ")
 	b.WriteString(memoryRules())
-	return s.writeMemory(ctx, req, b.String(), notes[len(notes)-1].Session.ID)
+	folded := make([]int64, len(notes))
+	for i, n := range notes {
+		folded[i] = n.Session.ID
+	}
+	source := folded[len(folded)-1]
+	body, err := s.writeMemory(ctx, req, b.String(), source)
+	if err != nil {
+		return err
+	}
+	return s.store.SaveModelMemory(ctx, mem, body, &source, folded, true)
 }
 
-func (s *Service) writeMemory(ctx context.Context, req Request, prompt string, source int64) error {
+// rebuildRequest is what a rebuild knows besides the notes. It leaves out the current memory,
+// which may still quote a deleted session.
+func (s *Service) rebuildRequest(ctx context.Context) (Request, error) {
+	c := Context{Today: s.now().In(s.store.Location(ctx))}
+	var err error
+	if c.Profile, err = s.store.Profile(ctx); err != nil {
+		return Request{}, err
+	}
+	if c.Timeline, err = s.store.Timeline(ctx); err != nil {
+		return Request{}, err
+	}
+	if c.People, err = s.store.People(ctx); err != nil {
+		return Request{}, err
+	}
+	if c.Goals, err = s.store.Goals(ctx, 0, string(database.GoalStatusActive)); err != nil {
+		return Request{}, err
+	}
+	if c.OpenCommitments, err = s.store.OpenCommitments(ctx, 0); err != nil {
+		return Request{}, err
+	}
+	return Request{System: BuildSystem(librarySummary(s.lib.Get()), c, s.Crisis)}, nil
+}
+
+// writeMemory asks the model for a full memory.
+func (s *Service) writeMemory(ctx context.Context, req Request, prompt string, source int64) (string, error) {
 	req.Kind, req.SessionID = "memory", source
 	raw, err := s.model.Structured(ctx, req, prompt, memorySchema)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var out struct {
 		MemoryMd string `json:"memory_md"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return fmt.Errorf("parse memory: %w", err)
+		return "", fmt.Errorf("parse memory: %w", err)
 	}
 	if strings.TrimSpace(out.MemoryMd) == "" {
-		return fmt.Errorf("model returned an empty memory")
+		return "", fmt.Errorf("model returned an empty memory")
 	}
-	_, err = s.store.SaveMemory(ctx, strings.TrimSpace(out.MemoryMd), &source)
-	return err
+	return strings.TrimSpace(out.MemoryMd), nil
 }

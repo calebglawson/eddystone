@@ -2,11 +2,16 @@ package assistant
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"eddystone/internal/database"
 )
 
 // Memory, voice mode and the safety section land only where they should.
@@ -199,5 +204,109 @@ func TestApplyMemoryEdits(t *testing.T) {
 	}
 	if got := applyMemoryEdits(current, nil); !strings.Contains(got, "talk with Dana") || !strings.Contains(got, "the move") {
 		t.Errorf("no edits should keep everything:\n%s", got)
+	}
+}
+
+// memoryModel answers memory calls through fn.
+type memoryModel struct {
+	fakeModel
+	fn  func(prompt string) (string, error)
+	req Request // the last one
+}
+
+func (m *memoryModel) Structured(_ context.Context, req Request, prompt string, _ map[string]any) (json.RawMessage, error) {
+	m.req = req
+	out, err := m.fn(prompt)
+	return json.RawMessage(out), err
+}
+
+// Memory work that fails stays pending until a later call does it, and a hand edit made
+// while the model writes is kept.
+func TestFinishMemory(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	db, err := sql.Open("postgres", os.Getenv("EDDYSTONE_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close() //nolint:errcheck
+	// Other tests end and delete sessions without folding them in.
+	if _, err := db.ExecContext(ctx, `UPDATE session SET memory_pending = false`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE client_memory SET rebuild_pending = false, source_session_id = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = store.SaveMemory(ctx, "", nil) })
+	end := func(note string) int64 {
+		sess, err := store.CreateSession(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = store.DeleteSession(ctx, sess.ID) })
+		if err := store.EndSession(ctx, sess.ID, "t", database.Note{SummaryMd: note, Themes: []string{}, SkillsDiscussed: []string{}}); err != nil {
+			t.Fatal(err)
+		}
+		return sess.ID
+	}
+	model := &memoryModel{}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	down := func(string) (string, error) { return "", errors.New("model down") }
+	pending := func() []int64 {
+		ids, err := store.UnfoldedSessions(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+
+	a := end("the garden fence")
+	model.fn = down
+	if err := svc.FinishMemory(ctx); err == nil || !slices.Equal(pending(), []int64{a}) {
+		t.Fatalf("model down: err %v, pending %v; want an error and session %d", err, pending(), a)
+	}
+	// The user edits one section while the model rewrites another from the old text.
+	calls := 0
+	model.fn = func(string) (string, error) {
+		if calls++; calls == 1 {
+			if _, err := store.SaveMemory(ctx, "## Insights and shifts\n- my own words", nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return `{"active_topics":"- the garden fence"}`, nil
+	}
+	if err := svc.FinishMemory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := store.Memory(ctx)
+	if !strings.Contains(m.BodyMd, "my own words") || !strings.Contains(m.BodyMd, "the garden fence") || calls != 2 || len(pending()) != 0 {
+		t.Fatalf("after a hand edit: %d calls, pending %v, memory %q", calls, pending(), m.BodyMd)
+	}
+
+	// Deleting a session asks for a rebuild, which survives a failure and takes in every note left.
+	b := end("the choir audition")
+	if _, err := store.DeleteSession(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	model.fn = down
+	if err := svc.FinishMemory(ctx); err == nil {
+		t.Fatal("rebuild with the model down gave no error")
+	}
+	var prompts []string
+	model.fn = func(p string) (string, error) {
+		prompts = append(prompts, p)
+		return `{"memory_md":"rebuilt"}`, nil
+	}
+	if err := svc.FinishMemory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range model.req.System {
+		if strings.Contains(b.Text, "the garden fence") {
+			t.Error("the rebuild was sent the old memory, which quotes the deleted session")
+		}
+	}
+	m, _ = store.Memory(ctx)
+	if m.BodyMd != "rebuilt" || m.RebuildPending || len(prompts) != 1 || !strings.Contains(prompts[0], "the choir audition") || strings.Contains(prompts[0], "the garden fence") || len(pending()) != 0 {
+		t.Fatalf("rebuild (b=%d): %d calls, pending %v, memory %+v", b, len(prompts), pending(), m)
 	}
 }
