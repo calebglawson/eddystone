@@ -29,6 +29,7 @@ func UseSchema(schema string) {
 	Login = Login.FromSchema(schema)
 	MeasureChoice = MeasureChoice.FromSchema(schema)
 	Message = Message.FromSchema(schema)
+	PassageEmbedding = PassageEmbedding.FromSchema(schema)
 	Person = Person.FromSchema(schema)
 	PersonSuggestion = PersonSuggestion.FromSchema(schema)
 	Preference = Preference.FromSchema(schema)

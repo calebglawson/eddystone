@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -12,6 +13,7 @@ import (
 
 	. "github.com/go-jet/jet/v2/postgres"
 	"github.com/go-jet/jet/v2/qrm"
+	"github.com/lib/pq"
 )
 
 type Document struct {
@@ -187,6 +189,7 @@ func (s *Store) DocumentIndex(ctx context.Context) ([]DocumentIndexEntry, error)
 }
 
 type SearchHit struct {
+	passage
 	Source       string // transcript | personal_note | conversation | session
 	RefID        int64
 	Title        string
@@ -203,18 +206,63 @@ type SessionMatch struct {
 	Snippet   string `json:"snippet"`
 }
 
-// SearchSessions full-text searches every message (both sides) and session note, best session first.
+// sessionPassages is everything said in sessions, by either side, and their notes.
+const sessionPassages = `(
+	SELECT 'message' AS part, id AS pid, session_id AS sid, text, tsv FROM message
+	UNION ALL SELECT 'note', session_id, session_id, summary_md, tsv FROM session_note)`
+
+// SearchSessions searches every message (both sides) and session note, by words and, with an
+// Embedder, by meaning; best session first.
 func (s *Store) SearchSessions(ctx context.Context, query string, limit int) ([]SessionMatch, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	byWords, err := s.sessionMatches(ctx, `
 		WITH q AS (SELECT websearch_to_tsquery('english', $1) AS q),
-		hits AS (
-			SELECT m.session_id AS sid, ts_rank(m.tsv, q.q) AS rank, m.text AS body, q.q FROM message m, q WHERE m.tsv @@ q.q
-			UNION ALL
-			SELECT n.session_id, ts_rank(n.tsv, q.q), n.summary_md, q.q FROM session_note n, q WHERE n.tsv @@ q.q
-		),
-		best AS (SELECT DISTINCT ON (sid) sid, rank, body, q FROM hits ORDER BY sid, rank DESC)
-		SELECT sid, ts_headline('english', body, q, 'StartSel=⟦,StopSel=⟧,MaxWords=24,MinWords=10,MaxFragments=1')
+		hits AS (SELECT p.sid, ts_rank(p.tsv, q.q) AS rank, p.text, q.q FROM `+sessionPassages+` p, q WHERE p.tsv @@ q.q),
+		best AS (SELECT DISTINCT ON (sid) sid, rank, text, q FROM hits ORDER BY sid, rank DESC)
+		SELECT sid, ts_headline('english', text, q, 'StartSel=⟦,StopSel=⟧,MaxWords=24,MinWords=10,MaxFragments=1')
 		FROM best ORDER BY rank DESC LIMIT $2`, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	near, err := s.nearest(ctx, query, sessionPassages)
+	if err != nil || len(near) == 0 {
+		return byWords, err
+	}
+	parts, ids := passageArrays(near)
+	byMeaning, err := s.sessionMatches(ctx, `
+		SELECT p.sid, p.text FROM unnest($1::text[], $2::bigint[]) WITH ORDINALITY AS n(part, pid, ord)
+		JOIN `+sessionPassages+` p USING (part, pid) ORDER BY n.ord`, pq.Array(parts), pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	matches := map[int64]SessionMatch{}
+	var words, meaning []int64
+	for _, m := range byWords {
+		words = append(words, m.SessionID)
+		matches[m.SessionID] = m
+	}
+	for _, m := range byMeaning {
+		if slices.Contains(meaning, m.SessionID) {
+			continue // its closest passage came first
+		}
+		meaning = append(meaning, m.SessionID)
+		if _, ok := matches[m.SessionID]; !ok {
+			if w := strings.Fields(m.Snippet); len(w) > 24 {
+				m.Snippet = strings.Join(w[:24], " ") + "…"
+			}
+			matches[m.SessionID] = m
+		}
+	}
+	out := []SessionMatch{}
+	for _, id := range fuse(words, meaning) {
+		if len(out) < limit {
+			out = append(out, matches[id])
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) sessionMatches(ctx context.Context, sql string, args ...any) ([]SessionMatch, error) {
+	rows, err := s.db.QueryContext(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -234,20 +282,57 @@ type SearchSources struct {
 	Transcripts, Notes, Sessions, Conversations bool
 }
 
-// SearchHistory ranks full-text matches across imported chunks, session notes
-// and the user's own messages, excluding the session in progress. A passage
-// must hold every word; when none does, it searches again for any of them,
-// best matches first, and partial says so.
+// SearchHistory ranks matches across imported chunks, session notes and the
+// user's own messages, excluding the session in progress. A passage must hold
+// every word; when none does, it searches again for any of them. With an
+// Embedder, passages close in meaning are merged in. partial says no passage
+// held every word.
 func (s *Store) SearchHistory(ctx context.Context, query string, src SearchSources, excludeSession int64, limit int) (hits []SearchHit, partial bool, err error) {
-	hits, err = s.searchHistory(ctx, query, src, excludeSession, limit)
-	if err != nil || len(hits) > 0 {
-		return hits, false, err
+	args := []any{src.Transcripts, src.Notes, src.Conversations, src.Sessions, excludeSession}
+	byWords := func(q string) ([]SearchHit, error) {
+		return s.historyHits(ctx, `SELECT `+historyCols+` FROM `+historyPassages+` p
+			WHERE p.tsv @@ websearch_to_tsquery('english', $6)
+			ORDER BY ts_rank(p.tsv, websearch_to_tsquery('english', $6)) DESC LIMIT $7`, append(args, q, max(limit, searchDepth))...)
 	}
-	if loose := anyWords(query); loose != query {
-		hits, err = s.searchHistory(ctx, loose, src, excludeSession, limit)
-		return hits, len(hits) > 0, err
+	if hits, err = byWords(query); err != nil {
+		return nil, false, err
 	}
-	return nil, false, nil
+	if len(hits) == 0 {
+		partial = true
+		if loose := anyWords(query); loose != query {
+			if hits, err = byWords(loose); err != nil {
+				return nil, false, err
+			}
+		}
+	}
+	near, err := s.nearest(ctx, query, historyPassages, args...)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(near) > 0 {
+		parts, ids := passageArrays(near)
+		byMeaning, err := s.historyHits(ctx, `SELECT `+historyCols+` FROM `+historyPassages+` p
+			JOIN unnest($6::text[], $7::bigint[]) AS n(part, pid) USING (part, pid)`, append(args, pq.Array(parts), pq.Array(ids))...)
+		if err != nil {
+			return nil, false, err
+		}
+		found := map[passage]SearchHit{}
+		var words []passage
+		for _, h := range hits {
+			words = append(words, h.passage)
+			found[h.passage] = h
+		}
+		for _, h := range byMeaning {
+			found[h.passage] = h
+		}
+		hits = nil
+		for _, p := range fuse(words, near) {
+			if h, ok := found[p]; ok { // a passage can be deleted between the two queries
+				hits = append(hits, h)
+			}
+		}
+	}
+	return hits[:min(len(hits), limit)], partial && len(hits) > 0, nil
 }
 
 // anyWords rewrites a websearch query so a match needs only one of its words
@@ -296,23 +381,23 @@ func splitTerms(query string) []string {
 	return out
 }
 
-func (s *Store) searchHistory(ctx context.Context, query string, src SearchSources, excludeSession int64, limit int) ([]SearchHit, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		WITH q AS (SELECT websearch_to_tsquery('english', $1) AS q)
-		SELECT * FROM (
-			SELECT d.kind, d.id, d.title, d.occurred_on, c.speaker, c.start_seconds, c.text, ts_rank(c.tsv, q.q) AS rank
-			FROM document_chunk c JOIN document d ON d.id = c.document_id, q
-			WHERE c.tsv @@ q.q AND ((d.kind = 'transcript' AND $2) OR (d.kind = 'personal_note' AND $3) OR (d.kind = 'conversation' AND $7))
-			UNION ALL
-			SELECT 'session', s.id, s.title, (s.started_at AT TIME ZONE `+userTZ+`)::date, NULL, NULL, n.summary_md, ts_rank(n.tsv, q.q)
-			FROM session_note n JOIN session s ON s.id = n.session_id, q
-			WHERE $4 AND n.tsv @@ q.q AND s.id <> $5
-			UNION ALL
-			SELECT 'session', s.id, s.title, (m.created_at AT TIME ZONE `+userTZ+`)::date, 'You', NULL, m.text, ts_rank(m.tsv, q.q)
-			FROM message m JOIN session s ON s.id = m.session_id, q
-			WHERE $4 AND m.role = 'user' AND m.tsv @@ q.q AND s.id <> $5
-		) hits ORDER BY rank DESC LIMIT $6`,
-		query, src.Transcripts, src.Notes, src.Sessions, excludeSession, limit, src.Conversations)
+const historyCols = `p.part, p.pid, p.source, p.ref, p.title, p.day, p.speaker, p.start_seconds, p.text`
+
+// historyPassages is what Eddy may search. $1-$4 turn on transcripts, notes, conversations
+// and sessions; $5 is the session to leave out.
+const historyPassages = `(
+	SELECT 'chunk' AS part, c.id AS pid, d.kind AS source, d.id AS ref, d.title, d.occurred_on AS day, c.speaker, c.start_seconds, c.text, c.tsv
+	FROM document_chunk c JOIN document d ON d.id = c.document_id
+	WHERE (d.kind = 'transcript' AND $1) OR (d.kind = 'personal_note' AND $2) OR (d.kind = 'conversation' AND $3)
+	UNION ALL
+	SELECT 'note', s.id, 'session', s.id, s.title, (s.started_at AT TIME ZONE ` + userTZ + `)::date, NULL, NULL, n.summary_md, n.tsv
+	FROM session_note n JOIN session s ON s.id = n.session_id WHERE $4 AND s.id <> $5
+	UNION ALL
+	SELECT 'message', m.id, 'session', s.id, s.title, (m.created_at AT TIME ZONE ` + userTZ + `)::date, 'You', NULL, m.text, m.tsv
+	FROM message m JOIN session s ON s.id = m.session_id WHERE $4 AND m.role = 'user' AND s.id <> $5)`
+
+func (s *Store) historyHits(ctx context.Context, sql string, args ...any) ([]SearchHit, error) {
+	rows, err := s.db.QueryContext(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -320,8 +405,7 @@ func (s *Store) searchHistory(ctx context.Context, query string, src SearchSourc
 	var out []SearchHit
 	for rows.Next() {
 		var h SearchHit
-		var rank float64
-		if err := rows.Scan(&h.Source, &h.RefID, &h.Title, &h.Date, &h.Speaker, &h.StartSeconds, &h.Text, &rank); err != nil {
+		if err := rows.Scan(&h.part, &h.id, &h.Source, &h.RefID, &h.Title, &h.Date, &h.Speaker, &h.StartSeconds, &h.Text); err != nil {
 			return nil, err
 		}
 		out = append(out, h)

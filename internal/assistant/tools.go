@@ -38,6 +38,12 @@ func (s *Service) toolsFor(ctx context.Context, sessionID int64) ([]Tool, error)
 }
 
 func (s *Service) tools() []Tool {
+	searchHow := "Keyword search: use two or three distinctive words likely to appear (a name and a key word), " +
+		"and try synonyms in a second search if the first finds nothing. "
+	if s.store.Embedder != nil {
+		searchHow = "It matches both words and meaning: describe the moment in a short phrase, with the name of anyone involved (\"felt left out at a family dinner\"). " +
+			"Quotes and -word match exact words only. Results can include passages that are only loosely related, so check that one fits before you bring it up. "
+	}
 	return append([]Tool{
 		{
 			Name:   "propose_commitment",
@@ -238,8 +244,8 @@ func (s *Service) tools() []Tool {
 		{
 			Name: "search_history",
 			Description: "Full-text search of the user's imported therapy transcripts, personal therapy notes, conversations with people in their life, and past Eddystone sessions. " +
-				"Use it when they refer to the past or a pattern seems familiar. Keyword search: use two or three distinctive words likely to appear (a name and a key word), " +
-				"and try synonyms in a second search if the first finds nothing. Never tell them something wasn't discussed on the strength of one empty search.",
+				"Use it when they refer to the past or a pattern seems familiar. " + searchHow +
+				"Never tell them something wasn't discussed on the strength of one empty search.",
 			Schema: map[string]any{
 				"properties": map[string]any{
 					"query": map[string]any{"type": "string", "description": "Search words; quotes for phrases, OR for alternatives, -word to exclude."},
@@ -710,7 +716,7 @@ func (s *Service) searchHistory(ctx context.Context, sessionID int64, input json
 
 const (
 	noHits      = "No matches for these words. That doesn't mean it never came up: they may have put it differently. Search again with fewer words or synonyms before telling them it isn't there."
-	partialHits = "No passage had all those words; these match some of them, best first:\n\n"
+	partialHits = "No passage had all those words; these match some of them or are close in meaning, best first. Some may be unrelated:\n\n"
 )
 
 // FormatHits renders search results within limit characters, sharing the budget

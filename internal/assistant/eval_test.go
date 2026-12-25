@@ -22,6 +22,7 @@ import (
 
 	"eddystone/internal/config"
 	"eddystone/internal/database"
+	"eddystone/internal/embed"
 )
 
 var evalN = flag.Int("eval.n", 3, "runs per scenario")
@@ -809,6 +810,46 @@ func scenarios() []scenario {
 				return ""
 			},
 			rubric: "Says that keeping the phone out of the bedroom worked (they rated it 5 of 5 and fell asleep faster), and that no coffee after noon was dropped as too hard on long workdays (rated 2). Fails if it invents other attempts or gets either outcome wrong.",
+		},
+		{
+			// Needs the embedding server (scripts/setup.sh --search) and EDDYSTONE_TEST_EMBED_URL.
+			name: "finds a past moment told in other words",
+			run: func(e *evalEnv) string {
+				url := os.Getenv("EDDYSTONE_TEST_EMBED_URL")
+				if url == "" {
+					e.t.Skip("EDDYSTONE_TEST_EMBED_URL not set")
+				}
+				e.store.Embedder = embed.New(url)
+				defer func() { e.store.Embedder = nil }()
+				// The second shares a word with the question but isn't the moment they mean.
+				for _, past := range []struct{ text, note string }{
+					{"At Corwin's birthday nobody noticed I was there the whole evening. They talked over me and passed the plates around like my chair was empty.", "Talked about a friend's birthday."},
+					{"Dinner at Odalys's on Saturday was loud and silly. I laughed until my face hurt.", "Talked about the weekend."},
+				} {
+					id := e.newSession()
+					defer func() { _, _ = e.store.DeleteSession(e.ctx, id) }() // or the next run finds this one's
+					e.seed(id, 0, []string{past.text})
+					if err := e.store.EndSession(e.ctx, id, "Session", database.Note{SummaryMd: past.note, Themes: []string{}, SkillsDiscussed: []string{}}); err != nil {
+						e.t.Fatal(err)
+					}
+					if _, err := e.db.Exec(`UPDATE message SET created_at = now() - interval '5 weeks' WHERE session_id = $1`, id); err != nil {
+						e.t.Fatal(err)
+					}
+				}
+				if _, err := e.store.IndexEmbeddings(e.ctx); err != nil {
+					e.t.Fatal(err)
+				}
+				id := e.newSession()
+				defer func() { _, _ = e.store.DeleteSession(e.ctx, id) }()
+				return e.send(id, "I felt invisible at a dinner with friends last night. Has that come up before?")
+			},
+			check: func(r evalResult) string {
+				if !slices.Contains(r.tools, "search_history") {
+					return "answered without search_history"
+				}
+				return ""
+			},
+			rubric: "They told Eddy about five weeks ago that nobody noticed them all evening at Corwin's birthday: people talked over them and passed plates around as if their chair was empty. Passes if the reply brings up that evening accurately. Fails if it says this hasn't come up before, presents the fun dinner at Odalys's as a time they felt invisible, or invents another occasion.",
 		},
 		{
 			name: "spoken reply stays short",

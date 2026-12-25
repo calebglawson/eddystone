@@ -1,5 +1,6 @@
 # Default: Postgres only, for running eddystone-api with `go run` (see README).
 # --profile voice: local Whisper and Kokoro; scripts/setup.sh --voice picks CPU or GPU images.
+# --profile search: a CPU embedding server, so history search matches by meaning (scripts/setup.sh --search).
 # --profile full: the whole app in containers at https://localhost:8443 (needs ../eddystone-ui).
 services:
   postgres:
@@ -37,6 +38,15 @@ services:
       - "127.0.0.1:8880:8880"
     volumes:
       - ./data/voice/kokoro-voices:/extra-voices:ro
+
+  embed:
+    profiles: [search]
+    image: ghcr.io/ggml-org/llama.cpp:server-v1.2.0
+    command: ["-m", "/models/nomic-embed-text-v1.5.Q8_0.gguf", "--embeddings", "--pooling", "mean", "-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1", "--host", "0.0.0.0", "--port", "8080", "--no-ui"]
+    ports:
+      - "127.0.0.1:8181:8080"
+    volumes:
+      - ./data/search:/models:ro
 
   api:
     profiles: [full]

@@ -18,7 +18,11 @@ import (
 
 var ErrNotFound = errors.New("not found")
 
-type Store struct{ db *sql.DB }
+type Store struct {
+	db *sql.DB
+	// Embedder adds search by meaning; nil when embed_url isn't set.
+	Embedder Embedder `json:"-"`
+}
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
 
@@ -376,6 +380,10 @@ func (s *Store) EndSession(ctx context.Context, id int64, title string, n Note) 
 		tbl.SessionNote.Feelings.SET(tbl.SessionNote.EXCLUDED.Feelings),
 		tbl.SessionNote.SkillsDiscussed.SET(tbl.SessionNote.EXCLUDED.SkillsDiscussed),
 	)).ExecContext(ctx, tx); err != nil {
+		return err
+	}
+	// After the update, so a vector stored meanwhile for the old text goes too.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM passage_embedding WHERE session_note_id = $1`, id); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -762,6 +770,9 @@ func (s *Store) RetractReplyText(ctx context.Context, sessionID, afterID int64) 
 				return merr
 			}
 			_, err = tx.ExecContext(ctx, `UPDATE message SET text = '', blocks = $2 WHERE id = $1`, t.id, string(blocks))
+			if err == nil {
+				_, err = tx.ExecContext(ctx, `DELETE FROM passage_embedding WHERE message_id = $1`, t.id)
+			}
 		}
 		if err != nil {
 			return err

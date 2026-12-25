@@ -8,5 +8,6 @@
   "library_dir": "library/skills",
   "data_dir": "/var/lib/eddystone",
   "whisper_url": "",
-  "tts_url": ""
+  "tts_url": "",
+  "embed_url": ""
 }

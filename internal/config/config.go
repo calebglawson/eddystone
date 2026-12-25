@@ -39,6 +39,9 @@ type Config struct {
 	WhisperURL string `json:"whisper_url"`
 	TTSURL     string `json:"tts_url"`
 	TTSVoice   string `json:"tts_voice"`
+	// EmbedURL points at the local embedding server (scripts/setup.sh --search), which lets
+	// history search match by meaning as well as words; empty leaves it on words alone.
+	EmbedURL string `json:"embed_url"`
 	// DebugUsage keeps the last model calls in memory with what filled their
 	// context, served at /api/debug/usage. Off by default.
 	DebugUsage bool `json:"debug_usage"`

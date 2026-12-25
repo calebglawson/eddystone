@@ -11,13 +11,17 @@ Prerequisites: Docker with compose v2, Go 1.27+, Node 20+, git, curl, and an Ant
 3. `make dev` (API on 127.0.0.1:8090), and in `../eddystone-ui`: `npm run dev` (http://localhost:5173).
 4. Check: `curl -s -H "Authorization: Bearer $(node -p 'require("./.eddystone_config.json").api_token')" localhost:8090/api/app` returns JSON. The UI's first screen is the "Before you start" notice.
 
-Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice (below), `poppler-utils` for book uploads (`pdftotext`, `pdfinfo`), tesseract + language data for scanned books (`ocr_language`, default `eng`), ntfy reminders (`ntfy_*`), `crisis_resources` for non-US users.
+Only `anthropic_api_key` is needed beyond what setup writes. Optional: voice and search by meaning (below), `poppler-utils` for book uploads (`pdftotext`, `pdfinfo`), tesseract + language data for scanned books (`ocr_language`, default `eng`), ntfy reminders (`ntfy_*`), `crisis_resources` for non-US users.
 
 ## Voice (optional)
 
 - Local: `scripts/setup.sh --voice`. It uses CUDA images if `docker run --gpus all` works, CPU images otherwise, downloads models and six extra CC0 voices (`deploy/voice/kokoro-voices.txt`) to `data/voice/` (about 1.7 GB), starts `docker compose --profile voice`, sets `whisper_url`/`tts_url`, and smoke-tests both. Restart `make dev` afterwards.
 - Server with systemd: `sudo deploy/voice/install.sh` (needs the NVIDIA Container Toolkit).
 - The browser mic needs HTTPS or localhost.
+
+## Search by meaning (optional)
+
+`scripts/setup.sh --search` (or `sudo deploy/search/install.sh` on a server) runs a CPU embedding server and sets `embed_url`. Code: `internal/embed`, `internal/database/semantic.go`. Code that changes the text of a message, session note or document chunk in place must delete its `passage_embedding` row in the same transaction, after the update.
 
 ## Everything in containers
 

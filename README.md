@@ -43,7 +43,7 @@ make dev                    # runs the API on 127.0.0.1:8090
 cd ../eddystone-ui && npm run dev   # in a second terminal; open http://localhost:5173
 ```
 
-`scripts/setup.sh --voice` also sets up dictation and spoken replies (see [Voice](#voice)). Re-running setup is safe: it keeps what's already there.
+`scripts/setup.sh --voice` also sets up dictation and spoken replies (see [Voice](#voice)), and `--search` lets history search match by meaning (see [Search by meaning](#search-by-meaning)). Re-running setup is safe: it keeps what's already there.
 
 Setup clones `eddystone-ui` at the release this checkout names in `UI_VERSION`, or at `main` when this repo is on `main`.
 
@@ -126,6 +126,16 @@ The repo ships no skill files, so it carries no one else's techniques; see [libr
 Filler, stutters and Whisper artifacts are stripped, then each document is chunked for Postgres full-text search and summarized once by Claude. Sessions see only a one-line index, and Eddy pulls details with the `search_history` and `read_import` tools (results capped at about 2k tokens). The original text is kept, so "Summarize again" reprocesses it.
 
 **Debriefs.** After a recorded or uploaded therapy session, or a new conversation, the next session's greeting offers to talk it through (each one is offered once, within 7 days). You can also just ask ("let's go over Tuesday's session"). A debrief session carries the summary and the full text, up to 200,000 characters; a conversation's full text is used when it has at most 2,000 messages or spans at most 7 days. Past those limits Eddy works from the summary and search. If you turn down three offers in a row, Eddy asks whether to keep offering; you can also tell it to stop or start any time.
+
+### Search by meaning
+
+By default, the Sessions page and Eddy's `search_history` match words. With the optional embedding server they also match meaning, so "felt invisible at dinner" can find "nobody noticed I was there". It runs [nomic-embed-text-v1.5](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5) (English) on the CPU in llama.cpp, on your machine; no text goes anywhere else.
+
+- **On your computer:** `scripts/setup.sh --search` downloads the model (140 MB) into `data/search/`, starts it with `docker compose --profile search`, sets `embed_url` and checks that it answers. Restart the API afterwards.
+- **On a server:** `sudo deploy/search/install.sh` does the same as an always-on systemd service.
+- **With `--profile full`:** run `deploy/search/fetch-model.sh data/search`, set `embed_url` to `http://embed:8080` in `deploy/docker/eddystone_config.json`, and add `--profile search`.
+
+The API indexes existing history in the background at startup, then new and changed text every minute. Quoted phrases and `-word` still match exact words only, and if the server is down, search goes back to words. The vectors live in `passage_embedding` and are deleted with their text. If you switch to another model, empty that table and restart; it refills itself.
 
 ## Skills from books
 

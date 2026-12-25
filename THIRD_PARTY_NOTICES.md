@@ -102,6 +102,10 @@ These were considered but aren't included, because their terms of use couldn't b
 
 The extra spoken-reply voices listed in `deploy/voice/kokoro-voices.txt` (af_amber, af_mica, af_quartz, am_ash, am_granite, am_slate) come from https://github.com/n33kos/kokoro-voices under CC0 1.0 (public domain dedication). They're downloaded at setup, not kept in this repository. Kokoro itself is Apache 2.0.
 
+## Search model
+
+nomic-embed-text-v1.5 by Nomic AI (https://huggingface.co/nomic-ai/nomic-embed-text-v1.5), Apache 2.0, is downloaded by `scripts/setup.sh --search` or `deploy/search/install.sh`, not kept in this repository. It runs in llama.cpp (MIT).
+
 ## Software
 
 npm and Go dependencies keep their own licenses; see `package-lock.json` in eddystone-ui and `go.sum` here.

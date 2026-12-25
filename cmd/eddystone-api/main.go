@@ -20,6 +20,7 @@ import (
 	"eddystone/internal/authoring"
 	"eddystone/internal/config"
 	"eddystone/internal/database"
+	"eddystone/internal/embed"
 	"eddystone/internal/handlers"
 	"eddystone/internal/imports"
 	"eddystone/internal/instruments"
@@ -72,6 +73,9 @@ func main() {
 
 	ctx := context.Background()
 	store := database.NewStore(db)
+	if cfg.EmbedURL != "" {
+		store.Embedder = embed.New(cfg.EmbedURL)
+	}
 	// The library starts empty: books you add fill it, and library_dir may point at your own files.
 	seed, err := library.Load(cfg.LibraryDir)
 	if errors.Is(err, library.ErrNoSkills) {
@@ -159,6 +163,9 @@ func main() {
 	draftWorker := worker.New("skill-drafts", store.PendingDraftJobIDs, drafter.Process)
 	go importWorker.Run(ctx)
 	go draftWorker.Run(ctx)
+	if store.Embedder != nil {
+		go indexEmbeddings(ctx, store)
+	}
 
 	booksEnabled := authoring.Available()
 	if booksEnabled {
@@ -343,4 +350,21 @@ func tidyThemesCLI(ctx context.Context, store *database.Store, model imports.Str
 	}
 	fmt.Fprintf(os.Stderr, "would merge %d themes; save the JSON to a file and pass it to -tidy-themes-apply\n", len(m))
 	return nil
+}
+
+// indexEmbeddings embeds new and changed passages every minute; the first pass covers all
+// existing history. An unreachable server is logged once until it is back.
+func indexEmbeddings(ctx context.Context, store *database.Store) {
+	down := false
+	for {
+		n, err := store.IndexEmbeddings(ctx)
+		if err != nil && !down {
+			slog.Warn("indexing for search by meaning failed; retrying every minute", "error", err)
+		}
+		down = err != nil
+		if n > 0 {
+			slog.Info("indexed for search by meaning", "passages", n)
+		}
+		time.Sleep(time.Minute)
+	}
 }

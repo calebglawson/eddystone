@@ -1,0 +1,18 @@
+# The embedding server that lets history search match by meaning (embed_url in
+# eddystone-api's config). CPU only, always on. Installed by install.sh here.
+
+[Unit]
+Description=Eddystone embedding server
+Requires=docker.service
+After=docker.service
+
+[Service]
+ExecStartPre=-/usr/bin/docker rm -f eddystone-embed
+ExecStart=/usr/bin/docker run --rm --name eddystone-embed -p 127.0.0.1:8181:8080 -v /var/lib/eddystone-search:/models:ro ghcr.io/ggml-org/llama.cpp:server-v1.2.0 -m /models/nomic-embed-text-v1.5.Q8_0.gguf --embeddings --pooling mean -c 2048 -b 2048 -ub 2048 -np 1 --host 0.0.0.0 --port 8080 --no-ui
+ExecStop=/usr/bin/docker stop eddystone-embed
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

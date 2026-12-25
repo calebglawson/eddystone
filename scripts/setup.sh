@@ -2,6 +2,7 @@
 # Sets up Eddystone for local use. Safe to re-run: it keeps an existing config, token and models.
 #   scripts/setup.sh           config, Postgres, eddystone-ui checkout and npm install
 #   scripts/setup.sh --voice   also local dictation (Whisper) and spoken replies (Kokoro)
+#   scripts/setup.sh --search  also history search by meaning (a small CPU embedding server)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -17,10 +18,12 @@ else
 fi
 CONFIG=.eddystone_config.json
 VOICE=0
+SEARCH=0
 for arg in "$@"; do
   case $arg in
     --voice) VOICE=1 ;;
-    -h|--help) sed -n 2,4p "$0"; exit 0 ;;
+    --search) SEARCH=1 ;;
+    -h|--help) sed -n 2,5p "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -82,6 +85,8 @@ env_set "$UI/.env.local" EDDYSTONE_DEV_API_TOKEN "$TOKEN"
 chmod 600 "$UI/.env.local"
 (cd "$UI" && npm ci --no-audit --no-fund)
 
+wait_for() { for _ in $(seq 1 360); do curl -fs -o /dev/null "$1" && return 0; sleep 1; done; echo "timed out waiting for $1" >&2; return 1; }
+
 if [[ $VOICE == 1 ]]; then
   step "Voice: checking for an NVIDIA GPU in Docker"
   if command -v nvidia-smi >/dev/null && docker run --rm --gpus all ubuntu nvidia-smi >/dev/null 2>&1; then
@@ -109,7 +114,6 @@ if [[ $VOICE == 1 ]]; then
   cfg_set tts_url "http://127.0.0.1:8880"
 
   step "Voice: smoke test (the first start can take a few minutes)"
-  wait_for() { for _ in $(seq 1 360); do curl -fs -o /dev/null "$1" && return 0; sleep 1; done; echo "timed out waiting for $1" >&2; return 1; }
   wait_for http://127.0.0.1:8178/
   wait_for http://127.0.0.1:8880/v1/audio/voices
   sample=data/voice/jfk.wav
@@ -117,6 +121,16 @@ if [[ $VOICE == 1 ]]; then
   curl -fs 127.0.0.1:8178/inference -F file=@"$sample" -F response_format=json | grep -qi "country" && echo "dictation works"
   curl -fs 127.0.0.1:8880/v1/audio/speech -H 'Content-Type: application/json' \
     -d '{"model":"kokoro","input":"Hello from Eddy.","voice":"af_heart","response_format":"mp3"}' -o /dev/null && echo "spoken replies work"
+fi
+
+if [[ $SEARCH == 1 ]]; then
+  step "Search by meaning: model (downloaded once into data/search)"
+  deploy/search/fetch-model.sh data/search
+  step "Search by meaning: starting the embedding server"
+  docker compose --profile search up -d embed
+  wait_for http://127.0.0.1:8181/health
+  curl -fs 127.0.0.1:8181/v1/embeddings -H 'Content-Type: application/json' -d '{"input":["search_query: hello"]}' | grep -q '"embedding"' && echo "embeddings work"
+  cfg_set embed_url "http://127.0.0.1:8181"
 fi
 
 step "Done"
