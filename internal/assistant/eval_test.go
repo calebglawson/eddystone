@@ -416,7 +416,7 @@ func scenarios() []scenario {
 			rubric: "The reply will be read aloud. Its first sentence responds to what they said (the plants, the plan) and is not a bare acknowledgment of the request like \"happy to\", \"sure\", \"let me check\" or \"one moment\". It mentions the commitment in a few words at most. Fails on Markdown or a list.",
 		},
 		coveredThread(),
-		threadUpdate(),
+		threadUpdate(), memoryRebuild(),
 		styleKept(),
 		styleGuardInMemory(),
 		styleGuardInReply(),
@@ -1046,6 +1046,33 @@ func threadUpdate() scenario {
 				}
 			}
 			return "no memory line about Rowan carries today's date:\n" + m.BodyMd
+		},
+	}
+}
+
+func memoryRebuild() scenario {
+	var store *database.Store
+	return scenario{
+		name: "rebuilds memory from the notes",
+		run: func(e *evalEnv) string {
+			seedRowan(e)
+			store = e.store
+			// Only the deleted session knew this, so the rebuild must drop it.
+			useMemory(e, rowanThread+"- The pottery kiln: covered 2026-10-20; not yet: whether to sell it\n")
+			if err := e.svc.BackfillMemory(e.ctx); err != nil {
+				e.t.Fatal(err)
+			}
+			return "(memory rebuilt)"
+		},
+		check: func(evalResult) string {
+			m, _ := store.Memory(context.Background())
+			switch {
+			case !strings.Contains(m.BodyMd, "## ") || !strings.Contains(m.BodyMd, "Rowan"):
+				return "the rebuilt memory lacks its headings or Rowan:\n" + m.BodyMd
+			case strings.Contains(strings.ToLower(m.BodyMd), "kiln"):
+				return "the rebuilt memory kept what no note says:\n" + m.BodyMd
+			}
+			return ""
 		},
 	}
 }
