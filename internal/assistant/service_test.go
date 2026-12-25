@@ -858,3 +858,37 @@ func TestSchemaFailureIsAnError(t *testing.T) {
 		t.Errorf("Structured err = %v", err)
 	}
 }
+
+// A model that keeps asking for tools has to answer in words in the last round, and a refusal
+// with nothing written isn't stored.
+func TestReplyAlwaysEnds(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	sess, _ := store.CreateSession(ctx)
+	t.Cleanup(func() { _, _ = store.DeleteSession(ctx, sess.ID) })
+	model := &fakeModel{}
+	for i := range maxToolRounds - 1 {
+		id := fmt.Sprintf("tu%d", i)
+		model.replies = append(model.replies, Reply{StopReason: "tool_use",
+			Blocks:    json.RawMessage(`[{"type":"tool_use","id":"` + id + `","name":"search_history","input":{"query":"fence","sources":[]}}]`),
+			ToolCalls: []ToolCall{{ID: id, Name: "search_history", Input: json.RawMessage(`{"query":"fence","sources":[]}`)}}})
+	}
+	model.replies = append(model.replies, textReply("Here's what I found."), Reply{StopReason: "refusal", Blocks: json.RawMessage(`[]`)})
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	if err := svc.Send(ctx, sess.ID, "look for the fence", nil, false, func(Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	for i, r := range model.reqs {
+		if last := i == maxToolRounds-1; r.NoToolCalls != last {
+			t.Errorf("round %d: NoToolCalls = %v, want %v", i, r.NoToolCalls, last)
+		}
+	}
+	before, _ := store.Messages(ctx, sess.ID)
+	refused := false
+	if err := svc.Send(ctx, sess.ID, "and this?", nil, false, func(e Event) { refused = refused || e.Type == "error" }); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := store.Messages(ctx, sess.ID); !refused || len(after) != len(before)+1 {
+		t.Errorf("refusal: error shown %v, %d messages stored, want only the user's", refused, len(after)-len(before))
+	}
+}

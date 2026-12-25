@@ -157,3 +157,27 @@ func TestConversationAudioWithoutWhisper(t *testing.T) {
 		t.Errorf("untranscribed %d, status %s", d.UntranscribedAudio, d.Status)
 	}
 }
+
+// Audio the export says is over the limit is skipped without converting it.
+func TestLongAudioSkipped(t *testing.T) {
+	ctx := context.Background()
+	_, store := testDB(t)
+	long := strings.Replace(chatJSON, `"duration_seconds":4`, `"duration_seconds":901`, 1)
+	doc, err := store.CreateDocumentWithMedia(ctx, database.NewDocument{Kind: "conversation", Title: "Sam", Filename: "result.json", Content: long, ConsentConfirmed: true},
+		[]database.StagedMedia{staged("voice_messages/audio_1.ogg", "audio", []byte("ogg"))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.DeleteDocument(ctx, doc.ID) })
+	ran := filepath.Join(t.TempDir(), "ran")
+	ffmpeg := filepath.Join(t.TempDir(), "ffmpeg")
+	if err := os.WriteFile(ffmpeg, []byte("#!/bin/sh\ntouch "+ran+"\n"), 0o700); err != nil { //nolint:gosec
+		t.Fatal(err)
+	}
+	if err := (&MediaProcessor{Store: store, Whisper: &fakeWhisper{}, FFmpeg: ffmpeg}).Process(ctx, doc.ID, long); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(ran); err == nil {
+		t.Error("ffmpeg ran on audio over the limit")
+	}
+}

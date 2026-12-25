@@ -110,17 +110,10 @@ func PatchGoal(ctx context.Context, s *database.Store, id int64, in GoalPatch) (
 	if err := in.Apply(&g); err != nil {
 		return database.Goal{}, err
 	}
-	out, err := s.UpdateGoal(ctx, g)
-	if err != nil {
-		return database.Goal{}, err
+	if wasProposed && g.Status == database.GoalStatusActive && len(g.LinkCommitmentIDs) > 0 {
+		return s.AcceptGoal(ctx, g, keptLinks(g.LinkCommitmentIDs, in.LinkCommitmentIDs))
 	}
-	if wasProposed && out.Status == database.GoalStatusActive && len(out.LinkCommitmentIDs) > 0 {
-		if _, err := s.LinkGoalCommitments(ctx, out.ID, keptLinks(out.LinkCommitmentIDs, in.LinkCommitmentIDs)); err != nil {
-			return database.Goal{}, err
-		}
-		out.LinkCommitmentIDs = nil
-	}
-	return out, nil
+	return s.UpdateGoal(ctx, g)
 }
 
 // keptLinks is the offered commitments the user kept: all of them unless kept is given, and never one
@@ -237,6 +230,41 @@ func PatchCommitment(ctx context.Context, s *database.Store, id int64, in Commit
 	return s.UpdateCommitment(ctx, cur)
 }
 
+// AddCommitment saves one the user added themselves: active, or in Later at the cap on active ones.
+func AddCommitment(ctx context.Context, s *database.Store, skill *string, description string, due *database.Day, dueTime *database.Clock, goalID *int64) (database.Commitment, error) {
+	full, err := s.ActiveFull(ctx)
+	if err != nil {
+		return database.Commitment{}, err
+	}
+	if !full {
+		if err := checkWeek(ctx, s, database.Commitment{Status: database.CommitmentStatusActive, DueOn: due}, false, nil); err != nil {
+			return database.Commitment{}, err
+		}
+	}
+	return s.AddCommitment(ctx, skill, description, due, dueTime, goalID)
+}
+
+// checkMove refuses an accepted change that moves a commitment into a full week.
+func checkMove(ctx context.Context, s *database.Store, p database.Suggestion) error {
+	var ch database.CommitmentChange
+	if p.CommitmentID == nil || json.Unmarshal(p.Fields, &ch) != nil || ch.DueOn == nil {
+		return nil
+	}
+	c, err := s.Commitment(ctx, *p.CommitmentID)
+	if errors.Is(err, database.ErrNotFound) {
+		return nil // resolving the card says so
+	}
+	if err != nil {
+		return err
+	}
+	wasActive, oldDue := c.Status == database.CommitmentStatusActive, c.DueOn
+	c.DueOn = ch.DueOn
+	if ch.Status != nil {
+		c.Status = *ch.Status
+	}
+	return checkWeek(ctx, s, c, wasActive, oldDue)
+}
+
 // checkWeek refuses a change that puts one more active commitment into this week when it's
 // at its limit: one becoming active, or an active one's due date moving into this week.
 func checkWeek(ctx context.Context, s *database.Store, c database.Commitment, wasActive bool, oldDue *database.Day) error {
@@ -306,6 +334,11 @@ func ResolveSuggestion(ctx context.Context, s *database.Store, id int64, in Sugg
 	if p.Status == "accepted" {
 		if err := complete(p); err != nil {
 			return none, err
+		}
+		if p.Kind == database.SuggestionKindCommitment {
+			if err := checkMove(ctx, s, p); err != nil {
+				return none, err
+			}
 		}
 	}
 	return s.ResolveSuggestion(ctx, p)

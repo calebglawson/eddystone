@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"unicode/utf8"
 
 	"eddystone/internal/assistant"
 	"eddystone/internal/database"
@@ -20,6 +21,10 @@ type Structurer interface {
 // Prepare validates an upload before it is stored, so a bad file fails at
 // upload rather than later in the worker.
 func Prepare(kind, filename, content string, selfLabel *string) error {
+	// Postgres stores only UTF-8 text, without zero bytes.
+	if !utf8.ValidString(content) || strings.ContainsRune(content, 0) {
+		return fmt.Errorf("%s isn't plain UTF-8 text; save it as UTF-8 and upload it again", filename)
+	}
 	switch kind {
 	case "personal_note":
 		if strings.TrimSpace(content) == "" {

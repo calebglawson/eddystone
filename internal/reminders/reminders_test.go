@@ -2,14 +2,19 @@ package reminders
 
 import (
 	"context"
+	"database/sql"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"eddystone/internal/database"
+	"eddystone/internal/instruments"
+
+	_ "github.com/lib/pq"
 )
 
 // Each switched-on slot goes once, at its time or a few minutes after; an empty morning
@@ -110,6 +115,58 @@ func TestDueNow(t *testing.T) {
 	cs[0].CreatedAt = time.Date(2026, 12, 3, 15, 10, 0, 0, denver)
 	if got := DueNow(cs, time.Date(2026, 12, 3, 15, 20, 0, 0, denver)); len(got) != 0 {
 		t.Errorf("sent a reminder for a time already past: %+v", got)
+	}
+}
+
+// A daily reminder that fails to send goes out on the next try, then not again.
+func TestDailyReminderRetries(t *testing.T) {
+	dsn := os.Getenv("EDDYSTONE_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("EDDYSTONE_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close() //nolint:errcheck
+	if err := database.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	store := database.NewStore(db)
+	instr, err := instruments.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().In(store.Location(ctx))
+	today := database.NewDay(now)
+	c, err := store.AddCommitment(ctx, nil, "zz water the ferns", &today, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM commitment WHERE id = $1`, c.ID) })
+	if _, err := db.Exec(`UPDATE commitment SET status = 'active' WHERE id = $1`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls++; calls == 1 {
+			w.WriteHeader(http.StatusBadGateway)
+		}
+	}))
+	defer srv.Close()
+	r := &Daily{Store: store, Instruments: instr, Ntfy: Ntfy{URL: srv.URL, Topic: "t"}, At: now.Format("15:04")}
+	sent := map[string]bool{}
+	if err := r.sendDue(ctx, now, sent); err == nil {
+		t.Error("a failed send gave no error")
+	}
+	for range 2 {
+		if err := r.sendDue(ctx, now, sent); err != nil {
+			t.Error(err)
+		}
+	}
+	if calls != 2 {
+		t.Errorf("%d sends, want the failed one and one retry", calls)
 	}
 }
 

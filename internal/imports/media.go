@@ -2,6 +2,7 @@ package imports
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -13,6 +14,8 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"slices"
+	"strconv"
 	"strings"
 
 	"eddystone/internal/assistant"
@@ -80,6 +83,8 @@ func (m *MediaProcessor) Process(ctx context.Context, id int64, content string) 
 			if text != "" {
 				described[s.SHA256] = text
 			}
+		case s.Kind == "audio" && r.Duration > min(maxAudioSecondsPerClip, maxAudioSecondsPerDoc-audioSeconds):
+			// Too long by the export's own count: skipped before converting it.
 		case s.Kind == "audio" && m.Whisper != nil && m.FFmpeg != "":
 			var secs int
 			text, secs = m.transcribe(ctx, id, s.Path, maxAudioSecondsPerDoc-audioSeconds)
@@ -93,18 +98,14 @@ func (m *MediaProcessor) Process(ctx context.Context, id int64, content string) 
 }
 
 func sortByOrder(staged []database.StagedMedia, order map[string]int) []database.StagedMedia {
-	out := append([]database.StagedMedia{}, staged...)
+	out := slices.Clone(staged)
 	pos := func(p string) int {
 		if i, ok := order[p]; ok {
 			return i
 		}
 		return len(order)
 	}
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && pos(out[j].Path) < pos(out[j-1].Path); j-- {
-			out[j], out[j-1] = out[j-1], out[j]
-		}
-	}
+	slices.SortStableFunc(out, func(a, b database.StagedMedia) int { return cmp.Compare(pos(a.Path), pos(b.Path)) })
 	return out
 }
 
@@ -205,6 +206,7 @@ func (m *MediaProcessor) transcribe(ctx context.Context, id int64, path string, 
 
 // toWAV runs ffmpeg on a temporary copy of the audio, deleted at once: video messages
 // often keep their index at the end of the file, which ffmpeg can't read from a pipe.
+// It stops a second past the per-clip limit: enough to see the clip is too long.
 func toWAV(ctx context.Context, ffmpeg string, data []byte) ([]byte, error) {
 	f, err := os.CreateTemp("", "eddystone-audio-*")
 	if err != nil {
@@ -219,7 +221,7 @@ func toWAV(ctx context.Context, ffmpeg string, data []byte) ([]byte, error) {
 		return nil, err
 	}
 	var out, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-loglevel", "error", "-i", f.Name(), "-vn", "-ar", "16000", "-ac", "1", "-f", "wav", "pipe:1") //nolint:gosec // ffmpeg's path comes from LookPath
+	cmd := exec.CommandContext(ctx, ffmpeg, "-hide_banner", "-loglevel", "error", "-i", f.Name(), "-t", strconv.Itoa(maxAudioSecondsPerClip+1), "-vn", "-ar", "16000", "-ac", "1", "-f", "wav", "pipe:1") //nolint:gosec // ffmpeg's path comes from LookPath
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("ffmpeg: %w: %s", err, strings.TrimSpace(stderr.String()))

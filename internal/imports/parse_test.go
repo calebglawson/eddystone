@@ -96,6 +96,14 @@ func TestParseTranscriptRejects(t *testing.T) {
 	if err := Prepare("transcript", "s.json", vibeJSON, &self); err == nil || !strings.Contains(err.Error(), "Dr. Lee") {
 		t.Errorf("unknown self label should list the speakers found, got %v", err)
 	}
+	for _, bad := range []string{"caf\xe9", "zero\x00byte"} {
+		if err := Prepare("personal_note", "n.txt", bad, nil); err == nil || !strings.Contains(err.Error(), "UTF-8") {
+			t.Errorf("%q: %v, want a UTF-8 error", bad, err)
+		}
+	}
+	if err := Prepare("personal_note", "n.txt", "café", nil); err != nil {
+		t.Errorf("UTF-8 note refused: %v", err)
+	}
 }
 
 func TestClean(t *testing.T) {

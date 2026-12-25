@@ -255,21 +255,28 @@ func (r *Daily) Run(ctx context.Context) {
 		if err := r.SendTimed(ctx, time.Now()); err != nil {
 			slog.Error("timed reminder failed", "error", err)
 		}
-		s, err := r.Store.Settings(ctx)
-		if err != nil {
+		if err := r.sendDue(ctx, time.Now(), sent); err != nil {
 			slog.Error("daily reminder failed", "error", err)
-			continue
-		}
-		for _, key := range SlotsDue(s, r.At, time.Now().In(r.Store.Location(ctx)), sent) {
-			sent[key] = true
-			ok, err := r.SendNow(ctx)
-			if err != nil {
-				slog.Error("daily reminder failed", "error", err)
-			} else {
-				slog.Info("daily reminder", "slot", key, "sent", ok)
-			}
 		}
 	}
+}
+
+// sendDue sends the digest for each slot due now and adds it to sent. One that fails stays
+// out, so the next minute tries again while the slot's window lasts.
+func (r *Daily) sendDue(ctx context.Context, now time.Time, sent map[string]bool) error {
+	s, err := r.Store.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	for _, key := range SlotsDue(s, r.At, now.In(r.Store.Location(ctx)), sent) {
+		ok, err := r.SendNow(ctx)
+		if err != nil {
+			return err
+		}
+		sent[key] = true
+		slog.Info("daily reminder", "slot", key, "sent", ok)
+	}
+	return nil
 }
 
 // slotWindow is how late a reminder may still go out, for a tick that lands just past its minute.

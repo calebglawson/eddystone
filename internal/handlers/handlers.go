@@ -1083,9 +1083,8 @@ func (h *Handler) createCommitment(c *gin.Context) {
 			return
 		}
 	}
-	out, err := h.Store.AddCommitment(c, in.SkillSlug, desc, in.DueOn, in.DueTime, in.GoalID)
-	if err != nil {
-		fail(c, err)
+	out, err := cards.AddCommitment(c, h.Store, in.SkillSlug, desc, in.DueOn, in.DueTime, in.GoalID)
+	if !cardResult(c, err) {
 		return
 	}
 	c.JSON(http.StatusCreated, out)

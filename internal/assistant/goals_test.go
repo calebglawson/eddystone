@@ -183,8 +183,9 @@ func TestLinkCommitmentsToGoals(t *testing.T) {
 		t.Fatalf("goal = %+v, %v", g, err)
 	}
 	t.Cleanup(func() { _ = store.DeleteGoal(ctx, g.ID) })
-	if n, err := store.LinkGoalCommitments(ctx, g.ID, g.LinkCommitmentIDs); err != nil || n != 1 {
-		t.Fatalf("linked %d, %v", n, err)
+	g.Status = database.GoalStatusActive
+	if got, err := store.AcceptGoal(ctx, g, g.LinkCommitmentIDs); err != nil || got.Status != database.GoalStatusActive {
+		t.Fatalf("accepted = %+v, %v", got, err)
 	}
 	if got, _ := store.Commitment(ctx, read.ID); got.GoalID == nil || *got.GoalID != g.ID {
 		t.Fatalf("goal_id = %v", got.GoalID)

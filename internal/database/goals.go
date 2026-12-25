@@ -8,6 +8,7 @@ import (
 	tbl "eddystone/.gen/eddystone/public/table"
 
 	. "github.com/go-jet/jet/v2/postgres"
+	"github.com/go-jet/jet/v2/qrm"
 	"github.com/lib/pq"
 )
 
@@ -68,6 +69,10 @@ func (s *Store) Goal(ctx context.Context, id int64) (Goal, error) {
 }
 
 func (s *Store) UpdateGoal(ctx context.Context, g Goal) (Goal, error) {
+	return updateGoal(ctx, s.db, g)
+}
+
+func updateGoal(ctx context.Context, db qrm.Queryable, g Goal) (Goal, error) {
 	var out Goal
 	err := tbl.Goal.UPDATE().SET(
 		tbl.Goal.Title.SET(String(g.Title)),
@@ -76,27 +81,31 @@ func (s *Store) UpdateGoal(ctx context.Context, g Goal) (Goal, error) {
 		tbl.Goal.TargetOn.SET(dateOrNull(g.TargetOn)),
 		tbl.Goal.TargetTime.SET(clockOrNull(clockOn(g.TargetOn, g.TargetTime))),
 		tbl.Goal.UpdatedAt.SET(TimestampzExp(NOW())),
-	).WHERE(tbl.Goal.ID.EQ(Int64(g.ID))).RETURNING(goalCols).QueryContext(ctx, s.db, &out)
+	).WHERE(tbl.Goal.ID.EQ(Int64(g.ID))).RETURNING(goalCols).QueryContext(ctx, db, &out)
 	return out, notFound(err)
 }
 
-// LinkGoalCommitments links those of ids that are still open and have no goal to the goal, and clears
-// the goal's offered links. It returns how many it linked.
-func (s *Store) LinkGoalCommitments(ctx context.Context, goalID int64, ids []int64) (int, error) {
+// AcceptGoal saves an accepted goal, links those of ids that are still open and have no goal
+// to it, and clears its offered links, in one transaction.
+func (s *Store) AcceptGoal(ctx context.Context, g Goal, ids []int64) (Goal, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return Goal{}, err
 	}
 	defer tx.Rollback() //nolint:errcheck
-	res, err := tx.ExecContext(ctx, `UPDATE commitment SET goal_id = $1 WHERE id = ANY($2) AND status = 'active' AND goal_id IS NULL`, goalID, pq.Int64Array(ids))
+	out, err := updateGoal(ctx, tx, g)
 	if err != nil {
-		return 0, err
+		return Goal{}, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE goal SET link_commitment_ids = '{}' WHERE id = $1`, goalID); err != nil {
-		return 0, err
+	_, err = tx.ExecContext(ctx, `UPDATE commitment SET goal_id = $1 WHERE id = ANY($2) AND status = 'active' AND goal_id IS NULL`, g.ID, pq.Int64Array(ids))
+	if err != nil {
+		return Goal{}, err
 	}
-	n, _ := res.RowsAffected()
-	return int(n), tx.Commit()
+	if _, err := tx.ExecContext(ctx, `UPDATE goal SET link_commitment_ids = '{}' WHERE id = $1`, g.ID); err != nil {
+		return Goal{}, err
+	}
+	out.LinkCommitmentIDs = nil
+	return out, tx.Commit()
 }
 
 func (s *Store) DeleteGoal(ctx context.Context, id int64) error {

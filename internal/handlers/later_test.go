@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -95,6 +96,26 @@ func TestThisWeekLimit(t *testing.T) {
 	}
 	if _, err := cards.PatchCommitment(ctx, store, a.ID, cards.CommitmentPatch{Description: new("Return the library books today")}); err != nil {
 		t.Fatalf("editing one already this week: %v", err)
+	}
+
+	// Adding one by hand and accepting a card that moves one follow the same limit.
+	if _, err := cards.AddCommitment(ctx, store, nil, "Buy stamps", &soon, nil, nil); !errors.Is(err, cards.ErrWeekFull) {
+		t.Fatalf("add into a full week: %v, want ErrWeekFull", err)
+	}
+	move := func(due database.Day) error {
+		fields, _ := json.Marshal(database.CommitmentChange{DueOn: &due})
+		p, err := store.CreateSuggestion(ctx, database.Suggestion{SessionID: &sess.ID, Kind: database.SuggestionKindCommitment, CommitmentID: &b.ID, Fields: fields})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = cards.ResolveSuggestion(ctx, store, p.ID, cards.SuggestionDecision{Status: database.SuggestionStatusAccepted})
+		return err
+	}
+	if err := move(soon); !errors.Is(err, cards.ErrWeekFull) {
+		t.Fatalf("card moving one into a full week: %v, want ErrWeekFull", err)
+	}
+	if err := move(database.NewDay(today.AddDate(0, 0, 12))); err != nil {
+		t.Fatalf("card moving one to a later week: %v", err)
 	}
 
 	park := database.CommitmentStatusLater

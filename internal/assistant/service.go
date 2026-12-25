@@ -410,6 +410,8 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 			cancelRound()
 			return err
 		}
+		// Tools called in the last round would have no round left to answer from, so it answers in words.
+		req.NoToolCalls = round == maxToolRounds+extra-1
 		built := time.Since(start)
 		var firstText time.Duration
 		deltas := 0
@@ -476,6 +478,9 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		turns := []database.NewMessage{{Role: "assistant", Text: reply.Text, Blocks: reply.Blocks, ToolNotes: notes, Context: tailText(req.System)}}
 		if len(results) > 0 {
 			turns = append(turns, database.NewMessage{Role: "user", Blocks: toolResults(results).Blocks})
+		}
+		if b := string(reply.Blocks); reply.StopReason == "refusal" && (b == "" || b == "[]" || b == "null") {
+			return nil // nothing was written, and an empty turn could make later requests invalid
 		}
 		// The assistant turn and its tool results land together: a stored tool_use
 		// without its result would make every later request invalid.
