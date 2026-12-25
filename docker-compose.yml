@@ -22,7 +22,7 @@ services:
 
   whisper:
     profiles: [voice]
-    image: ${EDDYSTONE_WHISPER_IMAGE:-ghcr.io/ggml-org/whisper.cpp:main}
+    image: ${EDDYSTONE_WHISPER_IMAGE:-ghcr.io/ggml-org/whisper.cpp:main-868e55578ea5f69550c046da22aefe11dc6e04c0}
     command: ["whisper-server --host 0.0.0.0 --port 8080 -m /models/ggml-large-v3-turbo.bin -l en --vad -vm /models/ggml-silero-v6.2.0.bin"]
     ports:
       - "127.0.0.1:8178:8080"
@@ -31,7 +31,7 @@ services:
 
   tts:
     profiles: [voice]
-    image: ${EDDYSTONE_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:latest}
+    image: ${EDDYSTONE_TTS_IMAGE:-ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0}
     # Adds the extra voices (deploy/voice/kokoro-voices.txt) beside Kokoro's own, then starts as the image would.
     command: ["sh", "-c", "cp /extra-voices/*.pt api/src/voices/v1_0/ 2>/dev/null; exec ./entrypoint.sh"]
     ports:

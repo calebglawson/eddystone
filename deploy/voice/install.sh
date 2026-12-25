@@ -39,8 +39,8 @@ fetch() {
 fetch ggml-large-v3-turbo.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
 fetch ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
 ./fetch-voices.sh /var/lib/eddystone-voice/kokoro-voices
-docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda
-docker pull ghcr.io/remsky/kokoro-fastapi-gpu:latest
+docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda-868e55578ea5f69550c046da22aefe11dc6e04c0
+docker pull ghcr.io/remsky/kokoro-fastapi-gpu:v0.10.0
 
 step "3. systemd units"
 for unit in eddystone-*.socket eddystone-*.service; do

@@ -5,8 +5,8 @@ stopped after 30 idle minutes (freeing GPU memory):
 
 | Service | Image | eddystone-api talks to | Container port |
 |---|---|---|---|
-| Whisper large-v3-turbo, English, with VAD | `ghcr.io/ggml-org/whisper.cpp:main-cuda` | `127.0.0.1:8178` (`whisper_url`) | `127.0.0.1:18178` |
-| Kokoro-82M text-to-speech | `ghcr.io/remsky/kokoro-fastapi-gpu:latest` | `127.0.0.1:8880` (`tts_url`) | `127.0.0.1:18880` |
+| Whisper large-v3-turbo, English, with VAD | `ghcr.io/ggml-org/whisper.cpp:main-cuda-868e55578ea5f69550c046da22aefe11dc6e04c0` | `127.0.0.1:8178` (`whisper_url`) | `127.0.0.1:18178` |
+| Kokoro-82M text-to-speech | `ghcr.io/remsky/kokoro-fastapi-gpu:v0.10.0` | `127.0.0.1:8880` (`tts_url`) | `127.0.0.1:18880` |
 
 How the on-demand start works: systemd listens on the Eddystone-facing port
 (`eddystone-*.socket`). The first connection starts `eddystone-*-proxy.service`
@@ -28,8 +28,8 @@ By hand:
    sudo mkdir -p /var/lib/eddystone-voice/whisper && cd /var/lib/eddystone-voice/whisper
    sudo curl -L -o ggml-large-v3-turbo.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
    sudo curl -L -o ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
-   docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda
-   docker pull ghcr.io/remsky/kokoro-fastapi-gpu:latest   # weights are inside the image
+   docker pull ghcr.io/ggml-org/whisper.cpp:main-cuda-868e55578ea5f69550c046da22aefe11dc6e04c0
+   docker pull ghcr.io/remsky/kokoro-fastapi-gpu:v0.10.0   # weights are inside the image
    sudo deploy/voice/fetch-voices.sh /var/lib/eddystone-voice/kokoro-voices   # six extra CC0 voices, checksummed
    ```
 3. Units:

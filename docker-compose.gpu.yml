@@ -1,13 +1,13 @@
 # Added by scripts/setup.sh --voice when an NVIDIA GPU works in Docker (via COMPOSE_FILE in .env).
 services:
   whisper:
-    image: ghcr.io/ggml-org/whisper.cpp:main-cuda
+    image: ghcr.io/ggml-org/whisper.cpp:main-cuda-868e55578ea5f69550c046da22aefe11dc6e04c0
     deploy:
       resources:
         reservations:
           devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
   tts:
-    image: ghcr.io/remsky/kokoro-fastapi-gpu:latest
+    image: ghcr.io/remsky/kokoro-fastapi-gpu:v0.10.0
     deploy:
       resources:
         reservations:
