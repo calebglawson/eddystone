@@ -21,4 +21,5 @@ type Message struct {
 	CreatedAt time.Time
 	Tsv       *string
 	ToolNotes pq.StringArray
+	Context   string
 }

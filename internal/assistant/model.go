@@ -17,6 +17,8 @@ type Turn struct {
 	Blocks json.RawMessage `json:"content"`
 	// OutputConfig on a system turn sets effort from there on (per-message effort).
 	OutputConfig map[string]string `json:"output_config,omitempty"`
+	// ClearAt on a system turn says when the model stops seeing it (see tailTurn).
+	ClearAt string `json:"clear_at,omitempty"`
 }
 
 type SystemBlock struct {
@@ -30,7 +32,8 @@ type SystemBlock struct {
 	LongCache bool
 	// Tail marks context that changes during a session (today, cards, commitments).
 	// It is sent after the conversation as a system message, not in the system
-	// prompt, so a change to it doesn't invalidate the cached conversation.
+	// prompt, so a change to it doesn't invalidate the cached conversation. Later
+	// requests resend each one in place (see mergeTurns).
 	Tail bool
 }
 

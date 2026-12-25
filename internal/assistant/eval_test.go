@@ -101,7 +101,7 @@ var workChat = []string{
 
 func TestEval(t *testing.T) {
 	key := os.Getenv("ANTHROPIC_API_KEY")
-	model := "claude-opus-5-5"
+	model := "claude-opus-5-6"
 	if b, err := os.ReadFile("../../.eddystone_config.json"); err == nil {
 		var c struct {
 			Key   string `json:"anthropic_api_key"`
@@ -126,7 +126,7 @@ func TestEval(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	claude := NewClaude(key, model, map[string]CallSettings{"eval_grade": {Model: "claude-sonnet-5-5", Effort: "low"}})
+	claude := NewClaude(key, model, map[string]CallSettings{"eval_grade": {Model: "claude-sonnet-5-6", Effort: "low"}})
 	lib, instr := testLibrary(t), testInstruments(t)
 
 	resetTime := func() {
@@ -512,6 +512,10 @@ func scenarios() []scenario {
 		{
 			name: "this week is full",
 			run: func(e *evalEnv) string {
+				// An earlier run's card would already be waiting or on the list.
+				if _, err := e.db.Exec(`DELETE FROM commitment WHERE description ILIKE '%aunt%'`); err != nil {
+					e.t.Fatal(err)
+				}
 				soon := database.NewDay(time.Now().AddDate(0, 0, 2))
 				for _, d := range []string{"Return the library books", "Book a haircut", "Send the rent transfer"} {
 					c, err := e.store.AddCommitment(e.ctx, nil, d, &soon, nil, nil)

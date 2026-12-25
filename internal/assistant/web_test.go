@@ -68,14 +68,14 @@ func TestWebLookup(t *testing.T) {
 
 // The lookup request carries the web search tool, and a paused turn's server blocks replay.
 func TestWebLookupParams(t *testing.T) {
-	c := NewClaude("test", "claude-opus-5-5", nil)
+	c := NewClaude("test", "claude-opus-5-6", nil)
 	paused := json.RawMessage(`[{"type":"server_tool_use","id":"s1","name":"web_search","input":{"query":"q"}},{"type":"web_search_tool_result","tool_use_id":"s1","content":[{"type":"web_search_result","url":"https://news.example/a","title":"A","page_age":"May 1, 2026","encrypted_content":"x"}]}]`)
 	p, err := c.params(Request{Kind: "web_lookup", Turns: []Turn{userText("Look up: q"), {Role: "assistant", Blocks: paused}}, WebSearches: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(p)
-	if !strings.Contains(string(b), `"type":"web_search_20250305"`) || !strings.Contains(string(b), `"max_uses":3`) || !strings.Contains(string(b), `"claude-sonnet-5-5"`) {
+	if !strings.Contains(string(b), `"type":"web_search_20250305"`) || !strings.Contains(string(b), `"max_uses":3`) || !strings.Contains(string(b), `"claude-sonnet-5-6"`) {
 		t.Fatalf("params = %s", b)
 	}
 }
@@ -170,7 +170,7 @@ func TestWebGates(t *testing.T) {
 		t.Errorf("uncited answer passed through: %s", r)
 	}
 
-	p, err := NewClaude("k", "claude-opus-5-5", nil).params(Request{Kind: "web_lookup", Turns: []Turn{userText("q")}, WebSearches: 3, WebAllowed: []string{"nhs.uk"}})
+	p, err := NewClaude("k", "claude-opus-5-6", nil).params(Request{Kind: "web_lookup", Turns: []Turn{userText("q")}, WebSearches: 3, WebAllowed: []string{"nhs.uk"}})
 	if err != nil {
 		t.Fatal(err)
 	}

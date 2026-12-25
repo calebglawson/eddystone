@@ -24,7 +24,7 @@ func countServer(t *testing.T, fail bool) *Claude {
 		_ = json.NewEncoder(w).Encode(map[string]any{"input_tokens": len(body) / 10})
 	}))
 	t.Cleanup(srv.Close)
-	return &Claude{client: anthropic.NewClient(option.WithBaseURL(srv.URL), option.WithAPIKey("test"), option.WithMaxRetries(0)), model: "claude-opus-5-5"}
+	return &Claude{client: anthropic.NewClient(option.WithBaseURL(srv.URL), option.WithAPIKey("test"), option.WithMaxRetries(0)), model: "claude-opus-5-6"}
 }
 
 func TestRecordUsage(t *testing.T) {

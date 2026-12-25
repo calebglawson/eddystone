@@ -9,8 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -129,9 +133,9 @@ func TestSessionFlow(t *testing.T) {
 	if !strings.Contains(string(msgs[2].Blocks), `"tool_use_id": "tu1"`) && !strings.Contains(string(msgs[2].Blocks), `"tool_use_id":"tu1"`) {
 		t.Errorf("tool result turn = %s", msgs[2].Blocks)
 	}
-	// The second request replays the tool_use and its result.
-	if n := len(model.reqs[1].Turns); n != 3 {
-		t.Errorf("second request has %d turns, want 3", n)
+	// The second request replays the tool_use and its result, with the first round's context in place.
+	if n := len(model.reqs[1].Turns); n != 4 {
+		t.Errorf("second request has %d turns, want 4", n)
 	}
 
 	cs, err := store.Commitments(ctx, sess.ID)
@@ -224,17 +228,6 @@ func TestBuildSystemOrder(t *testing.T) {
 	}
 }
 
-// tailText is the session state as the model sees it: the tail blocks, joined.
-func tailText(blocks []SystemBlock) string {
-	var parts []string
-	for _, b := range blocks {
-		if b.Tail {
-			parts = append(parts, b.Text)
-		}
-	}
-	return strings.Join(parts, "\n\n")
-}
-
 // The tail gives Eddy the user's local date and time, which can differ from the server's UTC date.
 func TestBuildSystemLocalTime(t *testing.T) {
 	denver, err := time.LoadLocation("America/Denver")
@@ -253,7 +246,7 @@ func TestBuildSystemLocalTime(t *testing.T) {
 }
 
 func TestClaudeParamsReplayHistory(t *testing.T) {
-	c := NewClaude("test", "claude-opus-5-5", nil)
+	c := NewClaude("test", "claude-opus-5-6", nil)
 	thinking := `{"type":"thinking","thinking":"","signature":"sig123"}`
 	p, err := c.params(Request{
 		System: []SystemBlock{{Text: "a"}, {Text: "b", Cache: true}},
@@ -270,7 +263,7 @@ func TestClaudeParamsReplayHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(body)
-	for _, want := range []string{`"signature":"sig123"`, `"text":"hello"`, `"role":"assistant"`, `"model":"claude-opus-5-5"`, `"fallbacks":"default"`} {
+	for _, want := range []string{`"signature":"sig123"`, `"text":"hello"`, `"role":"assistant"`, `"model":"claude-opus-5-6"`, `"fallbacks":"default"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("request body missing %s:\n%s", want, s)
 		}
@@ -282,7 +275,7 @@ func TestClaudeParamsReplayHistory(t *testing.T) {
 
 // A greeting sends the chat's tools for the cache prefix but forbids calling them.
 func TestClaudeParamsNoToolCalls(t *testing.T) {
-	c := NewClaude("test", "claude-opus-5-5", nil)
+	c := NewClaude("test", "claude-opus-5-6", nil)
 	tools := []Tool{{Name: "t", Description: "d", Schema: map[string]any{"type": "object", "properties": map[string]any{}, "required": []string{}, "additionalProperties": false}}}
 	for _, none := range []bool{true, false} {
 		p, err := c.params(Request{Turns: []Turn{userText("hi")}, Tools: tools, NoToolCalls: none})
@@ -301,7 +294,7 @@ func TestClaudeParamsNoToolCalls(t *testing.T) {
 // breakpoint on the last stored turn, so a change to that state keeps the
 // conversation cached; the profile and that breakpoint last an hour.
 func TestClaudeParamsTail(t *testing.T) {
-	c := NewClaude("test", "claude-opus-5-5", nil)
+	c := NewClaude("test", "claude-opus-5-6", nil)
 	req := Request{
 		System: []SystemBlock{{Text: "role"}, {Text: "profile", Cache: true}, {Text: "Today is Monday.", Tail: true}},
 		Turns:  []Turn{userText("hello"), {Role: "assistant", Blocks: json.RawMessage(`[{"type":"text","text":"hi"}]`)}, userText("again")},
@@ -312,7 +305,7 @@ func TestClaudeParamsTail(t *testing.T) {
 	}
 	body, _ := json.Marshal(p)
 	s := string(body)
-	if last := lastMessage(t, body); !strings.Contains(last, `"role":"system"`) || !strings.Contains(last, "Today is Monday.") || strings.Count(s, "Today is Monday.") != 1 {
+	if last := lastMessage(t, body); !strings.Contains(last, `"role":"system"`) || !strings.Contains(last, "Today is Monday.") || !strings.Contains(last, `"clear_at":"next_user_message"`) || strings.Count(s, "Today is Monday.") != 1 {
 		t.Errorf("tail not last as a system message:\n%s", s)
 	}
 	if !strings.Contains(s, `{"text":"again","cache_control":{"ttl":"1h","type":"ephemeral"}`) || strings.Count(s, `"ttl":"1h"`) != 2 || strings.Contains(s, `"max_tokens":64000,"cache_control"`) {
@@ -340,15 +333,15 @@ func lastMessage(t *testing.T, body []byte) string {
 
 // Effort and model follow the call's kind, config overrides win, and the skill index caches for an hour.
 func TestClaudeParamsPerKind(t *testing.T) {
-	c := NewClaude("test", "claude-opus-5-5", map[string]CallSettings{"skill_retag": {Model: "claude-haiku-5-5"}, "chat": {Effort: "xhigh"}})
+	c := NewClaude("test", "claude-opus-5-6", map[string]CallSettings{"skill_retag": {Model: "claude-haiku-5-5"}, "chat": {Effort: "xhigh"}})
 	sys := []SystemBlock{{Text: "lib", Cache: true, LongCache: true}, {Text: "profile", Cache: true}}
 	for kind, want := range map[string][]string{
-		"chat":           {`"effort":"xhigh"`, `"model":"claude-opus-5-5"`},
+		"chat":           {`"effort":"xhigh"`, `"model":"claude-opus-5-6"`},
 		"note":           {`"effort":"xhigh"`}, // chat's, so the replay reads its cache
 		"find_people":    {`"effort":"low"`},
 		"skill_retag":    {`"effort":"low"`, `"model":"claude-haiku-5-5"`},
 		"image_describe": {`"model":"claude-haiku-5-5"`},
-		"import_digest":  {`"model":"claude-sonnet-5-5"`, `"fallbacks":"default"`},
+		"import_digest":  {`"model":"claude-sonnet-5-6"`, `"fallbacks":"default"`},
 	} {
 		p, err := c.params(Request{Kind: kind, System: sys})
 		if err != nil {
@@ -369,7 +362,7 @@ func TestClaudeParamsPerKind(t *testing.T) {
 // note and memory lower effort per message, after the prompt and on the tail's
 // system turn, leaving the cached prefix and top-level effort as chat's.
 func TestClaudeTurnEffort(t *testing.T) {
-	c := NewClaude("test", "claude-opus-5-5", map[string]CallSettings{"memory": {Effort: "low"}})
+	c := NewClaude("test", "claude-opus-5-6", map[string]CallSettings{"memory": {Effort: "low"}})
 	turns := []Turn{userText("hi"), assistantText("hello")}
 	sys := []SystemBlock{{Text: "profile", Cache: true}, {Text: "It's Monday.", Tail: true}}
 	for kind, want := range map[string]string{"note": "low", "memory": "low", "chat": ""} {
@@ -387,6 +380,9 @@ func TestClaudeTurnEffort(t *testing.T) {
 		}
 		if !strings.Contains(last, `"role":"system"`) || !strings.Contains(last, `"It's Monday."`) || !strings.Contains(last, `"output_config":{"effort":"`+want+`"}`) {
 			t.Errorf("%s: last message should be the tail carrying effort %s: %s", kind, want, last)
+		}
+		if strings.Contains(last, "clear_at") {
+			t.Errorf("%s: the API refuses clear_at with an effort: %s", kind, last)
 		}
 		if !slices.Contains(p.Betas, anthropic.AnthropicBetaMidConversationOutputConfig2026_07_01) || !strings.Contains(string(body), `"output_config":{"effort":"high"}`) {
 			t.Errorf("%s: want the beta and chat's top-level effort:\n%s", kind, body)
@@ -777,5 +773,88 @@ func TestProfileFixedForSession(t *testing.T) {
 	}
 	if !strings.Contains(fresh.System[1].Text, "Tamsin") {
 		t.Error("a new session should start from the current profile")
+	}
+}
+
+// Each chat request must start with the one before it, message for message: the API
+// rejects a reply's thinking when anything before it was edited or left out.
+func TestChatHistoryAppendOnly(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	sess, err := store.CreateSession(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := func(s string) Reply {
+		return Reply{Text: s, Blocks: json.RawMessage(`[{"type":"thinking","thinking":"","signature":"s"},{"type":"text","text":"` + s + `"}]`), StopReason: "end_turn"}
+	}
+	model := &fakeModel{replies: []Reply{
+		{Blocks: json.RawMessage(`[{"type":"thinking","thinking":"","signature":"s"},{"type":"tool_use","id":"tu1","name":"read_skill","input":{"slug":"stop"}}]`), StopReason: "tool_use",
+			ToolCalls: []ToolCall{{ID: "tu1", Name: "read_skill", Input: json.RawMessage(`{"slug":"stop"}`)}}},
+		end("Try STOP."), end("Good."),
+	}}
+	svc := NewService(store, testLibrary(t), testInstruments(t), model)
+	clock := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { clock = clock.Add(time.Minute); return clock } // so every tail differs
+	for _, text := range []string{"I snapped at a coworker", "I'll try it"} {
+		if err := svc.Send(ctx, sess.ID, text, nil, false, func(Event) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := NewClaude("test", "claude-opus-5-6", nil)
+	prev := []any{}
+	for i, req := range model.reqs {
+		p, err := c.params(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := json.Marshal(p)
+		var r struct{ Messages []any }
+		if err := json.Unmarshal(body, &r); err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range r.Messages {
+			for _, b := range m.(map[string]any)["content"].([]any) {
+				delete(b.(map[string]any), "cache_control") // may move
+			}
+		}
+		if len(r.Messages) <= len(prev) || !reflect.DeepEqual(r.Messages[:len(prev)], prev) {
+			t.Errorf("request %d doesn't extend the one before it:\n%v\n%v", i, prev, r.Messages)
+		}
+		if got := strings.Contains(string(body), `"prefix_mismatch_behavior":"drop_block"`); got != (i > 0) {
+			t.Errorf("request %d: drop_block = %v", i, got)
+		}
+		prev = r.Messages
+	}
+	if len(model.reqs) != 3 {
+		t.Errorf("%d requests, want 3", len(model.reqs))
+	}
+}
+
+// A reply that broke its schema may hold a cut-off tool call, so neither kind of call returns it.
+func TestSchemaFailureIsAnError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, e := range []string{
+			`{"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"x","content":[],"usage":{"input_tokens":1,"output_tokens":1}}}`,
+			`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"tu1","name":"propose_goal","input":{}}}`,
+			`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{}"}}`,
+			`{"type":"content_block_stop","index":0}`,
+			`{"type":"message_delta","delta":{"stop_reason":"schema_enforcement_failed"},"usage":{"output_tokens":1}}`,
+			`{"type":"message_stop"}`,
+		} {
+			var ev struct{ Type string }
+			_ = json.Unmarshal([]byte(e), &ev)
+			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev.Type, e)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c := &Claude{client: anthropic.NewClient(option.WithBaseURL(srv.URL), option.WithAPIKey("test"), option.WithMaxRetries(0)), model: "x"}
+	req := Request{Kind: "chat", Turns: []Turn{userText("hi")}}
+	if r, err := c.Chat(context.Background(), req, func(string) {}); err == nil || !strings.Contains(err.Error(), stopSchemaFailed) || len(r.ToolCalls) != 0 {
+		t.Errorf("Chat = %+v, %v", r, err)
+	}
+	if _, err := c.Structured(context.Background(), req, "x", noteSchema); err == nil || !strings.Contains(err.Error(), stopSchemaFailed) {
+		t.Errorf("Structured err = %v", err)
 	}
 }

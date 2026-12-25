@@ -83,7 +83,9 @@ type Message struct {
 	Blocks json.RawMessage `alias:"message.blocks" json:"-"`
 	// ToolNotes are the labels of the tools this assistant turn ran, in order.
 	ToolNotes pq.StringArray `alias:"message.tool_notes" json:"tool_notes"`
-	CreatedAt time.Time      `alias:"message.created_at" json:"created_at"`
+	// Context is the session state sent to the model right before this assistant turn; "" for none.
+	Context   string    `alias:"message.context" json:"-"`
+	CreatedAt time.Time `alias:"message.created_at" json:"created_at"`
 	// Cue marks a turn the user didn't type, such as deciding on cards: it has no
 	// text, but the reply after it answers it. Set by the session detail, not stored.
 	Cue bool `json:"cue,omitempty"`
@@ -294,9 +296,10 @@ type NewMessage struct {
 	Text      string
 	Blocks    json.RawMessage
 	ToolNotes []string
+	Context   string `json:"-"`
 }
 
-var messageCols = ColumnList{tbl.Message.ID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks, tbl.Message.ToolNotes, tbl.Message.CreatedAt}
+var messageCols = ColumnList{tbl.Message.ID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks, tbl.Message.ToolNotes, tbl.Message.Context, tbl.Message.CreatedAt}
 
 // AddMessages inserts turns in order within one transaction.
 func (s *Store) AddMessages(ctx context.Context, sessionID int64, msgs ...NewMessage) ([]Message, error) {
@@ -307,8 +310,8 @@ func (s *Store) AddMessages(ctx context.Context, sessionID int64, msgs ...NewMes
 	defer tx.Rollback() //nolint:errcheck
 	out := make([]Message, len(msgs))
 	for i, m := range msgs {
-		if err := tbl.Message.INSERT(tbl.Message.SessionID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks, tbl.Message.ToolNotes).
-			VALUES(sessionID, m.Role, m.Text, string(m.Blocks), pq.StringArray(append([]string{}, m.ToolNotes...))).
+		if err := tbl.Message.INSERT(tbl.Message.SessionID, tbl.Message.Role, tbl.Message.Text, tbl.Message.Blocks, tbl.Message.ToolNotes, tbl.Message.Context).
+			VALUES(sessionID, m.Role, m.Text, string(m.Blocks), pq.StringArray(append([]string{}, m.ToolNotes...)), m.Context).
 			RETURNING(messageCols).
 			QueryContext(ctx, tx, &out[i]); err != nil {
 			return nil, err

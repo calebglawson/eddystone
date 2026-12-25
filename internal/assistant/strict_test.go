@@ -16,7 +16,7 @@ func TestToolsAcceptedByAPI(t *testing.T) {
 		t.Skip("ANTHROPIC_API_KEY not set")
 	}
 	svc := NewService(nil, testLibrary(t), testInstruments(t), nil)
-	c := NewClaude(key, "claude-opus-5-5", nil)
+	c := NewClaude(key, "claude-opus-5-6", nil)
 	_, err := c.client.Beta.Messages.New(context.Background(), anthropic.BetaMessageNewParams{
 		Model:     c.model,
 		MaxTokens: 16,

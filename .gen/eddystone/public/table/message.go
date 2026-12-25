@@ -25,6 +25,7 @@ type messageTable struct {
 	CreatedAt postgres.ColumnTimestampz
 	Tsv       postgres.ColumnString
 	ToolNotes postgres.ColumnStringArray
+	Context   postgres.ColumnString
 
 	AllColumns     postgres.ColumnList
 	MutableColumns postgres.ColumnList
@@ -74,9 +75,10 @@ func newMessageTableImpl(schemaName, tableName, alias string) messageTable {
 		CreatedAtColumn = postgres.TimestampzColumn("created_at")
 		TsvColumn       = postgres.StringColumn("tsv")
 		ToolNotesColumn = postgres.StringArrayColumn("tool_notes")
-		allColumns      = postgres.ColumnList{IDColumn, SessionIDColumn, RoleColumn, TextColumn, BlocksColumn, CreatedAtColumn, TsvColumn, ToolNotesColumn}
-		mutableColumns  = postgres.ColumnList{SessionIDColumn, RoleColumn, TextColumn, BlocksColumn, CreatedAtColumn, ToolNotesColumn}
-		defaultColumns  = postgres.ColumnList{IDColumn, TextColumn, CreatedAtColumn, TsvColumn, ToolNotesColumn}
+		ContextColumn   = postgres.StringColumn("context")
+		allColumns      = postgres.ColumnList{IDColumn, SessionIDColumn, RoleColumn, TextColumn, BlocksColumn, CreatedAtColumn, TsvColumn, ToolNotesColumn, ContextColumn}
+		mutableColumns  = postgres.ColumnList{SessionIDColumn, RoleColumn, TextColumn, BlocksColumn, CreatedAtColumn, ToolNotesColumn, ContextColumn}
+		defaultColumns  = postgres.ColumnList{IDColumn, TextColumn, CreatedAtColumn, TsvColumn, ToolNotesColumn, ContextColumn}
 	)
 
 	return messageTable{
@@ -91,6 +93,7 @@ func newMessageTableImpl(schemaName, tableName, alias string) messageTable {
 		CreatedAt: CreatedAtColumn,
 		Tsv:       TsvColumn,
 		ToolNotes: ToolNotesColumn,
+		Context:   ContextColumn,
 
 		AllColumns:     allColumns,
 		MutableColumns: mutableColumns,

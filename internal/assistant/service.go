@@ -282,13 +282,17 @@ func (s *Service) request(ctx context.Context, sessionID int64, voice bool) (Req
 // mergeTurns joins consecutive same-role messages into one turn. A discarded
 // reply leaves two user messages in a row, and the API needs roles to alternate.
 // A session that opened with a greeting starts with the assistant, so the cue
-// that asked for it goes first.
+// that asked for it goes first. The context each reply was given goes back before
+// it: the API rejects a reply's thinking when what came before it is missing.
 func mergeTurns(msgs []database.Message, opening string) []Turn {
 	turns := []Turn{}
 	if len(msgs) > 0 && msgs[0].Role == "assistant" {
 		turns = append(turns, userText(opening))
 	}
 	for _, m := range msgs {
+		if n := len(turns); m.Context != "" && n > 0 && turns[n-1].Role == "user" {
+			turns = append(turns, tailTurn(m.Context))
+		}
 		if n := len(turns); n > 0 && turns[n-1].Role == string(m.Role) {
 			var a, b []json.RawMessage
 			if json.Unmarshal(turns[n-1].Blocks, &a) == nil && json.Unmarshal(m.Blocks, &b) == nil {
@@ -469,7 +473,7 @@ func (s *Service) reply(ctx context.Context, sessionID int64, voice bool, emit f
 		for _, call := range reply.ToolCalls {
 			results = append(results, s.runTool(ctx, sessionID, req.Tools, call, noting))
 		}
-		turns := []database.NewMessage{{Role: "assistant", Text: reply.Text, Blocks: reply.Blocks, ToolNotes: notes}}
+		turns := []database.NewMessage{{Role: "assistant", Text: reply.Text, Blocks: reply.Blocks, ToolNotes: notes, Context: tailText(req.System)}}
 		if len(results) > 0 {
 			turns = append(turns, database.NewMessage{Role: "user", Blocks: toolResults(results).Blocks})
 		}

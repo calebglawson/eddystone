@@ -59,7 +59,7 @@ func TestDiscardReply(t *testing.T) {
 	for _, tr := range last {
 		roles = append(roles, tr.Role)
 	}
-	if got := strings.Join(roles, ","); got != "user,assistant,user,assistant,user" {
+	if got := strings.Join(roles, ","); got != "user,system,assistant,user,system,assistant,user" {
 		t.Fatalf("replayed roles = %s", got)
 	}
 	final := string(last[len(last)-1].Blocks)

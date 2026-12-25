@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 
@@ -64,12 +65,12 @@ var defaultTurnEffort = map[string]string{
 // calls.<kind>.model still overrides it.
 var defaultModel = map[string]string{
 	"image_describe": "claude-haiku-5-5",
-	"import_digest":  "claude-sonnet-5-5",
-	"find_people":    "claude-sonnet-5-5",
-	"skill_overlap":  "claude-sonnet-5-5",
-	"skill_retag":    "claude-sonnet-5-5",
+	"import_digest":  "claude-sonnet-5-6",
+	"find_people":    "claude-sonnet-5-6",
+	"skill_overlap":  "claude-sonnet-5-6",
+	"skill_retag":    "claude-sonnet-5-6",
 	"skill_search":   "claude-haiku-5-5",
-	"web_lookup":     "claude-sonnet-5-5",
+	"web_lookup":     "claude-sonnet-5-6",
 	"web_screen":     "claude-haiku-5-5",
 }
 
@@ -140,20 +141,40 @@ var noteSchema = map[string]any{
 	},
 }
 
-func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewParams, error) {
-	var system []SystemBlock
+// stopSchemaFailed ends a reply whose JSON or strict tool input never matched its
+// schema. SDK v2.15.0 has no constant for it.
+const stopSchemaFailed = "schema_enforcement_failed"
+
+// tailText joins the blocks sent after the conversation (SystemBlock.Tail).
+func tailText(system []SystemBlock) string {
 	var tail []string
-	for _, s := range req.System {
+	for _, s := range system {
 		if s.Tail {
 			tail = append(tail, s.Text)
-		} else {
+		}
+	}
+	return strings.Join(tail, "\n\n")
+}
+
+// tailTurn is the system turn that carries tailText. The model sees it only until
+// the next user turn; after that it stays in the history, hidden and unbilled.
+func tailTurn(text string) Turn {
+	b, _ := json.Marshal([]map[string]string{{"type": "text", "text": text}})
+	return Turn{Role: "system", Blocks: b, ClearAt: "next_user_message"}
+}
+
+func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewParams, error) {
+	var system []SystemBlock
+	for _, s := range req.System {
+		if !s.Tail {
 			system = append(system, s)
 		}
 	}
+	tail := tailText(req.System)
 	turns := append([]Turn{}, req.Turns...)
 	// With a tail, the cache breakpoint goes on the last stored turn instead of the
 	// last block, so the next request (same turns plus more, new tail) reads it.
-	explicit := len(tail) > 0 && len(turns) > 0
+	explicit := tail != "" && len(turns) > 0
 	if explicit {
 		last, err := withCacheControl(turns[len(turns)-1], !c.ShortCache)
 		if err != nil {
@@ -170,16 +191,17 @@ func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewPar
 		turnCfg = map[string]string{"effort": e}
 	}
 	perTurn := turnCfg != nil
-	if len(tail) > 0 {
+	if tail != "" {
 		if n := len(turns); n > 0 && turns[n-1].Role == "user" {
-			text, _ := json.Marshal([]map[string]string{{"type": "text", "text": strings.Join(tail, "\n\n")}})
-			turns = append(turns, Turn{Role: "system", Blocks: text, OutputConfig: turnCfg})
-			turnCfg = nil
+			t := tailTurn(tail)
+			if turnCfg != nil {
+				// The API doesn't take clear_at with an effort; this turn is never replayed anyway.
+				t.ClearAt, t.OutputConfig, turnCfg = "", turnCfg, nil
+			}
+			turns = append(turns, t)
 		} else {
 			// A system message must follow a user turn; otherwise keep it in the system prompt.
-			for _, t := range tail {
-				system = append(system, SystemBlock{Text: t})
-			}
+			system = append(system, SystemBlock{Text: tail})
 		}
 	}
 	if turnCfg != nil {
@@ -205,6 +227,17 @@ func (c *Claude) params(req Request, extra ...Turn) (anthropic.BetaMessageNewPar
 	p.OutputConfig = anthropic.BetaOutputConfigParam{Effort: effort}
 	if perTurn {
 		p.Betas = append(p.Betas, anthropic.AnthropicBetaMidConversationOutputConfig2026_07_01)
+	}
+	if slices.ContainsFunc(turns, func(t Turn) bool { return t.ClearAt != "" }) {
+		p.Betas = append(p.Betas, anthropic.AnthropicBetaMidConversationSystemClearAt2026_08_21)
+	}
+	if hasAssistantTurn(turns) {
+		// Some history does change: web tools go after a safety concern, a talk-over takes
+		// text back, a restart rebuilds the profile. Drop the thinking that no longer fits
+		// instead of failing the request.
+		p.Betas = append(p.Betas, anthropic.AnthropicBetaThinkingBindingControls2026_08_01)
+		p.Thinking = anthropic.BetaThinkingConfigParamUnion{OfAdaptive: &anthropic.BetaThinkingConfigAdaptiveParam{
+			BlockBinding: anthropic.BetaThinkingBlockBindingParam{PrefixMismatchBehavior: anthropic.BetaThinkingPrefixMismatchBehaviorDropBlock}}}
 	}
 	// A note replaying a chat sends the chat's tools too: tools come first in the
 	// cached prefix, so without them nothing is read from the chat's cache.
@@ -260,6 +293,11 @@ func (c *Claude) Chat(ctx context.Context, req Request, onText func(string)) (Re
 	}
 
 	contextTokens := c.record(ctx, req, "", msg.Usage)
+	logDropped(req, msg)
+	if msg.StopReason == stopSchemaFailed {
+		// Its tool calls may be cut off or malformed: none may run.
+		return Reply{}, fmt.Errorf("reply stopped: %s", msg.StopReason)
+	}
 	blocks, err := json.Marshal(msg.ToParam().OfAssistant.Content)
 	if err != nil {
 		return Reply{}, err
@@ -319,7 +357,9 @@ func (c *Claude) structured(ctx context.Context, req Request, prompt string, sch
 		return nil, err
 	}
 	c.record(ctx, req, prompt, msg.Usage)
-	if msg.StopReason == anthropic.BetaStopReasonRefusal || msg.StopReason == anthropic.BetaStopReasonMaxTokens {
+	logDropped(req, msg)
+	switch msg.StopReason {
+	case anthropic.BetaStopReasonRefusal, anthropic.BetaStopReasonMaxTokens, stopSchemaFailed:
 		return nil, fmt.Errorf("structured output stopped: %s", msg.StopReason)
 	}
 	var text strings.Builder
@@ -349,6 +389,15 @@ func (c *Claude) structured(ctx context.Context, req Request, prompt string, sch
 		}
 	}
 	return json.RawMessage(out), nil
+}
+
+// logDropped reports earlier thinking the API dropped, by reason and never content. On
+// every reply of a session it means something is editing the history (see mergeTurns).
+func logDropped(req Request, msg anthropic.BetaMessage) {
+	if n := len(msg.InputTransformations); n > 0 {
+		t := msg.InputTransformations[0]
+		slog.Info("earlier thinking dropped", "kind", req.Kind, "session", req.SessionID, "blocks", n, "type", t.Type, "reason", t.Reason, "first", t.Path)
+	}
 }
 
 // jsonObject trims text around the outermost {...}, such as a code fence.

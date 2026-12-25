@@ -16,7 +16,7 @@ func TestWebSites(t *testing.T) {
 	if key == "" {
 		t.Skip("no Anthropic API key")
 	}
-	c := NewClaude(key, "claude-opus-5-5", nil)
+	c := NewClaude(key, "claude-opus-5-6", nil)
 	for _, w := range (&Service{}).webSpecs() {
 		t.Run(w.name, func(t *testing.T) {
 			_, err := c.Chat(context.Background(), Request{Kind: "web_lookup", System: []SystemBlock{{Text: w.system}},

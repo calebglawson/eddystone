@@ -97,7 +97,7 @@ func Load(path string) (*Config, error) {
 		c.Host = "127.0.0.1"
 	}
 	if c.Model == "" {
-		c.Model = "claude-opus-5-5"
+		c.Model = "claude-opus-5-6"
 	}
 	for kind, call := range c.Calls {
 		switch call.Effort {
