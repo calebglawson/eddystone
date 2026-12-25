@@ -177,7 +177,7 @@ Every call uses `model` (default `claude-opus-5-6`), except a few simple or bulk
 
 ## Deleting and exporting
 
-A session's Delete removes its messages, note, commitments and pending cards for good (after a few seconds in which it can be undone). If it had a note, the client memory is rebuilt from the remaining notes. Settings → Your data → Export all your data downloads a zip: `export.json` with everything (conversations as visible text only, no model thinking), `memory.md`, and one Markdown file per session. Config, keys, usage logs and book PDFs are left out; books are listed by title.
+A session's Delete removes its messages, note, commitments and pending cards for good (after a few seconds in which it can be undone). If it had a note, the client memory is rebuilt from the remaining notes, which also replaces any edits you made to it; if that fails, it is tried again after the next session or restart. Settings → Your data → Export all your data downloads a zip: `export.json` with everything (conversations as visible text only, no model thinking), `memory.md`, one Markdown file per session, and the pictures from picture notes. Config, keys, usage logs and book PDFs are left out; books are listed by title.
 
 ## Reminders
 
